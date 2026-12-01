@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-01
+
 ### Fixed
 
 - Migrated `agent/SYSTEM_TEMPLATE.md` (and prompt docs) from Handlebars syntax to OMP 19.4.0's template syntax (`{% if %}`, `{% for %}`, `{{ value }}`) so startup no longer fails with `Invalid system prompt template`
