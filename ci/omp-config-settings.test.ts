@@ -63,7 +63,8 @@ const [group, command, ...rest] = args;
 if (group !== "plugin") fail("unsupported");
 if (command === "list") {
 	save();
-	console.log(JSON.stringify({ npm: state.path === null ? [] : [{ name: "omp-config", version: "1.0.0", path: state.path }], marketplace: [] }));
+	const own = state.path === null ? [] : [{ name: "omp-config", version: "1.0.0", path: state.path }];
+	console.log(JSON.stringify({ npm: [...own, ...(state.plugins ?? [])], marketplace: [] }));
 } else if (command === "link") {
 	if (!existsSync(join(rest[0], "package.json"))) fail("package.json not found");
 	state.path = rest[0];
@@ -90,7 +91,14 @@ if (command === "list") {
 } else fail("unsupported");
 `;
 
-type FakeState = { path: string | null; settings: Record<string, unknown>; calls: string[]; refuse: string[]; clobber?: boolean };
+type FakeState = {
+	path: string | null;
+	settings: Record<string, unknown>;
+	calls: string[];
+	refuse: string[];
+	clobber?: boolean;
+	plugins?: readonly Record<string, unknown>[];
+};
 
 function fakeOmp(initial: Partial<FakeState> = {}): { readonly env: Record<string, string>; readonly state: () => FakeState } {
 	const bin = temp("omp-fake-bin-");
@@ -107,12 +115,12 @@ function fakeOmp(initial: Partial<FakeState> = {}): { readonly env: Record<strin
 	};
 }
 
-function applyCli(
+function applyRun(
 	src: string,
 	agentDir: string,
 	env: Record<string, string>,
 	{ extra = [], cwd }: { readonly extra?: readonly string[]; readonly cwd?: string } = {},
-): ApplyReport {
+): { readonly status: number | null; readonly report: ApplyReport } {
 	const result = spawnSync("bun", [UPDATER, "apply", "--source", src, "--agent-dir", agentDir, "--json", ...extra], {
 		encoding: "utf8",
 		env,
@@ -121,7 +129,16 @@ function applyCli(
 	if (result.status !== 0 && result.stdout.trim() === "") throw new Error(`updater failed: ${result.stderr}`);
 	const report: unknown = JSON.parse(result.stdout);
 	if (!isMapping(report)) throw new Error("no report");
-	return report as unknown as ApplyReport; // the updater's own --json output
+	return { status: result.status, report: report as unknown as ApplyReport }; // the updater's own --json output
+}
+
+function applyCli(
+	src: string,
+	agentDir: string,
+	env: Record<string, string>,
+	options: { readonly extra?: readonly string[]; readonly cwd?: string } = {},
+): ApplyReport {
+	return applyRun(src, agentDir, env, options).report;
 }
 
 const SHIPPED_RULES =
@@ -362,6 +379,47 @@ describe("settings move", () => {
 		expect(offline.notes.some((note) => note.startsWith("omomp sections left in place without plugin steps"))).toBe(true);
 		expect(readFileSync(join(agentDir, "omomp.yml"), "utf8")).toBe(HOST_OMOMP);
 		expect(readFileSync(join(agentDir, "agents/free1.md"), "utf8")).toBe(AGENT);
+	});
+});
+
+describe("plugin refresh", () => {
+	const SUBAGENT = "https://github.com/oh-my-omp/omp-subagent-ng#release";
+	const DECLARING = { "agent/PERSONALITY.md": "repo\n", "install-plugins.sh": `plugins=(\n  '${SUBAGENT}'\n)\n` };
+
+	test("a failed upgrade of a required plugin that stays ready is a plugin error: the files still switch and apply exits 1", () => {
+		const src = repo(DECLARING);
+		const agentDir = temp("omp-plugins-agent-");
+		const installed = temp("omp-plugins-subagent-");
+		writeTree(installed, { "extensions/fork-task/index.ts": "", "agents/fork-self.md": "" });
+		const omp = fakeOmp({
+			plugins: [
+				{
+					name: "omp-subagent-ng",
+					version: "0.5.3",
+					enabled: true,
+					path: installed,
+					manifest: { extensions: ["./extensions/fork-task/index.ts"] },
+				},
+			],
+		});
+		writeTree(omp.env.HOME!, { ".omp/plugins/package.json": JSON.stringify({ dependencies: { "omp-subagent-ng": SUBAGENT } }) });
+		const { status, report } = applyRun(src, agentDir, omp.env);
+		expect(report.errors).toEqual([]);
+		expect(report.pluginErrors).toEqual(["omp plugin upgrade omp-subagent-ng: unsupported"]);
+		expect(report.notes).toContain("omp-subagent-ng plugin prerequisite confirmed by OMP owner catalog.");
+		expect(readFileSync(join(agentDir, "PERSONALITY.md"), "utf8")).toBe("repo\n");
+		expect(status).toBe(1);
+	});
+
+	test("a required plugin still missing after a failed install stops before any managed file is written", () => {
+		const src = repo(DECLARING);
+		const agentDir = temp("omp-plugins-agent-");
+		const omp = fakeOmp();
+		const { status, report } = applyRun(src, agentDir, omp.env);
+		expect(report.errors).toEqual(["Required plugin omp-subagent-ng is missing; no managed files switched."]);
+		expect(report.pluginErrors).toEqual([`omp install ${SUBAGENT}: unsupported`]);
+		expect(existsSync(join(agentDir, "PERSONALITY.md"))).toBe(false);
+		expect(status).toBe(1);
 	});
 });
 

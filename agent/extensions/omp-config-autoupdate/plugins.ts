@@ -411,7 +411,7 @@ export function syncPlugins(opts: ApplyOptions, report: ApplyReport, plugins: De
 	const omp = Bun.which("omp");
 	if (!omp) {
 		report.pluginsMissing.push(...missing);
-		report.errors.push("plugins not installed: omp is not on PATH");
+		report.pluginErrors.push("plugins not installed: omp is not on PATH");
 		return;
 	}
 	const refresh = refreshPlugins(omp, steps);
@@ -419,7 +419,7 @@ export function syncPlugins(opts: ApplyOptions, report: ApplyReport, plugins: De
 	report.pluginsUpgraded.push(...refresh.upgraded);
 	report.pluginChanges.push(...refresh.changes);
 	report.pluginsMissing.push(...missing.filter((spec) => !refresh.installed.includes(spec)));
-	report.errors.push(...refresh.errors);
+	report.pluginErrors.push(...refresh.errors);
 	if (refresh.changes.length > 0) report.restartNeeded = true;
 }
 
