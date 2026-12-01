@@ -2,8 +2,9 @@ extensions:
   - ~/.omp/agent/extensions-last/system-prompt-replace/index.ts
 # agents-md and claude-md render AGENTS.md / CLAUDE.md into the system prompt
 # under their absolute paths; the repo-rules extension delivers them instead.
-# google stays disabled under the model ban in docs/agents.md. Never add
-# google-vertex or antigravity-cli: they also serve Claude and GPT models.
+# google stays disabled under the model ban in docs/agents.md; this also hides
+# Google's Gemma models, which nothing here uses. Never add google-vertex or
+# antigravity-cli: they also serve Claude and GPT models.
 disabledProviders:
   - agents-md
   - claude-md
