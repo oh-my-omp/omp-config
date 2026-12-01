@@ -6,7 +6,7 @@
 
 子代理体系基于以下设计原则：
 1. **跨模型特性互补**：以少量调用延迟换取不同模型的特性组合——`claude-opus` 适合发散设计（`discuss:divergent`、`task:high`），DeepSeek V4.1 Flash 承担执行、保守讨论与顾问（`task:mid`、`task:low`、`task:free`、`discuss:steady`、`mentor:default`）——通过跨模型校验收敛单一模型的推理偏差。
-2. **每条绑定在应用本仓库的机器上都能解析**：链里只写机器带有凭据的渠道（`anthropic`、`commandcode`），不留答不了的回退环；`task.disabledAgents` 里的 agent 不设绑定。
+2. **每条绑定在应用本仓库的机器上都能解析**：链里只写机器带有凭据的渠道（`anthropic`、`commandcode`），不留答不了的回退环；`task.disabledAgents` 里的 agent 不设绑定。Gemini 模型禁用：任何绑定、角色与 `retry.fallbackChains` 条目都不写 Gemini 模型，`config.yml` 在 `disabledProviders` 中列出 `google`，把该 provider 的模型（Gemini，以及本仓库不用的 Google 开放模型 Gemma）从模型解析、角色链、task 模型与 `/model` 中移除。OMP 没有按模型拒绝的设置，多模型网关（`commandcode`、`openrouter`、`kilo`、`github-copilot`、`cursor`、`opencode-*`）与其他模型并列提供的 Gemini id 仍可选中，不得写入。
 3. **无状态 `task` 执行器与受机制约束的少量顾问角色**：主代理编写子代理 prompt 时会将自身假设带入子代理，因此常规任务不使用预设人设或固定工作流节点（禁用 `scout`、`security-reviewer` 等内置角色），统一由主代理编排无状态的通用 `task` 执行器（按模型与可信度分为 `task:high/mid/low/free`）。非 `task` 角色仅在需要严格隔离职责边界时设立（使顾问既不受主代理转述偏差主导，也不替代主代理决策），并通过 [`user-prompt-inject`](#user-prompt-inject) 注入根会话用户消息、`discuss:*` 限制只读工具、`mentor:default` 移除全部工具在运行期约束边界，因此顾问角色只定义 `discuss:steady`、`discuss:divergent` 与 `mentor:default`；`reviewer` 是唯一的审查角色。
 
 ## 子代理定义与模型绑定

@@ -429,7 +429,7 @@ describe("project sections move", () => {
 		"# Project omomp sections; each replaces the machine's section of the same name.",
 		"model-compaction:",
 		"  rules:",
-		'    - model: "argon"',
+		'    - model: "opus"',
 		"      thresholdTokens: 350000",
 		'    - model: ".*"',
 		"      thresholdTokens: 450000",
@@ -461,7 +461,7 @@ describe("project sections move", () => {
 		});
 		expect(JSON.parse(readFileSync(join(project, ".omp/model-compaction.json"), "utf8"))).toEqual({
 			rules: [
-				{ model: "argon", thresholdTokens: 350000 },
+				{ model: "opus", thresholdTokens: 350000 },
 				{ model: ".*", thresholdTokens: 450000 },
 			],
 		});

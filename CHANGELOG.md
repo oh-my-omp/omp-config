@@ -13,10 +13,13 @@
 - Re-compared every `// @upstream` copy under `agent/extensions/` with OMP 19.4.0 and set its marker version to 19.4.0; the copied bodies and `adapted` notes are unchanged ([#510](https://github.com/oh-my-omp/omp-config/issues/510))
 - Removed vscode from disabled providers in agent config
 - Updated bashInterceptor perl -i regex pattern
+- Disabled the Google provider in `agent/config.yml`
+- Updated documentation in `docs/agents.md` and `docs/agents.zh-CN.md` to explain Gemini model disable
 
 ### Removed
 
 - Removed the `argon-long-output` extension: omp 19.3.0 removed the `google-gemini-cli` transport it targeted, so it no longer matched any model, and Gemini models are no longer used. The next omp-config update deletes `extensions/argon-long-output/` from machines; a locally edited `ARGON_PROMPT.md` is kept and reported as a conflict
+- Removed Gemini model entries from `retry.fallbackChains` in `agent/config.yml`
 
 ### Fixed
 
