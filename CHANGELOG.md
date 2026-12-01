@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added the OMP 19.4.0 `o2ctl mcp` mount, `o2ctl services` and `bash.patterns` approval guidance to the tool-topics bash description, which replaces the native text that carries them ([#507](https://github.com/oh-my-omp/omp-config/issues/507))
+
 ### Changed
 
+- Re-baselined the tool-topics bash and task descriptions and the `help://bash/urls`, `help://bash/output`, `help://task/limits`, `help://read/web` and `help://read/runtime` topics to OMP 19.4.0: bash runs elsewhere through a leading `cd <dir> && …` instead of `cwd`, bash results end with bracketed notices such as `[exit code N]`, tasks may run seconds-long checks on their own files, depth 2 comes from `agent/config.yml` while the host default is 1, unsupported or credential-less X reads fall through to generic readers, `history://` omits thinking and results unless `?detail=` asks, and `agent://peers?all` and `agent://<pid>` reach instances in any folder ([#507](https://github.com/oh-my-omp/omp-config/issues/507))
 - Added task.maxRecursionDepth: 2 to agent/config.yml
 
 ### Removed
