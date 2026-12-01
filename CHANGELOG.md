@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `task-result-guard` on OMP 19.4.0, where `/copy` and `/branch` became asynchronous: its selector wrappers return the host's Promise again, so on long histories the call settles after the picker opens and a failed history load reaches the caller instead of becoming an unhandled rejection, and the extension type-checks against 19.4.0 ([#501](https://github.com/oh-my-omp/omp-config/issues/501))
+
 ## [1.6.2] - 2026-12-01
 
 ### Fixed

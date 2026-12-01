@@ -213,13 +213,13 @@ function wrapUiAndSelectors(targets: ValidatedTargets): void {
 	};
 
 	const origShowUserMessageSelector = targets.selectorControllerProto.showUserMessageSelector;
-	targets.selectorControllerProto.showUserMessageSelector = function (this: SelectorController, startAt?: string): void {
-		withProjectedBranch(getControllerSessionManager(this), () => origShowUserMessageSelector.call(this, startAt));
+	targets.selectorControllerProto.showUserMessageSelector = function (this: SelectorController, startAt?: string): Promise<void> {
+		return withProjectedBranch(getControllerSessionManager(this), () => origShowUserMessageSelector.call(this, startAt));
 	};
 
 	const origShowCopySelector = targets.selectorControllerProto.showCopySelector;
-	targets.selectorControllerProto.showCopySelector = function (this: SelectorController): void {
-		withProjectedBranch(getViewSessionManager(this), () => origShowCopySelector.call(this));
+	targets.selectorControllerProto.showCopySelector = function (this: SelectorController): Promise<void> {
+		return withProjectedBranch(getViewSessionManager(this), () => origShowCopySelector.call(this));
 	};
 
 	const origGetTree = targets.sessionManagerProto.getTree;
