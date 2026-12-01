@@ -63,6 +63,7 @@ type ShadowRequest = { readonly provider: string; readonly model: string; readon
 type ApplyReport = {
 	readonly written: readonly string[];
 	readonly errors: readonly string[];
+	readonly pluginErrors: readonly string[];
 	readonly pluginsInstalled: readonly string[];
 	readonly pluginsMissing: readonly string[];
 };
@@ -256,9 +257,10 @@ function applyConfig(env: IsolatedEnv, cwd: string, out: Diagnostic[]): ApplyRep
 		});
 		return undefined;
 	}
-	for (const error of report.errors) out.push({ kind: "config", phase: "apply", text: error });
+	for (const error of [...report.errors, ...report.pluginErrors]) out.push({ kind: "config", phase: "apply", text: error });
 	for (const spec of report.pluginsMissing) out.push({ kind: "config", phase: "apply", text: `plugin not installed: ${spec}` });
-	if (apply.code !== 0 && report.errors.length === 0) out.push({ kind: "config", phase: "apply", text: `updater exited ${apply.code}` });
+	if (apply.code !== 0 && report.errors.length + report.pluginErrors.length === 0)
+		out.push({ kind: "config", phase: "apply", text: `updater exited ${apply.code}` });
 	return report;
 }
 
@@ -271,6 +273,7 @@ function isApplyReport(value: unknown): value is ApplyReport {
 		isMapping(value) &&
 		isStringArray(value.written) &&
 		isStringArray(value.errors) &&
+		isStringArray(value.pluginErrors) &&
 		isStringArray(value.pluginsInstalled) &&
 		isStringArray(value.pluginsMissing)
 	);
@@ -503,7 +506,8 @@ async function main(): Promise<number> {
 		if (version === undefined) return report(facts, diagnostics, ignored, normalize);
 		facts.push(`installed: ${version}`);
 		const applied = applyConfig(env, work, diagnostics);
-		if (applied === undefined || applied.errors.length > 0) return report(facts, diagnostics, ignored, normalize);
+		if (applied === undefined || applied.errors.length + applied.pluginErrors.length > 0)
+			return report(facts, diagnostics, ignored, normalize);
 		facts.push(`updater wrote ${applied.written.length} entries; plugins installed: ${applied.pluginsInstalled.join(", ") || "none"}`);
 		const shadows = configuredModels();
 		facts.push(`configured models shadowed onto the free model: ${shadows.map((ref) => `${ref.provider}/${ref.id}`).join(", ")}`);

@@ -812,10 +812,6 @@ function applyPluginGates(state: ApplyState): GateOutcome {
 	for (const readiness of earlier.values()) if (readiness?.kind === "invalid") report.errors.push(readiness.message);
 	if (report.errors.length > 0 && !opts.check) return { kind: "stop" };
 	syncPlugins(opts, report, declaredPlugins(opts.source));
-	if (!opts.check && report.errors.length > 0) {
-		if (report.restartNeeded) report.notes.push(CUTOVER_NOTE);
-		return { kind: "stop" };
-	}
 	if (before === undefined) return { kind: "continue", ctxRetiring: false };
 	const after = opts.check ? before : pluginCatalog();
 	let ctxRetiring = false;
@@ -1081,7 +1077,10 @@ export async function runAuto(agentDir: string, branch: string): Promise<AutoRes
 		const fetched: { applySnapshot?: typeof applySnapshot } = await import(pathToFileURL(fetchedUpdater).href);
 		if (typeof fetched.applySnapshot !== "function")
 			return { kind: "failed", error: "fetched omp-config-update.ts exports no applySnapshot" };
-		const report = await fetched.applySnapshot({ source: CLONE_DIR, agentDir, previousCommit, check: false, plugins: true });
+		const report: ApplyReport = {
+			...newReport(),
+			...(await fetched.applySnapshot({ source: CLONE_DIR, agentDir, previousCommit, check: false, plugins: true })),
+		};
 		if (applied && previousCommit === undefined)
 			report.notes.push(`previous commit ${applied} unavailable: files dropped before this machine recorded a base stay`);
 		if (report.errors.length === 0) atomicWrite(markerPath, `${commit}\n`);
@@ -1112,6 +1111,7 @@ function formatReport(report: ApplyReport, check: boolean): string {
 	for (const spec of report.pluginsMissing) lines.push(`plugin missing: ${spec}`);
 	for (const note of report.notes) lines.push(`note: ${note}`);
 	for (const error of report.errors) lines.push(`error: ${error}`);
+	for (const error of report.pluginErrors) lines.push(`plugin error: ${error}`);
 	if (report.written.length + report.moved.length + report.deleted.length === 0) lines.push("no file changes");
 	if (report.conflicts.length > 0) lines.push("adapt the conflicts: omp-config-update.ts conflicts --source <same source>");
 	if (report.restartNeeded && report.errors.length === 0) lines.push("restart OMP: system prompt, extensions or plugins changed");
@@ -1176,7 +1176,7 @@ async function main(argv: readonly string[]): Promise<number> {
 				`${result.kind}${"commit" in result ? ` ${result.commit}` : ""}${"error" in result ? `: ${result.error}` : ""}\n`,
 			);
 		return result.kind === "failed" ||
-			(result.kind === "applied" && result.report.errors.length > 0) ||
+			(result.kind === "applied" && result.report.errors.length + result.report.pluginErrors.length > 0) ||
 			(result.kind === "up-to-date" && result.plugins.errors.length > 0)
 			? 1
 			: 0;
@@ -1190,7 +1190,7 @@ async function main(argv: readonly string[]): Promise<number> {
 		try {
 			const report = await applySnapshot({ source, agentDir, previousCommit: undefined, check, plugins });
 			process.stdout.write(json ? `${JSON.stringify(report)}\n` : `${formatReport(report, check)}\n`);
-			return report.errors.length > 0 ? 1 : 0;
+			return report.errors.length + report.pluginErrors.length > 0 ? 1 : 0;
 		} finally {
 			releaseLock();
 		}

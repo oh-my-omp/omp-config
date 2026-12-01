@@ -59,6 +59,7 @@ const applyReportSchema = z.object({
 	deleted: z.array(z.string()),
 	skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
 	errors: z.array(z.string()),
+	pluginErrors: z.array(z.string()).default(() => []),
 	notes: z.array(z.string()),
 	pluginsInstalled: z.array(z.string()),
 	pluginsUpgraded: z.array(z.string()).default(() => []),
@@ -264,21 +265,27 @@ function detailedReport(outcome: RunOutcome<AutoResult>, agentDir: string): stri
 				report.deleted.length +
 				report.pluginsInstalled.length +
 				report.pluginsUpgraded.length;
+			const pluginTail =
+				report.pluginErrors.length > 0
+					? tr(
+							`; refreshing plugins hit ${report.pluginErrors.length} error(s), retried next start`,
+							`；刷新插件时遇到 ${report.pluginErrors.length} 个错误，下次启动将重试`,
+						)
+					: "";
 			const outcomeLine =
 				report.errors.length > 0
 					? tr(
 							`applied with ${report.errors.length} error(s); the applied commit is not recorded, so the next run retries`,
 							`已应用，但出现 ${report.errors.length} 个错误；未记录已应用的提交，因此下次运行将重试`,
 						)
-					: changed === 0
-						? tr("applied; this machine already matched, nothing written", "已应用；此机器已经匹配，未写入任何内容")
-						: tr("updated", "已更新");
+					: `${changed === 0 ? tr("applied; this machine already matched, nothing written", "已应用；此机器已经匹配，未写入任何内容") : tr("updated", "已更新")}${pluginTail}`;
 			const lines = [
 				...head,
 				`- **${tr("Result", "结果")}:** ${outcomeLine}`,
 				`- **${tr("Commit", "提交")}:** ${result.previous ? `\`${short(result.previous)}\` → ` : tr("(no previous record) → ", "（无先前记录）→ ")}\`${short(result.commit)}\` (\`${result.commit}\`)`,
 				`- **${tr("Restart needed", "需要重启")}:** ${report.restartNeeded ? tr("yes — extensions, APPEND_SYSTEM.md or plugins changed", "是 — 扩展、APPEND_SYSTEM.md 或插件发生变化") : tr("no", "否")}`,
 				...section(tr("Errors", "错误"), report.errors),
+				...section(tr("Plugin errors", "插件错误"), report.pluginErrors),
 				...section(tr("Written", "已写入"), report.written),
 				...section(
 					tr("Moved", "已移动"),
@@ -571,6 +578,16 @@ function startupOutcome(outcome: RunOutcome<AutoResult>): StartupOutcome {
 	}
 }
 
+function pluginRefreshWarning(outcome: RunOutcome<AutoResult>): { readonly en: string; readonly zh: string } | undefined {
+	if (outcome.kind !== "result" || outcome.result.kind !== "applied") return undefined;
+	const { errors, pluginErrors } = outcome.result.report;
+	if (errors.length > 0 || pluginErrors.length === 0) return undefined;
+	return {
+		en: `omp-config: plugin refresh hit ${pluginErrors.length} error(s), will retry next start: ${pluginErrors[0]}; /omp-config-autoupdate run shows the full report`,
+		zh: `omp-config：刷新插件时遇到 ${pluginErrors.length} 个错误，将在下次启动时重试：${pluginErrors[0]}；运行 /omp-config-autoupdate run 可查看完整报告`,
+	};
+}
+
 type ConflictState =
 	| { readonly kind: "none" }
 	| { readonly kind: "pending"; readonly conflicts: readonly Conflict[]; readonly fresh: boolean }
@@ -806,6 +823,8 @@ export default function ompConfigAutoupdate(pi: ExtensionAPI): void {
 							return exhaustive;
 						}
 					}
+					const pluginWarning = pluginRefreshWarning(run);
+					if (pluginWarning !== undefined) warn(ctx, pluginWarning.en, pluginWarning.zh);
 					handleConflicts(pi, ctx, conflictState(run), state.conflicts);
 				} catch (error) {
 					pi.logger.warn("omp-config: auto-update failed unexpectedly", { error: errorText(error) });

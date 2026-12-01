@@ -109,8 +109,8 @@ omp-config-autoupdate.exclude:
 2. 拉取 `https://github.com/oh-my-omp/omp-config.git` 的 `release` 分支到 `~/.omp/omp-config-src`（自动修正旧的 `mouriya-s-lab/omp-config.git` 远程地址；离线拉取失败时直接退出，不使用本地旧克隆）。
 3. 当远端提交与 `<agentDir>/.omp-config-applied` 不同时，从新拉取的克隆导入 `applySnapshot`，依次执行：配置解析及 `TODO_RETIREMENTS`、`CTX_RETIREMENTS` 归属预检 → 刷新必装插件及已安装的可选插件（[插件](plugins-and-modes.zh-CN.md#插件install-pluginssh)） → 重新向 OMP 插件目录确认 `omp-todo-ng` 已启用且声明的入口存在 → 位置迁移 → 普通文件与结构化配置三方合并 → 删除源中已删除且本机未改的文件及精确列出的 Todo 退休叶文件 → 记录基准 → `omp plugin link` 注册 `extensions/_shared`，并把 `omomp.*` 段一次性迁入插件设置。ctx 退休叶文件只有在就绪插件携带 `src/ctx` 时才删除，否则保留。
 4. 当远端提交与 `.omp-config-applied` 相同时，不写配置文件，仍按 apply 的同样规则刷新 `install-plugins.sh` 中每个不带 `#ref` 或处在 `#release` 通道的 GitHub 条目（必装项及已安装的可选项），并只读重新扫描冲突。因此某插件的 `release` 分支前进后，即使 omp-config 没有发布，下次启动也会把它升到新的分支头；`release` 分支没动的插件保持原样。已安装的 GitHub 源按 owner/repo 匹配，兼容 `github:`、HTTPS 与 Git URL 形式；npm 条目与钉在其他引用上的 URL 等到下次配置提交变化时才更新。
-5. 移动或写入阶段只要报错，就跳过全部删除步骤、保留原 `.omp-config-applied` 不变，并报告 `Cutover incomplete; do not restart OMP`。冲突不算错误：提交照常记录，冲突保持待处理。
-6. 只有配置文件或插件实际发生变化时，才在编辑框上方显示 5 秒提示框：配置文件有变化时显示 omp-config 一行（如 `omp-config 93d519e → e5a34bc (3 files)`）和重启提示。插件版本变化只写日志，变了什么由 [omomp-changelog](extensions.zh-CN.md#omomp-changelog) 在下次启动时显示；无变化、锁占用与离线只写日志，失败弹 warning。
+5. 移动或写入阶段只要报错，就跳过全部删除步骤、保留原 `.omp-config-applied` 不变，并报告 `Cutover incomplete; do not restart OMP`。冲突不算错误：提交照常记录，冲突保持待处理。插件的安装、升级、重装或恢复 link 失败记为插件错误：文件照常切换、提交照常记录，进程退出码为 1，之后的启动按第 4 步重试刷新。必装插件（`omp-todo-ng`，或 `omp-subagent-ng` 的 fork-task 入口）刷新后仍缺失或无效，或 `PATH` 上找不到 `omp`、无法确认它是否就绪时，仍是错误，在写入任何受管文件之前停止。
+6. 只有配置文件或插件实际发生变化时，才在编辑框上方显示 5 秒提示框：配置文件有变化时显示 omp-config 一行（如 `omp-config 93d519e → e5a34bc (3 files)`）和重启提示。插件版本变化只写日志，变了什么由 [omomp-changelog](extensions.zh-CN.md#omomp-changelog) 在下次启动时显示；无变化、锁占用与离线只写日志，错误与插件错误弹 warning。
 
 冲突与适配：
 - 没有基准的机器（基准记录出现之前安装，或手动复制安装）会把每个本机副本与仓库历史比对：等于任一已提交版本的视为未改；都不等的记为基准未知，在解决前一直是冲突。为此更新器克隆会加深一次历史。
