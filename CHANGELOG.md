@@ -2,15 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Migrated `agent/SYSTEM_TEMPLATE.md` (and prompt docs) from Handlebars syntax to OMP 19.4.0's template syntax (`{% if %}`, `{% for %}`, `{{ value }}`) so startup no longer fails with `Invalid system prompt template`
+
 ## [1.6.1] - 2026-11-29
 
 ### Changed
 
 - Changed `help://eval/workflow`, `help://eval/tools`, `help://task/batch`, `help://task/judge` and the `eval` description to stop recommending the eval prelude's `agent()`, `workpool()` and Python model calls: per-item judgment, extraction and rewrite stay on JavaScript `judgeBatch` and `completion`, items that each need a subagent point to `help://flow/eval`, and cell-defined tools reach children through a `task` item's `tools`
-
-### Fixed
-
-- Migrated `agent/SYSTEM_TEMPLATE.md` (and prompt docs) from Handlebars syntax to OMP 19.4.0's template syntax (`{% if %}`, `{% for %}`, `{{ value }}`) so startup no longer fails with `Invalid system prompt template`
 
 ## [1.6.0] - 2026-11-28
 
