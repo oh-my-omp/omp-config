@@ -985,6 +985,7 @@ describe("legacy system replacement rule files", () => {
 				deleted: [],
 				skipped: [],
 				errors: [],
+				pluginErrors: [],
 				notes: ["agent/config.yml: not in source, host copy left alone"],
 				pluginsInstalled: [],
 				pluginsUpgraded: [],

@@ -40,6 +40,7 @@ export interface ApplyReport {
 	readonly deleted: string[];
 	readonly skipped: { path: string; reason: string }[];
 	readonly errors: string[];
+	readonly pluginErrors: string[];
 	readonly notes: string[];
 	readonly pluginsInstalled: string[];
 	readonly pluginsUpgraded: string[];
@@ -61,6 +62,7 @@ export function newReport(): ApplyReport {
 		deleted: [],
 		skipped: [],
 		errors: [],
+		pluginErrors: [],
 		notes: [],
 		pluginsInstalled: [],
 		pluginsUpgraded: [],
