@@ -1,6 +1,6 @@
 ---
 tool: task
-upstream: pi-coding-agent@19.1.1 src/prompts/tools/task.md, src/prompts/tools/task-async-contract.md, src/task/types.ts, src/task/settings.ts
+upstream: pi-coding-agent@19.4.0 src/prompts/tools/task.md, src/prompts/tools/task-async-contract.md, src/task/types.ts, src/task/settings.ts
 ---
 Spawn `tasks[]` concurrently; IDs return immediately. Results auto-deliver; NEVER poll. Completely blocked? Call `wait`. Coordinate while peers run via `write agent://<id>` (`agent://all` broadcasts; main agent only).
 When `fork_task` is available and a child needs the current session's full conversation context instead of starting blank, use `fork_task` (`help://fork_task/limits`): it shares the same `agent://<id>` results/messaging, `wait`, and structured output contracts.
@@ -12,7 +12,7 @@ When `fork_task` is available and a child needs the current session's full conve
 Choose and dispatch agents according to each agent's definition text (its description).
 Always set `agent` explicitly inside each `tasks[]` item; never rely on the default and never put `agent` at the top level. User says `parallel` or `parallelize` → use task subagents, not merely parallel tool calls.
 Concurrent writers MUST use `isolated: true`, with non-overlapping file/state ownership and one integration owner. Research-only agents stay shared so they remain reachable. Use repository-relative paths for isolated assignments; identify pre-existing parent changes. Siblings coordinate via `write agent://<id>`. Set interfaces in `context`.
-Every task MUST skip build/lint/tests/formatters mid-flight; run once afterward.
+Tasks NEVER run full builds or whole test suites mid-flight; you run those once at the join. A check scoped to the task's own files that finishes in seconds is fine.
 User-tagged model agents `m<N>` (`<model agent="m<N>" name="…"/>`) are pinned models, not specialists; spawn one only when the user names it.
 
 # Inputs
