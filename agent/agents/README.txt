@@ -47,7 +47,8 @@ relying on the default walks into item 2.
 
 4. Recursion depth 2: grandchildren are leaves
 -----------------------------------------------
-`task.maxRecursionDepth` defaults to 2. A worker spawned by the main agent sits at
+`agent/config.yml` sets `task.maxRecursionDepth: 2` (OMP's default is 1 since 19.4.0,
+which would leave depth-1 workers without `task`). A worker spawned by the main agent sits at
 depth 1; that worker's own child sits at depth 2, which is the cap — its `task` tool
 is *stripped* and its spawn policy cleared.
 

@@ -45,7 +45,7 @@
 ## 派发规则与并行写入隔离
 
 - **选择 agent**：按各 agent 的定义文本（`agent/agents/<name>.md` 中的 `description`）选择并派发。
-- **递归深度上限为 2**：主会话为 depth 0，其子代理为 depth 1。`task:high` 是可继续展开可执行任务切片的 worker 档位。OMP 在 depth 2 移除 `task` 工具，因此孙代必须直接接收可执行叶子任务。
+- **递归深度上限为 2**：`agent/config.yml` 设置 `task.maxRecursionDepth: 2`；OMP 19.4.0 起默认值为 1，会让 depth 1 的子代理失去 `task` 工具。主会话为 depth 0，其子代理为 depth 1。`task:high` 是可继续展开可执行任务切片的 worker 档位。OMP 在 depth 2 移除 `task` 工具，因此孙代必须直接接收可执行叶子任务。
 - **`agent` 与 `effort`**：普通 `task` 显式填写 `agent`，避免落入已禁用的默认值。用户未要求时不传 `effort`。
 - **worker 执行流程**：`task:*` 子代理在修改代码前必须先阅读相关代码并与 `mentor:default` 审阅计划（depth 2 除外）。工作切片（会改动文件、配置、git 或外部状态）全程使用 `todo` 记录步骤，仍有未完成项时不得提前 `yield`，也不得用 `drop`/`rm` 缩小任务范围；非工作切片（调查、讨论、回答问题）不建 `todo`。
 - **并发写入与 `isolated: true`**：同一仓库有两个及以上 agent 并发写入时，每个 writer 都必须显式填写 `isolated: true`。共享只读代理仍可继续联系，plan mode 强制共享、只读。隔离任务使用仓库相对路径；`task.isolation.merge: branch` 逐个 cherry-pick 子代理提交，保留说明与 Todo trailer，需检查返回的合并或无变更结果。

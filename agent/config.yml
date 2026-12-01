@@ -58,6 +58,7 @@ task:
   enableEffort: false
   maxConcurrency: 64
   maxEffort: high
+  maxRecursionDepth: 2
 fetch:
   enabled: true
 browser:
