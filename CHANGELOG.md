@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Added task.maxRecursionDepth: 2 to agent/config.yml
+
 ### Removed
 
 - Removed the `argon-long-output` extension: omp 19.3.0 removed the `google-gemini-cli` transport it targeted, so it no longer matched any model, and Gemini models are no longer used. The next omp-config update deletes `extensions/argon-long-output/` from machines; a locally edited `ARGON_PROMPT.md` is kept and reported as a conflict
@@ -10,6 +14,7 @@
 
 - Fixed `task-result-guard` on OMP 19.4.0, where `/copy` and `/branch` became asynchronous: its selector wrappers return the host's Promise again, so on long histories the call settles after the picker opens and a failed history load reaches the caller instead of becoming an unhandled rejection, and the extension type-checks against 19.4.0 ([#501](https://github.com/oh-my-omp/omp-config/issues/501))
 - Reported plugin install, upgrade, reinstall and link-restore failures of the updater as `pluginErrors` instead of `errors`, so a declared plugin that fails to refresh (such as `omp plugin upgrade omp-subagent-ng` on OMP 19.4.0) no longer stops `apply` and `auto` from switching omp-config's files and recording the applied commit; `apply`/`auto` still exit 1, startup shows a separate plugin-refresh warning, and a required plugin still missing or invalid after the refresh keeps stopping before any write ([#504](https://github.com/oh-my-omp/omp-config/issues/504))
+- Updated documentation for recursion depth limit following OMP default change
 
 ## [1.6.2] - 2026-12-01
 

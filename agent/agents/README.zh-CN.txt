@@ -44,7 +44,8 @@ prompt 的措辞无法绕过这一点。
 
 4. 递归深度 2：孙代是叶子
 ------------------------
-`task.maxRecursionDepth` 默认为 2。主 agent 派出的 worker 在深度 1；这个 worker 自己的子代
+`agent/config.yml` 设置 `task.maxRecursionDepth: 2`（OMP 19.4.0 起默认值为 1，会让深度 1 的
+worker 没有 `task` 工具）。主 agent 派出的 worker 在深度 1；这个 worker 自己的子代
 在深度 2，也就是上限——它的 `task` 工具被*移除*，派发策略被清空。
 
 后果：深度 1 的 agent 可以再展开一层，但它分出去的东西必须能直接执行，绝不能是“再继续拆分”。
