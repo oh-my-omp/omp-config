@@ -20,6 +20,6 @@ inject:
 - Output may be minimized for known noisy programs; the footer `[raw output: local://<id>.log]` points to the lossless original.
 - Lines longer than 768 characters are cut in streaming previews only.
 - Results end with short bracketed notices: `[exit code <n>]` on a non-zero exit (an error result; `details.exitCode` holds it), `[took <n>s]` for a long run, `[timeout clamped: <a>s → <b>s]` when the requested `timeout` was out of range, `[ended by exit/errexit]` when `exit` or `set -e` ended the call, and `[next call: cwd → <dir>, set -e off]` naming what the next call starts without.
-- Timeout: an error result ending `[timed out after <n>s]` with `details.timedOut: true`, not a success. Reconsider the deadline rather than retrying unchanged; open-ended work is outside this tool's host-policy boundary.
+- Timeout: an error result carrying a `[timed out after <n>s]` notice (other notices such as `[took <n>s]` may follow it) with `details.timedOut: true`, not a success. Reconsider the deadline rather than retrying unchanged; open-ended work is outside this tool's host-policy boundary.
 - For PTY sessions and interactive/open-ended commands, read `help://bash/terminal`.
-- Cancellation surfaces as an abort error ending `[cancelled]` or `[aborted]`; `[missing exit status]` means the backend lost the process.
+- Cancellation surfaces as an abort error marked `[cancelled]` (at the start of the embedded shell's output) or `[aborted]` (appended after other output); `[missing exit status]` means the backend lost the process.
