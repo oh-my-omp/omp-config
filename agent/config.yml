@@ -88,7 +88,7 @@ bashInterceptor:
       tool: edit
       message: Use the `edit` tool instead of sed -i. It provides diff preview and fuzzy matching.
     - pattern: |-
-        ^\s*perl\s+.*-[pn]?i
+        ^[ \t]*perl[ \t]+(?:-(?=[^ \t\r\n-])(?:[0-7acfglnpSstTuUwWX]|d(?!t?[:=])|V(?!:))*(?:[eEImM](?:(?:[^ \t\r\n;|&<>()'"\\]|\\[^\n]|'[^']*'|"(?:[^"\\]|\\[\s\S])*")+|[ \t]+(?!#)(?:[^ \t\r\n;|&<>()'"\\]|\\[^\n]|'[^']*'|"(?:[^"\\]|\\[\s\S])*")+)|(?:[CDFx]|dt?[:=]|V:)(?:(?:[^ \t\r\n;|&<>()'"\\]|\\[^\n]|'[^']*'|"(?:[^"\\]|\\[\s\S])*")+)?)?[ \t]+)*-(?:[0-7acfglnpSstTuUwWX]|d(?!t?[:=])|V(?!:))*i
       tool: edit
       message: Use the `edit` tool instead of perl -i. It provides diff preview and fuzzy matching.
     - pattern: |-
