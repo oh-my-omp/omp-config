@@ -12,6 +12,7 @@
 - Added task.maxRecursionDepth: 2 to agent/config.yml
 - Re-compared every `// @upstream` copy under `agent/extensions/` with OMP 19.4.0 and set its marker version to 19.4.0; the copied bodies and `adapted` notes are unchanged ([#510](https://github.com/oh-my-omp/omp-config/issues/510))
 - Removed vscode from disabled providers in agent config
+- Updated bashInterceptor perl -i regex pattern
 
 ### Removed
 
