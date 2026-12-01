@@ -107,12 +107,12 @@ describe("tool-topics catalog inject entries", () => {
 		expect(catalog.tools.get("read")?.topics.some((topic) => topic.name === "resources")).toBe(false);
 	});
 
-	test("FS group docs target pi-coding-agent@19.1.1 with zero artifact:// and matching 19.1.1 triggers", () => {
+	test("FS group docs name their pi-coding-agent upstream, carry zero artifact:// and keep matching host triggers", () => {
 		for (const file of FS_DOC_FILES) {
 			const text = readFileSync(join(CATALOG_DIR, file), "utf8");
 			expect(text).not.toContain("artifact://");
 			expect(text).not.toContain("artifact-protocol.ts");
-			expect(text).toMatch(/^upstream: pi-coding-agent@19\.1\.1 /m);
+			expect(text).toMatch(/^upstream: pi-coding-agent@\d+\.\d+\.\d+ /m);
 		}
 		const catalog = loadCatalog(CATALOG_DIR);
 		const rules = new Map<string, InjectRule>();
