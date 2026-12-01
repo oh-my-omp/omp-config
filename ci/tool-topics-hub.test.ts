@@ -83,6 +83,8 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 				],
 			},
 		];
+		const nativeReference = InternalUrlRouter.instance().getHandler("help")?.promptReference?.();
+		expect(nativeReference).toBeString();
 		publishTopics(ownTopics, () => ["read", "ask", "native_only"], noWarn);
 		registerToolTopics("omp-ask-ng", [
 			{
@@ -97,7 +99,7 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 
 		const router = InternalUrlRouter.instance();
 		expect(router.getHandler("tool")).toBeUndefined();
-		expect(router.getHandler("help")?.promptReference?.()).toContain("help://<tool>/<topic>");
+		expect(router.getHandler("help")?.promptReference?.()).toBe(nativeReference);
 
 		const nativeSession = {
 			getToolByName(name: string) {
