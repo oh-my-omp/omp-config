@@ -3,7 +3,6 @@ import * as path from "node:path";
 import { type BashToolInput, type ToolResultEvent, type WriteToolInput, z, type zod } from "@oh-my-pi/pi-coding-agent";
 import type { BashToolDetails } from "@oh-my-pi/pi-coding-agent/tools/details/bash";
 import type { WriteToolDetails } from "@oh-my-pi/pi-coding-agent/tools/details/write";
-import { resolveShellDirectory } from "@oh-my-pi/pi-coding-agent/tools/path-utils";
 import { extractLeadingCdTarget, lexShellCommand } from "@oh-my-pi/pi-coding-agent/tools/shell-tokenize";
 
 type BuiltinToolName = "read" | "write" | "edit" | "bash";
@@ -58,23 +57,23 @@ function editFiles(details: BuiltinResult<"edit">["details"]): string[] {
 }
 
 const bashInputSchema: zod.ZodLikeSchema<Pick<BashToolInput, "command">> = z.object({ command: z.string() });
-const bashDetailsSchema: zod.ZodLikeSchema<Pick<BashToolDetails, "cwd">> = z.object({ cwd: z.string().optional() });
+type RanBash = Pick<BashToolDetails, "cwd"> & { command?: string };
+const ranBashSchema: zod.ZodLikeSchema<RanBash> = z.object({
+	cwd: z.string().optional(),
+	command: z.string().optional(),
+});
 
 function bashFiles(input: unknown, details: unknown, sessionCwd: string): string[] {
 	const parsed = bashInputSchema.safeParse(input);
 	if (!parsed.success) return [];
-	const ran = bashDetailsSchema.safeParse(details);
-	const ranCwd = ran.success ? ran.data.cwd : undefined;
-	if (ranCwd?.includes("://")) return [];
-	const dir = ranCwd === undefined ? sessionCwd : path.resolve(sessionCwd, ranCwd);
-	const file = singleFileRead(commandRunIn(parsed.data.command, dir, sessionCwd));
+	const ran = ranBashSchema.safeParse(details);
+	const { cwd, command } = ran.success ? ran.data : {};
+	if (cwd?.includes("://")) return [];
+	const dir = cwd === undefined ? sessionCwd : path.resolve(sessionCwd, cwd);
+	const written = parsed.data.command;
+	const hoisted = cwd === undefined ? written : (extractLeadingCdTarget(written)?.rest ?? written);
+	const file = singleFileRead(command ?? hoisted);
 	return file === null ? [] : [path.resolve(dir, file)];
-}
-
-function commandRunIn(command: string, dir: string, sessionCwd: string): string {
-	const cd = extractLeadingCdTarget(command);
-	if (cd === null || cd.path.includes("://")) return command;
-	return resolveShellDirectory(cd.path, sessionCwd) === dir ? cd.rest : command;
 }
 
 function expandHome(value: string): string {
