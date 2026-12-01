@@ -29,10 +29,9 @@
 | 19 | `tool-topics` | [tool-topics](#tool-topics) | 主 + 子；进程全局路由 | 是 | 同目录的 `TOPIC-*.md` 和 `SURFACE-*.md` | 修改或添加 OMP 自有工具的说明、专题与 `inject` 投递规则，重启 OMP 后加载 |
 | 20 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 是 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
 | 21 | `subagent-usage` | [subagent-usage](#subagent-usage) | 主 + 子 | 是 | 本机授权与本地校准数据 | 用户本人通过 `/subagent-usage` 启停历史访问，项目文件不能授权 |
-| 22 | `argon-long-output` | [argon-long-output](#argon-long-output) | 主 + 子 | 是 | `ARGON_PROMPT.md` 与支持的流超时设置 | 为匹配模型定制长输出指令和显式超时预算 |
-| 23 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
-| 24 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
-| 25 | `task-result-guard` | [task-result-guard](#task-result-guard) | 进程全局 TUI + 主 + 子 | 是 | 无扩展配置文件 | 保护 OMP TUI 渲染非快照 `task` 结果；停用后需重启生效 |
+| 22 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
+| 23 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
+| 24 | `task-result-guard` | [task-result-guard](#task-result-guard) | 进程全局 TUI + 主 + 子 | 是 | 无扩展配置文件 | 保护 OMP TUI 渲染非快照 `task` 结果；停用后需重启生效 |
 
 ---
 
@@ -262,17 +261,6 @@ OMP 的 `/wt` 与 `/move` 在回合流式输出期间拒绝执行，且 `Extensi
 源码：`agent/extensions/harness-restart/`。仅在主会话交互式 TUI 启用（轻量模式同样启用）。
 
 使用与 `wt-tool` 相同的空闲队列机制与武装条件触发 `InteractiveMode.restart()`。在调用 `restart()` 前向当前分支写入自定义条目 `mouriya.omp.harness-restart.request`（记录 `reason` 与时间戳）；新进程恢复会话时，在 `session_start` 读到该条目并发送 `"Harness restart completed（<时间>）。Reason was: <原因>。Continue what you were doing."`（`attribution: "agent"`）。`reason` 写成空白或 `null` 时记录与复述都没有原因，与没传相同。只有 OMP 受理该消息之后（该消息引发的回合结束时这次发送才结清）才写入该请求的 `consumed` 标记，写入前重新读取当前分支，待报请求已不是这一个时跳过；消息未被受理时记一条 `harness-restart:` 日志且不写标记，请求保持待报，下一次 `session_start` 或 `session_switch` 再发一次。本扩展发出的每条通知都走同一个发送入口，被拒绝时都会留下日志。
-
-### argon-long-output
-
-源码：`agent/extensions/argon-long-output/`。主会话与子代理、完整与轻量模式都加载；无配置。
-
-Cloud Code Assist 把 `functionCall` 作为一个完整 part 下发，`gemini-4-argon` 生成长 `write` 时，流在 thinking 摘要之后一直静默。OMP 的看门狗把这段静默判为卡死：300 s 后包装层报 `Provider stream stalled while waiting for the next event` 中止（首事件之前则报 `Cloud Code Assist stream timed out while waiting for the first event`），每次重试都重新生成同一调用，又撞上同一上限。本扩展只作用于 `api` 为 `google-gemini-cli`、id 匹配 `^gemini-4-argon` 的模型，与 provider 无关：
-
-- **超时**：看门狗（包装层 idle、provider 首事件、provider pre-response）的预算按 调用方 option > settings `providers.streamIdleTimeoutSeconds` / `providers.streamFirstEventTimeoutSeconds` > 环境变量 `PI_STREAM_IDLE_TIMEOUT_MS` / `PI_STREAM_FIRST_EVENT_TIMEOUT_MS` > `model.compat.stream{Idle,FirstEvent}TimeoutMs` > 300000 取值，0 表示关闭该看门狗。扩展只填匹配模型行的 compat 层：宿主已解析出的值保留；否则取 `models.yml` 的 `compat` 值（OMP 的 Google compat 解析只把它留在 `compatConfig`，由扩展搬过去）；都没有时取 `0`。因此显式 option、settings 与环境变量仍优先，其他模型保持 300 s 默认值。静默中的请求仍可用 Esc 或 session dispose 立即终止。
-- **生效位置**：`context` 每次模型调用前只修补会话模型；注册表所有可用模型行的全量扫描（模型行在进程内共享，子代理与 compaction 候选也随之生效）只在 `session_start`、`before_agent_start` 和 `session.compacting` 运行。OMP 在每条 LLM compaction 路径（手动 `/compact`、自动、预取）发出摘要请求之前都会发出 `session.compacting`。compaction 从会话模型和注册表行中选模型，所以上一次边界事件之后因 `models.yml` 重载而重建的模型行，会在发出请求之前被修补。处理函数不返回任何内容，不改变 compaction 本身。上下文窗口重拟合会构建扫描看不到的新行，但 OMP 没有给 argon 模型行设窗口档位，不会对它们重拟合。
-- **提示词**：argon 会话（主会话与每个子代理，各按自己的模型匹配）以 [`_shared/omomp-shared/context-delta.ts`](prompts-and-context.zh-CN.md#提示词文件) 的 `omp-config/argon-long-output` 增量消息收到 `ARGON_PROMPT.md`（扩展同目录，仓库下发，每个投递点重读）：在 prompt 开始时或工具批次之后投递，上下文里已有同一文本时不再投递；system prompt 保持 OMP 原样。规则内容：单次 `write` 内容、单次 `edit` 正文、单条最终回复都不超过 8,000 字符；更长的交付物先 `write` 只含标题的骨架，再逐节 `edit` 填充；修改已有大文件时只 `edit` 改动的节。会话模型不再匹配时，投递一条增量声明先前的不再适用。文件缺失或不可读时按原因只警告一次，不投递；上下文里已有的增量继续有效。
-- **超大单次调用**：仍一次生成超过后端输出上限的调用时，沿用 OMP 现有处理（`MAX_TOKENS` → `length`；截断的函数调用 → `MALFORMED_FUNCTION_CALL` → `error`，不执行）。
 
 ### ast-top-level
 
