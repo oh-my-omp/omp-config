@@ -1,8 +1,10 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import { type BashToolInput, type ToolResultEvent, type WriteToolInput, z, type zod } from "@oh-my-pi/pi-coding-agent";
+import type { BashToolDetails } from "@oh-my-pi/pi-coding-agent/tools/details/bash";
 import type { WriteToolDetails } from "@oh-my-pi/pi-coding-agent/tools/details/write";
-import { lexShellCommand } from "@oh-my-pi/pi-coding-agent/tools/shell-tokenize";
+import { resolveShellDirectory } from "@oh-my-pi/pi-coding-agent/tools/path-utils";
+import { extractLeadingCdTarget, lexShellCommand } from "@oh-my-pi/pi-coding-agent/tools/shell-tokenize";
 
 type BuiltinToolName = "read" | "write" | "edit" | "bash";
 type BuiltinResult<N extends BuiltinToolName> = Extract<ToolResultEvent, { toolName: N }>;
@@ -22,7 +24,7 @@ export function touchedFiles(event: ToolResultEvent, cwd: string): string[] {
 		return writeFiles(event.input, hostDetails);
 	}
 	if (resultOf(event, "edit")) return editFiles(event.details);
-	if (resultOf(event, "bash")) return bashFiles(event.input, cwd);
+	if (resultOf(event, "bash")) return bashFiles(event.input, event.details, cwd);
 	return [];
 }
 
@@ -55,20 +57,24 @@ function editFiles(details: BuiltinResult<"edit">["details"]): string[] {
 	return files.flatMap((file) => [file.path, file.sourcePath].filter((value): value is string => value !== undefined));
 }
 
-const bashInputSchema: zod.ZodLikeSchema<Pick<BashToolInput, "command" | "cwd">> = z.object({
-	command: z.string(),
-	cwd: z.string().optional(),
-});
+const bashInputSchema: zod.ZodLikeSchema<Pick<BashToolInput, "command">> = z.object({ command: z.string() });
+const bashDetailsSchema: zod.ZodLikeSchema<Pick<BashToolDetails, "cwd">> = z.object({ cwd: z.string().optional() });
 
-function bashFiles(input: unknown, sessionCwd: string): string[] {
+function bashFiles(input: unknown, details: unknown, sessionCwd: string): string[] {
 	const parsed = bashInputSchema.safeParse(input);
 	if (!parsed.success) return [];
-	const { command, cwd } = parsed.data;
-	if (cwd?.includes("://")) return [];
-	const file = singleFileRead(command);
-	if (file === null) return [];
-	const dir = cwd === undefined ? sessionCwd : path.resolve(sessionCwd, expandHome(cwd));
-	return [path.resolve(dir, file)];
+	const ran = bashDetailsSchema.safeParse(details);
+	const ranCwd = ran.success ? ran.data.cwd : undefined;
+	if (ranCwd?.includes("://")) return [];
+	const dir = ranCwd === undefined ? sessionCwd : path.resolve(sessionCwd, ranCwd);
+	const file = singleFileRead(commandRunIn(parsed.data.command, dir, sessionCwd));
+	return file === null ? [] : [path.resolve(dir, file)];
+}
+
+function commandRunIn(command: string, dir: string, sessionCwd: string): string {
+	const cd = extractLeadingCdTarget(command);
+	if (cd === null || cd.path.includes("://")) return command;
+	return resolveShellDirectory(cd.path, sessionCwd) === dir ? cd.rest : command;
 }
 
 function expandHome(value: string): string {

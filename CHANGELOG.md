@@ -20,6 +20,7 @@
 - Fixed `task-result-guard` on OMP 19.4.0, where `/copy` and `/branch` became asynchronous: its selector wrappers return the host's Promise again, so on long histories the call settles after the picker opens and a failed history load reaches the caller instead of becoming an unhandled rejection, and the extension type-checks against 19.4.0 ([#501](https://github.com/oh-my-omp/omp-config/issues/501))
 - Reported plugin install, upgrade, reinstall and link-restore failures of the updater as `pluginErrors` instead of `errors`, so a declared plugin that fails to refresh (such as `omp plugin upgrade omp-subagent-ng` on OMP 19.4.0) no longer stops `apply` and `auto` from switching omp-config's files and recording the applied commit; `apply`/`auto` still exit 1, startup shows a separate plugin-refresh warning, and a required plugin still missing or invalid after the refresh keeps stopping before any write ([#504](https://github.com/oh-my-omp/omp-config/issues/504))
 - Updated documentation for recursion depth limit following OMP default change
+- `repo-rules` path-scoped rules trigger again for a single-file `cat`/`head`/`tail` after a leading `cd <dir> &&` (or `cd <dir>;`) on OMP 19.4.0, which removed the bash `cwd` parameter: the run directory now comes from the result's `details.cwd`, and the docs list 19.4.0's native rule sources (`.omp/rules`, `.agent(s)/rules`, plugin rule directories)
 
 ## [1.6.2] - 2026-12-01
 
