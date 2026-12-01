@@ -8,7 +8,7 @@
   - `agent/config-light.yml` — 功能：light 模式覆盖：用 `extensions-last/system-prompt-replace` 替换 `extensions` 列表，经 `disabledExtensions` 关掉八个交互/判定扩展，`task.eager: "default"`，并关闭 `bashInterceptor`。时机：`omp-light` 启动 OMP 时代替 `config.yml` 加载。实例：`disabledExtensions: extension-module:turn-judge, extension-module:tool-policy-nag, extension-module:watchdog-agent`。
   - `agent/omp-light.ts` — 功能：一个 Bun 启动器，以 `OMOMP_MODE=light` 和 `config-light.yml` 拉起 `omp`，并把机器 `config.yml` 自带的扩展路径（`~/.claude` 这类非 `extensions-last` 条目）经 `-e` 传回，让 light 模式保留它们。时机：用户以安装在 `omp` 旁的 `omp-light` 命令运行。实例：子进程以 `env: { ...process.env, OMOMP_MODE: "light" }` 启动。
 - **提示词层文件**
-  - `agent/SYSTEM_TEMPLATE.md` — 功能：OMP 渲染的 Handlebars 系统提示词母版（`{{personality}}`、`{{#if renderMermaid}}`、`{{#ifAny skills.length alwaysApplyRules.length rules.length}}` 插槽），已删减到工具专属文案都放到别处。时机：渲染进每个会话的基础系统提示词。实例：`{{#if personality}}# Personality\n{{personality}}{{/if}}`。
+  - `agent/SYSTEM_TEMPLATE.md` — 功能：OMP 渲染的系统提示词模板母版（`{{personality}}`、`{% if renderMermaid %}`、`{% if skills or alwaysApplyRules or rules %}` 插槽），已删减到工具专属文案都放到别处。时机：渲染进每个会话的基础系统提示词。实例：`{% if personality %}# Personality\n{{personality}}{% endif %}`。
   - `agent/PERSONALITY.md` — 功能：经 `{{personality}}` 注入的人格插槽文本。时机：渲染进每个会话的基础提示词。实例：`Evidence-first terse engineer: every sentence fact, decision, or risk.`
   - `agent/APPEND_SYSTEM.md` / `APPEND_SYSTEM_LIGHT.md` — 功能：OMP 在模板之后无条件追加的附录（用户指令优先级、最终回复写作要求、文档上下文规则）；light 版是占位文件。时机：追加进每个会话的系统提示词（分别为 full 与 light）。实例：`# User instructions take precedence — Every rule in this appendix is a default for when the user has said nothing else`。
 - **tool-topics（`agent/extensions/tool-topics/`）**
