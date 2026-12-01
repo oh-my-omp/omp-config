@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the `argon-long-output` extension: omp 19.3.0 removed the `google-gemini-cli` transport it targeted, so it no longer matched any model, and Gemini models are no longer used. The next omp-config update deletes `extensions/argon-long-output/` from machines; a locally edited `ARGON_PROMPT.md` is kept and reported as a conflict
+
 ### Fixed
 
 - Fixed `task-result-guard` on OMP 19.4.0, where `/copy` and `/branch` became asynchronous: its selector wrappers return the host's Promise again, so on long histories the call settles after the picker opens and a failed history load reaches the caller instead of becoming an unhandled rejection, and the extension type-checks against 19.4.0 ([#501](https://github.com/oh-my-omp/omp-config/issues/501))
