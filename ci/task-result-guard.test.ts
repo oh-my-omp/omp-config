@@ -445,7 +445,7 @@ describe("task-result-guard", () => {
 		]);
 	});
 
-	test("projects plain-terminal /rewind, sibling branch trees, and /copy selectors without mutating SessionManager", () => {
+	test("projects plain-terminal /rewind, sibling branch trees, and /copy selectors without mutating SessionManager", async () => {
 		const { pi } = makeApi();
 		taskResultGuard(pi);
 
@@ -503,7 +503,7 @@ describe("task-result-guard", () => {
 			focusActiveEditorArea: () => {},
 		} as unknown as ConstructorParameters<typeof SelectorController>[0]);
 
-		fakeController.showUserMessageSelector();
+		await fakeController.showUserMessageSelector();
 		const rewindFactory = readLatestFactory();
 		expect(rewindFactory).toBeDefined();
 		const rewindRoot = resolveChildren(rewindFactory?.() as Parameters<typeof resolveChildren>[0])();
@@ -537,7 +537,7 @@ describe("task-result-guard", () => {
 		]);
 
 		latestFactory = undefined;
-		fakeController.showCopySelector();
+		await fakeController.showCopySelector();
 		const copyFactory = readLatestFactory();
 		expect(copyFactory).toBeDefined();
 		const copyRoot = resolveChildren(copyFactory?.() as Parameters<typeof resolveChildren>[0])();
@@ -558,6 +558,83 @@ describe("task-result-guard", () => {
 			.filter((e): e is Extract<typeof e, { type: "message" }> => e.type === "message" && e.message.role === "toolResult")
 			.map((e) => (e.message as ToolResultMessage).details);
 		expect(rawBranchResults).toEqual([{ __synthetic: true, source: "assistant_stop_error" }]);
+	});
+
+	test("returns the host Promise from /copy and /rewind selectors: long histories settle after the picker opens and loader failures reach the caller", async () => {
+		const { pi } = makeApi();
+		taskResultGuard(pi);
+
+		const manager = SessionManager.inMemory("/tmp/task-guard-slow-selector");
+		for (let i = 0; i < 320; i++) {
+			manager.appendMessage({ role: "user", content: `prompt ${i}`, timestamp: 1_000 + i });
+		}
+		manager.appendMessage({
+			role: "assistant",
+			api: "openai-completions",
+			provider: "dummy",
+			model: "test-model",
+			stopReason: "toolUse",
+			usage: {
+				input: 1,
+				output: 1,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: 2,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			timestamp: 2_000,
+			content: [{ type: "toolCall", id: "tc-slow", name: "task", arguments: { task: "slow", solutionSpace: "narrow" } }],
+		});
+		manager.appendMessage(taskResult("tc-slow", {}));
+
+		const makeController = (nextFrame: () => Promise<void>) => {
+			const opened: string[] = [];
+			const controller = new SelectorController({
+				sessionManager: manager,
+				viewSession: { sessionManager: manager },
+				composer: { setNotice: () => {} },
+				shell: {
+					native: () => null,
+					size: () => ({ rows: 30, cols: 100 }),
+					nextFrame,
+					overlays: {
+						show: () => {
+							opened.push("picker");
+							return { close: () => {} };
+						},
+					},
+				},
+				showStatus: () => {},
+				focusActiveEditorArea: () => {},
+			} as unknown as ConstructorParameters<typeof SelectorController>[0]);
+			return { controller, opened };
+		};
+
+		const copy = makeController(() => Promise.resolve());
+		const copyPending = copy.controller.showCopySelector();
+		expect(copyPending).toBeInstanceOf(Promise);
+		expect(copy.opened).toEqual([]);
+		await copyPending;
+		expect(copy.opened).toEqual(["picker"]);
+
+		const rewind = makeController(() => Promise.resolve());
+		const rewindPending = rewind.controller.showUserMessageSelector();
+		expect(rewindPending).toBeInstanceOf(Promise);
+		expect(rewind.opened).toEqual([]);
+		await rewindPending;
+		expect(rewind.opened).toEqual(["picker"]);
+
+		const failing = makeController(() => Promise.reject(new Error("history loader failed")));
+		await expect(failing.controller.showCopySelector()).rejects.toThrow("history loader failed");
+		await expect(failing.controller.showUserMessageSelector()).rejects.toThrow("history loader failed");
+		expect(failing.opened).toEqual([]);
+
+		expect(Object.hasOwn(manager, "getBranch")).toBe(false);
+		const stored = manager
+			.getBranch()
+			.filter((e): e is Extract<typeof e, { type: "message" }> => e.type === "message" && e.message.role === "toolResult")
+			.map((e) => (e.message as ToolResultMessage).details);
+		expect(stored).toEqual([{}]);
 	});
 
 	test("logs once per process and notifies once on the main UI session when a host entrypoint is missing", () => {
