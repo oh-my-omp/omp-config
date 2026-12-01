@@ -62,7 +62,7 @@ export function openJudge(ctx: ExtensionContext, purpose: string): JudgeOpen {
 	};
 }
 
-// @upstream adapted @oh-my-pi/pi-coding-agent@19.1.1 src/judgment/index.ts#allowedJudgeCandidates
+// @upstream adapted @oh-my-pi/pi-coding-agent@19.4.0 src/judgment/index.ts#allowedJudgeCandidates
 // Filters the @<purpose> role models instead of the host's judge-role chain candidates.
 function allowedCandidates(models: readonly RoleModel[], settings: Settings, sessionModel: Model | undefined): RoleModel[] {
 	if (!cfgNoJudge.get(settings) && !cfgOffline.get(settings)) return [...models];
@@ -71,7 +71,7 @@ function allowedCandidates(models: readonly RoleModel[], settings: Settings, ses
 }
 // @upstream-end
 
-// @upstream adapted @oh-my-pi/pi-coding-agent@19.1.1 src/judgment/index.ts#rejectionOf
+// @upstream adapted @oh-my-pi/pi-coding-agent@19.4.0 src/judgment/index.ts#rejectionOf
 // Checks both thrown errors (isGatewayCredentialsExhausted / AIError.status) and the chat attempt's errorStatus/errorMessage (chatTextBackend throws ProviderResponseError without status/code on resolved error attempts); rejections live in a module WeakMap per registry (the host's registry key is private).
 const CANDIDATE_REJECTION_COOLDOWN_MS = 5 * 60 * 1000;
 
@@ -120,7 +120,7 @@ function rejectionOf(
 // Must not become resolveJudge({ leadModel }): the host chain then falls back to the `judge` role after the
 // @<purpose> models fail and journals the attempts under role `judge`, so a purpose bound to its own models
 // silently spends on the host judge instead of failing to the caller.
-// @upstream adapted @oh-my-pi/pi-coding-agent@19.1.1 src/judgment/index.ts#ChainJudge.#withCandidate
+// @upstream adapted @oh-my-pi/pi-coding-agent@19.4.0 src/judgment/index.ts#ChainJudge.#withCandidate
 // Chat candidates of @<purpose> only: no image, box or native judges, no per-attempt timeout or CANDIDATE_TIMEOUT_COOLDOWN_MS (30s) skip (host applies those only to native candidates with a configured fallback remaining), no rejection listeners; a failed @<purpose> chain goes to the caller, not the host judge chain.
 async function judgeWithChat<Q extends Questions>(
 	deps: JudgeDeps,
@@ -191,7 +191,7 @@ async function judgeWithChat<Q extends Questions>(
 }
 // @upstream-end
 
-// @upstream adapted @oh-my-pi/pi-coding-agent@19.1.1 src/judgment/index.ts#ChainJudge.#report
+// @upstream adapted @oh-my-pi/pi-coding-agent@19.4.0 src/judgment/index.ts#ChainJudge.#report
 // Records every attempt, since a chat attempt is never answered from the judgment cache; the usage entry carries the attempt's role and duration.
 function reportAttempt(deps: JudgeDeps, telemetry: AgentTelemetry | undefined, role: string, attempt: AssistantMessage): void {
 	deps.costGate?.record(attempt.usage.cost.total);
@@ -218,7 +218,7 @@ function reportAttempt(deps: JudgeDeps, telemetry: AgentTelemetry | undefined, r
 }
 // @upstream-end
 
-// @upstream verbatim @oh-my-pi/pi-coding-agent@19.1.1 src/judgment/index.ts#isAbortOrTimeout
+// @upstream verbatim @oh-my-pi/pi-coding-agent@19.4.0 src/judgment/index.ts#isAbortOrTimeout
 function isAbortOrTimeout(error: unknown): boolean {
 	if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) return true;
 	return AIError.is(AIError.classify(error), AIError.Flag.Abort);
