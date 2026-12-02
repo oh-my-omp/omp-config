@@ -149,7 +149,7 @@ describe("task-result-guard", () => {
 					activeToolExecutionUpdates: () => [],
 					getAsyncJobSnapshot: () => ({ running: [] }),
 					getToolByName: () => undefined,
-					sessionManager: { getCwd: () => "/tmp", getConversationTip: () => undefined },
+					sessionManager: { getCwd: () => "/tmp", getConversationTip: () => undefined, getEntries: () => [] },
 					isStreaming: false,
 				} as unknown as ReplayTarget["viewSession"],
 				lastAssistantUsage: undefined,
