@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-02
+
 ### Added
 
 - Added the OMP 19.4.0 `o2ctl mcp` mount, `o2ctl services` and `bash.patterns` approval guidance to the tool-topics bash description, which replaces the native text that carries them ([#507](https://github.com/oh-my-omp/omp-config/issues/507))
