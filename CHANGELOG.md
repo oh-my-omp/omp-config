@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `model-compaction` failing to load on OMP 19.4.2 with `Export named 'planModelCompactionPoint' not found`: OMP 19.4.2 removed that export, so the extension now checks a rule's fit and context-window tier with an adapted copy of the window and ceiling rules of OMP's `planModelCompactionEntry`; rules apply again and the refusal warnings are unchanged ([#527](https://github.com/oh-my-omp/omp-config/issues/527))
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

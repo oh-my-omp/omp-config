@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { Model } from "@oh-my-pi/pi-ai";
 import { type ExtensionAPI, type ExtensionContext, type Settings, z } from "@oh-my-pi/pi-coding-agent";
-import { cfgCompactionModelThresholds } from "@oh-my-pi/pi-coding-agent/session/context-settings";
-import { planModelCompactionPoint } from "@oh-my-pi/pi-coding-agent/session/model-compaction-threshold";
+import type { ContextWindowTiers } from "@oh-my-pi/pi-coding-agent/config/model-registry";
+import { cfgCompactionModelThresholds, cfgExtendedContext } from "@oh-my-pi/pi-coding-agent/session/context-settings";
 import { callerSession } from "../_shared/caller-session.ts";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
@@ -42,6 +42,8 @@ interface Expansion {
 	readonly entries: ThresholdRecord;
 	readonly refusals: readonly string[];
 }
+
+type FixedEntryPlan = { readonly kind: "fits"; readonly window: number | undefined } | { readonly kind: "exceeds" };
 
 type RuleParse = { readonly kind: "ok"; readonly rule: Rule } | { readonly kind: "invalid"; readonly reason: string };
 type FileParse = { readonly kind: "ok"; readonly rules: readonly unknown[] } | { readonly kind: "invalid"; readonly reason: string };
@@ -135,11 +137,34 @@ function loadRules(cwd: string): LoadedRules {
 	return { rules, problems };
 }
 
+// @upstream adapted @oh-my-pi/pi-coding-agent@19.4.2 src/session/model-compaction-threshold.ts#planModelCompactionEntry
+// Only the window and ceiling of a fixed `f<tokens>` entry: 19.4.2 no longer exports a plan that carries the window.
+function planFixedEntry(settings: Settings, model: Model, tokens: number, tiers: ContextWindowTiers | undefined): FixedEntryPlan {
+	const ceiling = tiers?.extended ?? model.contextWindow;
+	if (ceiling !== null && ceiling !== undefined && tokens >= ceiling) return { kind: "exceeds" };
+	const opensExtended = tiers !== undefined && tokens >= tiers.standard;
+	const window = tiers
+		? opensExtended || cfgExtendedContext.get(settings)
+			? tiers.extended
+			: tiers.standard
+		: (model.contextWindow ?? undefined);
+	return { kind: "fits", window };
+}
+// @upstream-end
+
 function refusal(ctx: ExtensionContext, settings: Settings, model: Model, thresholdTokens: number): string | null {
 	const tiers = ctx.modelRegistry.contextWindowTiers(model);
-	const plan = planModelCompactionPoint(settings, model, `f${thresholdTokens}`, tiers);
-	if (plan === undefined)
-		return `does not fit below its ${tiers?.extended ?? model.contextWindow}-token largest window; use a smaller value`;
+	const plan = planFixedEntry(settings, model, thresholdTokens, tiers);
+	switch (plan.kind) {
+		case "exceeds":
+			return `does not fit below its ${tiers?.extended ?? model.contextWindow}-token largest window; use a smaller value`;
+		case "fits":
+			break;
+		default: {
+			const unreachable: never = plan;
+			throw new Error(`unexpected fixed entry plan ${JSON.stringify(unreachable)}`);
+		}
+	}
 	if (tiers === undefined || (model.contextWindow !== tiers.standard && model.contextWindow !== tiers.extended)) return null;
 	if (plan.window === model.contextWindow) return null;
 	return plan.window === tiers.extended
