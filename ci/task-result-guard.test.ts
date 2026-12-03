@@ -182,6 +182,7 @@ describe("task-result-guard", () => {
 				}) as unknown as ReplayTarget["presentToolCall"],
 				presentReadGroup: (() => ({ seal: () => {} })) as unknown as ReplayTarget["presentReadGroup"],
 				presentExecRun: (() => {}) as unknown as ReplayTarget["presentExecRun"],
+				presentFileChanges: () => {},
 				shell: {
 					native: () => true,
 					transcript: {
@@ -304,6 +305,7 @@ describe("task-result-guard", () => {
 			maintenanceInterruptKey: () => "Esc",
 			statusLine: { refresh: () => {} },
 			updateEditorBorderColor: () => {},
+			presentFileChanges: () => {},
 		} as never);
 
 		const updateEvent: AgentSessionEvent = {
