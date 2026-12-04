@@ -16,16 +16,17 @@ flowchart LR
 
 ## 文件归属与同步规则
 
-仓库 → 本机通过 `agent/extensions/omp-config-autoupdate/omp-config-update.ts`，本机 → 仓库通过 `.omp/commands/sync-omp-config.md`。更新器对每个受管项做三方合并——本机所有的子代理定义（`agents/*.md`）除外，它们只播种一次后按下表自己的规则保留——比对的三个版本是：本机副本、本机上次接受的仓库版本（基准，记录在 `<agentDir>/.omp-config-base/`）和新到的仓库版本。本机没改过的项直接取新版本；改过的保留本机修改；两边都改了时，文本文件用 `git merge-file` 合并，仍然重叠的部分保持本机原样并报告为冲突（见 [omp-config-autoupdate](#omp-config-autoupdate)）。下文提到的归属清单都是更新器里的常量。
+仓库 → 本机通过 `agent/extensions/omp-config-autoupdate/omp-config-update.ts`，本机 → 仓库通过 `.omp/commands/sync-omp-config.md`。更新器对每个受管项做三方合并——本仓库曾经播种过的子代理定义（`agents/*.md`）除外，它们归本机所有、按下表自己的规则处理——比对的三个版本是：本机副本、本机上次接受的仓库版本（基准，记录在 `<agentDir>/.omp-config-base/`）和新到的仓库版本。本机没改过的项直接取新版本；改过的保留本机修改；两边都改了时，文本文件用 `git merge-file` 合并，仍然重叠的部分保持本机原样并报告为冲突（见 [omp-config-autoupdate](#omp-config-autoupdate)）。下文提到的归属清单都是更新器里的常量。
 
 | 路径 / 类别 | 归属 | 仓库 → 本机（更新器） | 本机 → 仓库（`/sync-omp-config`） | 生效时间 |
 |---|---|---|---|---|
-| `agent/SYSTEM_TEMPLATE.md`、`APPEND_SYSTEM.md`、`PERSONALITY.md`、`APPEND_SYSTEM_LIGHT.md`、`agents/*.txt`（非 agent 笔记） | 仓库；保留本机修改 | 三方合并：本机未改的文件用临时文件 + `rename` 覆盖（保留 symlink），改过的保留修改并合并上游的其他改动，重叠的改动报告冲突；源中已删除的文件，本机未改则删除，改过则报告冲突 | 只读 `cmp` 比对，有差异则复制回仓库 | 下次启动生效 |
-| `agent/agents/*.md` | 本机（仓库仅首次播种默认值） | 本机所有的播种文件：仅在该文件无任何基准记录时从仓库播种；此后本机未改的副本仍跟随仓库（上游修改和删除生效，仓库侧的重命名因此传播），本机改过的一律保留、不合并也不报冲突，本机删除或改名的不再重建；本机自建的 `.md` 不动，只登记其存在 | 不收回仓库（要改默认直接改仓库里的 `agent/agents/*.md`） | 下次派发生效 |
+| `agent/SYSTEM_TEMPLATE.md`、`APPEND_SYSTEM.md`、`PERSONALITY.md`、`APPEND_SYSTEM_LIGHT.md` | 仓库；保留本机修改 | 三方合并：本机未改的文件用临时文件 + `rename` 覆盖（保留 symlink），改过的保留修改并合并上游的其他改动，重叠的改动报告冲突；源中已删除的文件，本机未改则删除，改过则报告冲突 | 只读 `cmp` 比对，有差异则复制回仓库 | 下次启动生效 |
+| `<agentDir>/agents/*.md` | 本机 | 仓库现在不再提供子代理定义（名册来自 `omp-subagent-ng`）；仓库曾经播种过的副本，自那以后未改则删除，本机改过的保留并取代插件里的同名 agent，只记一次 note。本机删除过播种副本时，note 说明插件现已重新提供该 agent。本机自建的 `.md` 不动，只登记其存在 | 不收回仓库（名册在 omp-subagent-ng 中修改） | 下次派发生效 |
 | `agent/config-light.yml` | 仓库；保留本机修改 | 按上面文本文件的规则三方合并 | 与本机 `cmp` 比对，有改动时写回仓库 | 实时重载的设置覆盖层（`omp-light` 通过 `--config` 传入）；不会重跑仅在启动时执行的工作，当前进程从未导入的扩展源仍需重启（[设置](omp://settings.md#live-file-changes)、[扩展加载](omp://extension-loading.md#live-source-changes)） |
 | `agent/extensions/<name>/*.ts`、`extensions/_shared/*.ts`、`extensions-last/<name>/*.ts`、`omp-light.ts` | 仓库（代码以仓库为准） | 即使本机改过也覆盖，改过的文件列入 `overwritten`；基准（尚无基准时为 `auto` 的上一个提交）有而源中已删除的文件会被删除（`extensions-last/README*.md` 只留仓库） | 逐个 `.ts` 比对并写回仓库 | 下次启动 OMP |
-| `PROMPT-INJECT-*.md`、`TURN-JUDGE-*.md`、`INTENT-*.md`、`extensions/append-system-model/APPEND-SYSTEM-*.md`、`extensions-last/system-prompt-replace/REPLACE-SYSTEM-*.yml` / `REPLACE-SYSTEM-*.yaml` | 仓库自带归仓库；本机自建归本机 | 仓库自带文件按上面文本文件的规则三方合并；不改动或删除同目录下本机自建的文件 | 只收回仓库已跟踪的同名文件 | 下次派发 / 下一轮 / 下次调用 / 下一条 prompt（`APPEND-SYSTEM-*.md` 与 `REPLACE-SYSTEM-*` 也在下一次工具调用之后） |
+| `TURN-JUDGE-*.md`、`INTENT-*.md`、`extensions/append-system-model/APPEND-SYSTEM-*.md`、`extensions-last/system-prompt-replace/REPLACE-SYSTEM-*.yml` / `REPLACE-SYSTEM-*.yaml` | 仓库自带归仓库；本机自建归本机 | 仓库自带文件按上面文本文件的规则三方合并；不改动或删除同目录下本机自建的文件 | 只收回仓库已跟踪的同名文件 | 下次派发 / 下一轮 / 下次调用 / 下一条 prompt（`APPEND-SYSTEM-*.md` 与 `REPLACE-SYSTEM-*` 也在下一次工具调用之后） |
 | `extensions/tool-topics/TOPIC-*.md`、`SURFACE-*.md` | 仓库自带归仓库；本机自建归本机 | 仓库自带文件按上面文本文件的规则三方合并 | 只收回仓库已跟踪的同名文件 | 下次启动 OMP |
+| `extensions/user-prompt-inject/PROMPT-INJECT-*.md` | 本机（由 omp-subagent-ng 的 `user-prompt-inject` 读取） | 不写入也不删除本机自建的文件；仓库曾经自带的 `PROMPT-INJECT-user-goal.md` 副本（现由插件提供）未改则删除，改过则报告冲突 | 不收回仓库 | 下次派发生效 |
 | `WATCHDOG-*.md` | 本机 | 不写入也不删除（仅在旧平铺目录迁移时从根目录移入扩展目录） | 不收回仓库 | 写入即重读 |
 | `APPEND_SYSTEM_MODEL.md`（`append-system-model` 旧格式） | 本机 | 一次性按块拆成 `extensions/append-system-model/APPEND-SYSTEM-model-NN.md`，每块一个本机文件并带 `target: *`，随后删除原文件；目标文件名已存在或原文件无法解析时保留原文件并记 note | 不收回仓库 | — |
 | `agent/config.yml` | 仓库 + 本机按字段合并 | 按字段三方合并。`LOCAL_CONFIG_FIELDS`（本机、OMP 或用户本人同意所有，如 `modelRoles`、`theme`、`setupVersion`、`dev.autoqaConsent`、`codexResets`）从不写入；`SEED_CONFIG_FIELDS`（默认值，如 `task.agentModelOverrides`、`retry.fallbackChains`、`browser`、`task.maxConcurrency`）只在本机缺少时写入；本机独有键保留；`extensions` 与 `disabledProviders`（`MACHINE_LIST_FIELDS`）中的本机条目（如 `~/.claude`）保留在前，仓库条目作为一个整体三方合并；基准中没有该列表（仓库从未向本机交付过它）时，本机条目全部归本机，仓库条目追加在其后 | 只用 `edit` 修改差异行，不整文件重序列化；跳过 `LOCAL_CONFIG_FIELDS`、`SEED_CONFIG_FIELDS` 与 `extensions`、`disabledProviders` 的本机条目 | OMP 热重载 |
@@ -33,7 +34,7 @@ flowchart LR
 | `extensions/_shared/CHANGELOG.md`（仓库根目录 `CHANGELOG.md` 的副本） | 仓库；保留本机修改 | 按上面文本文件的规则三方合并，来源是仓库根目录的 `CHANGELOG.md`；落在 manifest 旁边，manifest 的 `omomp` 声明指向它 | 不收回仓库（changelog 只由 lgit、PR 与发布运行写） | 下次启动 OMP（由 [omomp-changelog](extensions.zh-CN.md#omomp-changelog) 读取） |
 | `omp-config` 插件设置（`/settings → Plugins → omp-config`、`omp plugin config`；项目 `.omp/plugin-overrides.json` 覆盖机器值） | 本机 | 从不写入；apply 先 link 插件（`omp plugin link` 指向 `extensions/_shared`），再把本机 `omomp.*` 中 omp-config 拥有的段一次性迁入设置（见下方迁移） | 不收回仓库（仓库默认值在 manifest 里） | 按各扩展读取时机生效 |
 | `<agentDir>/omomp.*` | 各段各自的归属方 | 只有 omp-config 拥有的段迁出（见下方迁移）；其他归属方的段（如 `omp-actual-terminal`）从不写入；内容清空后删除该文件 | 不收回仓库 | — |
-| `<agentDir>/subagent-usage/calibration.json` | 本机（`subagent-usage` 扩展在 `/subagent-usage on` 之后写入） | 不写入也不删除；`/subagent-usage reset` 删除 | 不收回仓库 | 下次调用 `subagent_usage` |
+| `<agentDir>/subagent-usage/calibration.json` | 本机（omp-subagent-ng 的 `subagent-usage` 扩展在 `/subagent-usage on` 之后写入） | 不写入也不删除；`/subagent-usage reset` 删除 | 不收回仓库 | 下次调用 `subagent_usage` |
 | `<agentDir>/omomp-changelog/seen.json` | 本机（`omomp-changelog` 扩展） | 更新器从不写入或删除 | 不收回仓库 | 下次启动 OMP |
 | `<agentDir>/thinking-translator.json` | 已废弃 | 由更新器自动清理（`omp-thinking-translator` 现已改用插件设置与 `modelRoles.omp-thinking-translator`） | 不进仓库 | — |
 | `<agentDir>/.omp-config-base/` | 更新器（本机） | 每个受管项的基准：本机写入成功后写入，`resolve` 也会写；`--check` 从不写 | 不进仓库 | — |
@@ -41,8 +42,8 @@ flowchart LR
 | 运行时文件（`*.db*`、WAL、`*.lock`、`models.yml`、`sessions/`、`blobs/`、`cache/`、`logs/`、`.omp-config-applied`、`settings.json`、已安装的 `omp-light`）与插件状态（`~/.omp/...`） | 本机运行时 | 不改动（`.omp-config-applied` 与 `omp-light` 由更新器写入） | 不进仓库 | — |
 
 手动与自动更新都会处理位置迁移：
-- 文件操作完成后，apply 用 `omp plugin link` 把 `extensions/_shared` 注册为本机插件 `omp-config`（OMP 已把插件注册在别的路径时保留并记 note），再把本机 `omomp.*` 中 omp-config 拥有的段以及更早放这些段的独立 JSON 迁入插件设置和它们的新文件载体：值只在本机尚未设置该键且与 manifest 默认值不同时写成设置；`task-split-check` 的 agents 写进 `agents/*.md` 的 `splitCheck: true` frontmatter（按 omp 的读法读定义：已设为布尔 `true` 的不动，`splitCheck` 设为其他值的与 frontmatter 解析失败的保持原样并记 note），`model-compaction` 规则写成 `extensions/model-compaction/model-compaction.json`，`tool-topic-injection` 规则只在与仓库自带内容相同时删除（现在由 TOPIC 文件携带），`judge.fallbackRole` 丢弃（`@<purpose>` 未绑定时走 OMP 的 judge 角色链），其余 `fallbackRole` 在它所接的角色（`@<extension>`）尚未绑定时，写成本机 `config.yml` `modelRoles` 里的引用 `@<role>`。已退役扩展的段（`doc-polish`）整段删除并记 note。插件设置以 cwd `/` 读写，项目的 `.omp/plugin-overrides.json` 不会遮住本机值；一段只在 OMP 列出它的每个值、`config.yml` 读回它写入的每个绑定且值等于所写的 `@<role>` 之后才从文件删除。无效、歧义或受阻的段保留并记 note；应用托管的源从不导入或删除。
-- 项目的 `.omp/omomp.*`（OMP 曾先于本机读取它）在该项目启动 main 会话时迁入该项目：标量写进该项目 `.omp/plugin-overrides.json` 的 `settings["omp-config"]`，`model-compaction` 规则写成 `.omp/model-compaction.json`，`judge.fallbackRole` 丢弃。项目级没有去处的数据（其余 `fallbackRole`、`task-split-check` 的 agents、`tool-topic-injection` 规则，以及只在本机生效的 `omomp-lang`、`omp-config-autoupdate`、`subagent-usage` 段）保留并发出警告。以下情况该段同样保留，并在这条警告里写明原因：overrides 文件把该段的某个键设成了另一个值（警告写出键名和两边的值，由用户保留其一）、overrides 文件无法读取、该段的规则文件已存在且内容不同；overrides 文件已把某键设成相同值时，这个键无需写入。只删除已迁移的段，文件空了才删除。确实要写入时，迁移前后各有一条通知列出改动的文件并提醒提交，不代为提交；没有任何段能迁移时只发这条警告，每个 OMP 进程对每个项目只发一次。
+- 文件操作完成后，apply 用 `omp plugin link` 把 `extensions/_shared` 注册为本机插件 `omp-config`（OMP 已把插件注册在别的路径时保留并记 note），再把本机 `omomp.*` 中 omp-config 拥有的段以及更早放这些段的独立 JSON 迁入插件设置和它们的新文件载体：值只在本机尚未设置该键且与 manifest 默认值不同时写成设置；`task-split-check` 的 agents 写进 `agents/*.md` 的 `splitCheck: true` frontmatter（按 omp 的读法读定义：已设为布尔 `true` 的不动，`splitCheck` 设为其他值的与 frontmatter 解析失败的保持原样并记 note），`model-compaction` 规则写成 `extensions/model-compaction/model-compaction.json`，`tool-topic-injection` 规则只在与仓库自带内容相同时删除（现在由 TOPIC 文件携带），`judge.fallbackRole` 丢弃（`@<purpose>` 未绑定时走 OMP 的 judge 角色链），其余 `fallbackRole` 在它所接的角色（`@<extension>`）尚未绑定时，写成本机 `config.yml` `modelRoles` 里的引用 `@<role>`。已退役扩展的段（`doc-polish`）整段删除并记 note，`subagent-usage` 段同样如此，其授权现在是 omp-subagent-ng 自己的 `subagent-usage.enabled` 设置，需再用 `/subagent-usage on` 授予。插件设置以 cwd `/` 读写，项目的 `.omp/plugin-overrides.json` 不会遮住本机值；一段只在 OMP 列出它的每个值、`config.yml` 读回它写入的每个绑定且值等于所写的 `@<role>` 之后才从文件删除。无效、歧义或受阻的段保留并记 note；应用托管的源从不导入或删除。
+- 项目的 `.omp/omomp.*`（OMP 曾先于本机读取它）在该项目启动 main 会话时迁入该项目：标量写进该项目 `.omp/plugin-overrides.json` 的 `settings["omp-config"]`，`model-compaction` 规则写成 `.omp/model-compaction.json`，`judge.fallbackRole` 丢弃。项目级没有去处的数据（其余 `fallbackRole`、`task-split-check` 的 agents、`tool-topic-injection` 规则，以及只在本机生效的 `omomp-lang`、`omp-config-autoupdate` 段）保留并发出警告；`subagent-usage` 段按本机上的说明丢弃并记 note。以下情况该段同样保留，并在这条警告里写明原因：overrides 文件把该段的某个键设成了另一个值（警告写出键名和两边的值，由用户保留其一）、overrides 文件无法读取、该段的规则文件已存在且内容不同；overrides 文件已把某键设成相同值时，这个键无需写入。只删除已迁移的段，文件空了才删除。确实要写入时，迁移前后各有一条通知列出改动的文件并提醒提交，不代为提交；没有任何段能迁移时只发这条警告，每个 OMP 进程对每个项目只发一次。
 - 每个文件一条规则的 `COMPACTION-*.md` 迁入同目录的 `model-compaction.json`，规则按文件名顺序排列，随后删除这些 md 文件：apply 处理 `extensions/model-compaction/`，main 会话处理其 cwd 的 `.omp/`（通知写明改动的文件并提醒用户提交）。该目录已有 `model-compaction.json` 或其中某个文件无法解析为规则时，文件全部保留，并记 note 或每个项目警告一次。
 - 旧 `system-prompt-replace` 段或 JSON 与本机已接受的结构化基准一致（无基准时与仓库某个已提交版本一致）时删除，再按普通规则安装仓库默认规则文件；只有定制规则才转换并进入目标文件的受管模板合并。目标已占用、定制数据无效、布局有歧义、其他 `omomp` 格式或应用托管源都会保留迁移源并记 note，同时阻止安装默认模板。
 - agent 根目录的数据只移到扩展目录中空闲的目标路径。根目录中的仓库 `PROMPT-INJECT-*` 或 `TURN-JUDGE-*` 模板，只有内容等于旧路径或新路径的仓库自带版本或本机已接受版本时才删除；定制模板保留并记 note 提醒移植。符号链接只记 note，不移动。
@@ -74,7 +75,7 @@ flowchart LR
     agent/PERSONALITY.md agent/config-light.yml \
      agent/APPEND_SYSTEM_LIGHT.md agent/omp-light.ts \
      "$HOME/.omp/agent/"
-   cp -a agent/agents agent/extensions agent/extensions-last "$HOME/.omp/agent/"
+   cp -a agent/extensions agent/extensions-last "$HOME/.omp/agent/"
    ./install-plugins.sh
    ```
    复制后运行一次 `/update-omp`（或开启 `/omp-config-autoupdate on` 后重启）以在 `PATH` 上安装 `omp-light`。
@@ -87,7 +88,7 @@ flowchart LR
 
 ```
 omp-config-autoupdate.exclude:
-  agents/task-high.md              # 受管文件：完全保留本机副本
+  APPEND_SYSTEM.md                 # 受管文件：完全保留本机副本
   extensions/my-tool/**            # 支持 glob；字面量目录名覆盖其下全部文件
   config.yml                       # 文件名本身即排除整个结构化文件
   config.yml:task.eager            # 结构化文件里的单个字段路径
@@ -107,9 +108,9 @@ omp-config-autoupdate.exclude:
 `omp-config-update.ts auto` 的执行顺序：
 1. 在根主会话 `session_start` 中由 `ctx.setTimeout` 异步启动子进程，获取锁目录 `~/.omp/omp-config-update.lock`（锁中 PID 已不存在时自动接管）。
 2. 拉取 `https://github.com/oh-my-omp/omp-config.git` 的 `release` 分支到 `~/.omp/omp-config-src`（自动修正旧的 `mouriya-s-lab/omp-config.git` 远程地址；离线拉取失败时直接退出，不使用本地旧克隆）。
-3. 当远端提交与 `<agentDir>/.omp-config-applied` 不同时，从新拉取的克隆导入 `applySnapshot`，依次执行：配置解析及 `TODO_RETIREMENTS`、`CTX_RETIREMENTS` 归属预检 → 刷新必装插件及已安装的可选插件（[插件](plugins-and-modes.zh-CN.md#插件install-pluginssh)） → 重新向 OMP 插件目录确认 `omp-todo-ng` 已启用且声明的入口存在 → 位置迁移 → 普通文件与结构化配置三方合并 → 删除源中已删除且本机未改的文件及精确列出的 Todo 退休叶文件 → 记录基准 → `omp plugin link` 注册 `extensions/_shared`，并把 `omomp.*` 段一次性迁入插件设置。ctx 退休叶文件只有在就绪插件携带 `src/ctx` 时才删除，否则保留。
+3. 当远端提交与 `<agentDir>/.omp-config-applied` 不同时，从新拉取的克隆导入 `applySnapshot`，依次执行：配置解析及 `TODO_RETIREMENTS`、`CTX_RETIREMENTS`、`SUBAGENT_RETIREMENTS` 归属预检 → 刷新必装插件及已安装的可选插件（[插件](plugins-and-modes.zh-CN.md#插件install-pluginssh)） → 重新向 OMP 插件目录确认 `omp-todo-ng` 与 `omp-subagent-ng` 已启用且声明的文件存在 → 位置迁移 → 普通文件与结构化配置三方合并 → 删除源中已删除且本机未改的文件及精确列出的 Todo 与子代理退休叶文件 → 记录基准 → `omp plugin link` 注册 `extensions/_shared`，并把 `omomp.*` 段一次性迁入插件设置。ctx 退休叶文件只有在就绪插件携带 `src/ctx` 时才删除，否则保留。
 4. 当远端提交与 `.omp-config-applied` 相同时，不写配置文件，仍按 apply 的同样规则刷新 `install-plugins.sh` 中每个不带 `#ref` 或处在 `#release` 通道的 GitHub 条目（必装项及已安装的可选项），并只读重新扫描冲突。因此某插件的 `release` 分支前进后，即使 omp-config 没有发布，下次启动也会把它升到新的分支头；`release` 分支没动的插件保持原样。已安装的 GitHub 源按 owner/repo 匹配，兼容 `github:`、HTTPS 与 Git URL 形式；npm 条目与钉在其他引用上的 URL 等到下次配置提交变化时才更新。
-5. 移动或写入阶段只要报错，就跳过全部删除步骤、保留原 `.omp-config-applied` 不变，并报告 `Cutover incomplete; do not restart OMP`。冲突不算错误：提交照常记录，冲突保持待处理。插件的安装、升级、重装或恢复 link 失败记为插件错误：文件照常切换、提交照常记录，进程退出码为 1，之后的启动按第 4 步重试刷新。必装插件（`omp-todo-ng`，或 `omp-subagent-ng` 的 fork-task 入口）刷新后仍缺失或无效，或 `PATH` 上找不到 `omp`、无法确认它是否就绪时，仍是错误，在写入任何受管文件之前停止。
+5. 移动或写入阶段只要报错，就跳过全部删除步骤、保留原 `.omp-config-applied` 不变，并报告 `Cutover incomplete; do not restart OMP`。冲突不算错误：提交照常记录，冲突保持待处理。插件的安装、升级、重装或恢复 link 失败记为插件错误：文件照常切换、提交照常记录，进程退出码为 1，之后的启动按第 4 步重试刷新。必装插件（`omp-todo-ng`，或缺少 `SUBAGENT_PLUGIN` 所列任一文件的 `omp-subagent-ng`）刷新后仍缺失或无效，或 `PATH` 上找不到 `omp`、无法确认它是否就绪时，仍是错误，在写入任何受管文件之前停止。
 6. 只有配置文件或插件实际发生变化时，才在编辑框上方显示 5 秒提示框：配置文件有变化时显示 omp-config 一行（如 `omp-config 93d519e → e5a34bc (3 files)`）和重启提示。插件版本变化只写日志，变了什么由 [omomp-changelog](extensions.zh-CN.md#omomp-changelog) 在下次启动时显示；无变化、锁占用与离线只写日志，错误与插件错误弹 warning。
 
 冲突与适配：
@@ -139,20 +140,19 @@ OMP 只在 `~/.omp/agent/extensions/` 下向下一层发现扩展：每个扩展
 |---|---|
 | `errors.ts` | `errorText(error)`：将 `unknown` 异常转为字符串 |
 | `messages.ts` | `textOf`、`lastAssistantText`：提取消息中的纯文本块 |
-| `ask-answers.ts` | `askAnswers`、`formatAskAnswers`、`AskAnswer`：从一次 `ask` 工具结果（原生或 omp-ask-ng 的 `details`）读出用户的回答，取消、被拒或未作答时返回 null；`turn-judge` 与 `user-prompt-inject` 使用 |
+| `ask-answers.ts` | `askAnswers`、`formatAskAnswers`、`AskAnswer`：从一次 `ask` 工具结果（原生或 omp-ask-ng 的 `details`）读出用户的回答，取消、被拒或未作答时返回 null；`turn-judge` 使用 |
 | `i18n.ts` | `tr`、`omompLangSetting`、`LANGUAGE_ENV`：在每次调用处按 `OMOMP_LANG` → `omomp-lang.language` 设置（`plugin-settings` 读取一次）→ locale → 英文 解析界面语言（不在模块顶层调 `tr`）；环境变量与 locale 的判定及 `parseLanguage` 在 `omomp-shared/i18n.ts` 副本中 |
 | `plugin-settings.ts` | `defineSettings`、`readSettings`、`writeSetting`、`PLUGIN`：扩展设置是 `omp-config` 插件设置（manifest 在 `_shared/package.json` 的 `omp.settings`）；`readSettings` 在项目级时把 `<cwd>/.omp/plugin-overrides.json` 合并到机器值上，机器级从 OMP 设置存储读 |
 | `models.ts` | `Model`、`ThinkingLevel`：宿主模型与辅助会话思考强度类型 |
 | `roles.ts` | `roleModels`、`roleName`、`modelLabel`：每次调用从当前会话实时设置解析 OMP 模型角色的聊天模型链（`modelRoles.<role>` → `retry.fallbackChains.<role>` → 内置默认链）。扩展使用的角色名登记在 `agent/config.yml` 的 `modelTags` 中 |
 | `helper-session.ts` | `runHelperPrompt`：在无工具、无扩展、`taskDepth: 1` 的内存辅助会话中执行单次请求，返回结果联合类型而不抛异常 |
-| `caller-session.ts` | `callerSession(ctx)`：按 session manager 或会话文件，在 `AgentRegistry` 里本线程的会话中（`isLocalAgentSession`；其他线程的注册表条目是 `AgentSessionHandle`）找到 `ExtensionContext` 所服务的实时 `AgentSession`；`subagent-usage`、`model-compaction`、`judge.ts` 与 `settings.ts` 使用 |
+| `caller-session.ts` | `callerSession(ctx)`：按 session manager 或会话文件，在 `AgentRegistry` 里本线程的会话中（`isLocalAgentSession`；其他线程的注册表条目是 `AgentSessionHandle`）找到 `ExtensionContext` 所服务的实时 `AgentSession`；`model-compaction`、`turn-judge`、`judge.ts` 与 `settings.ts` 使用 |
 | `judge.ts` | `openJudge`：`@<purpose>` 角色已绑定时由其聊天模型作答，否则构建 OMP 的 judge 角色链（`resolveJudge`）；链解析不出模型时报 `inactive`，候选失败时判定失败，不再回退聊天模型 |
 | `spec-files.ts` | `discoverSpecFiles`、`parseFrontmatter`、`unquote`：按文件名模式（如 `*-<label>.md`）扫描扩展目录及 `cwd` 至 git 根或家目录先到者（含）各层（含 `.omp/`；向上未遇边界即达文件系统根时只扫 `cwd`）的文件，并解析 `---` frontmatter |
 | `session-filter.ts` | `parseSessionFilter`、`parseInjectMode`、`targetsSession`、`producerMatches`、`describeFilter`、`SessionFilter`、`InjectMode`、`FilterProblem`：解析规格文件的 `target` 列表、`cwd` glob 列表、产出模型正则与 `inject` 形式，解析问题以数据返回、由调用方措辞；`watchdog-agent`、`turn-judge` 与 `prompt-conditions.ts` 使用 |
 | `prompt-conditions.ts` | `parseSessionConditions`、`conditionsApply`、`CONDITION_KEYS`、`SessionConditions`、`ConditionProblem`：`append-system-model` 片段与 `system-prompt-replace` 规则共用的注入与 `exclude.*` 条件（`target`、`cwd`、`model`、`provider`、`mode`、`delegation`），按会话、当前模型及其委派倾向与 `OMOMP_MODE` 匹配；默认 target 与问题措辞由各调用方决定 |
 | `context-delivery.ts` | `createContextDelivery(pi)`：`repo-rules` 和专题注入共用的真实上下文标记判重；内存只保存同 turn 待交付标记 |
 | `omomp-shared/context-delta.ts` | `createDeltaStream(source)`、`Delta`：扩展的增量流——把定制渲染成 `<system-reminder source="…">` 消息（`source` 为调用方传入的完整 `omp-config/<id>` 字符串），只在它与活动叶节点上下文中该来源最新的增量不同时，于 prompt 开始时（`atPrompt`，`before_agent_start` 的 `message`）或工具批次之后（`afterTools`，`tool_result` 的 `additionalContext`）投递，并取代较早的增量；内存只保存同 turn 工具批次已交付的增量，由消费方在自己的 `turn_start` 里调 `turnStarted()` 清除；`append-system-model`、`system-prompt-replace` 与 `repo-rules` 使用 |
-| `agent-definition.ts` | `declaresFlag(session, cwd, agentName, key)`：指定的 agent 定义 frontmatter 是否把某 flag 声明为 `true`（与 task 工具相同的发现顺序）；`completionJudge` 与 `splitCheck` 使用 |
 | `tool-calls.ts` | `watchedCallOf`、`WatchedCall`：从宿主 `tool_call` 事件读出 shell 命令（`bash`）或 eval 代码；忽略插件调用；`tool-policy-nag` 与 `delete-guard` 使用 |
 | `eval-py-launches.ts` | `scanPy`、`pyLaunchAt`、`isOp`、`PyLaunch`、`LaunchWord`、`LaunchVia`：对 Python eval cell 做词法分析（字符串、f-string、`!cmd`、`%%bash`、magic），读出 import 绑定，以及某个调用启动的进程，并标明识别来源 `direct`/`alias`/`distinctive`；`delete-guard`（失败即阻断）与 `tool-policy-nag` 的 pty 通道（失败即放行）使用 |
 | `eval-js-launches.ts` | `parseJs`、`jsLaunchOf`、`walk`、`propertyName`、`receiverModule`、`isBunFile`、`JsCarry`、`EMPTY_CARRY`、`JsLaunch`：用 omp 的 Babel 选项解析 JS eval cell，读出模块与启动器绑定（`prior` 携带会话中先前单元格的名字），以及某个节点启动的 child_process/Bun/桥接进程，源码无法确定命令时为 `indeterminate`；`delete-guard` 与 `tool-policy-nag` 的 pty 通道使用 |
@@ -190,7 +190,7 @@ OMP 只在 `~/.omp/agent/extensions/` 下向下一层发现扩展：每个扩展
 - **升级 OMP 之后**：
   1. 用 `bun update @oh-my-pi/pi-agent-core @oh-my-pi/pi-ai @oh-my-pi/pi-coding-agent @oh-my-pi/pi-natives @oh-my-pi/pi-tui @oh-my-pi/pi-utils` 把 `bun.lock` 刷到新发布版，再修掉 `bun run check` 报出的问题（对新宿主的类型错误）以及本地门禁报出的问题（新宿主模块表里已不存在的值 import）。只跑 `bun install` 会沿用 `bun.lock` 锁住的版本，即使 `package.json` 写的是 `latest`。
   2. 把 `agent/` 下每个 `// @upstream` 段与新发布版里它指向的源码对照：宿主改了的行为带进拷贝，不跟的在 `adapted` 那一行写明理由，标记里的版本改为新发布版。新发布版在模块表的键下导出了该符号的段改为 import。
-  3. 在真实 TUI 会话中验证依赖 OMP 内部实现（`AgentRegistry`、子会话文件路径、钩子顺序、运行时设置层、`InteractiveMode` 原型、内置斜杠命令分发器）的功能：[`user-prompt-inject`](agents.zh-CN.md#user-prompt-inject)、[`turn-judge`](extensions.zh-CN.md#turn-judge)、[`task-completion-judge`](extensions.zh-CN.md#task-completion-judge)、[`model-compaction`](prompts-and-context.zh-CN.md#model-compaction)、[`wt-tool`](extensions.zh-CN.md#wt-tool)、[`harness-restart`](extensions.zh-CN.md#harness-restart)、[`subagent-usage`](extensions.zh-CN.md#subagent-usage)（子代理会话的 `session_init.agent`/`resolvedModel` 字段、worktree 会话目录、供应商用量策略、`authStorage.usage.history`、`ModelsConfigFile` 与它的 Worker；在已开启的机器上执行 `/subagent-usage recalibrate` 并调用一次工具）、[`ast-top-level`](extensions.zh-CN.md#ast-top-level)（`src/tools/tool-commands.ts` 的 `TOOL_COMMAND_KEEP_TOP_LEVEL` 与 `isMountableAsToolCommand`；请求的工具列表把 `ast_grep`、`ast_edit` 列为函数，不是 bash 里的 tool command）、[`system-prompt-replace`](prompts-and-context.zh-CN.md#system-prompt-replace)（`delegation` 条件：`@oh-my-pi/pi-catalog/compat/delegation` 的 `resolveDelegationBias` 仍能加载，`eagerDelegation` 仍控制 `delegation: eager` 规则所改的 eval 原句；在一个 `eager` 模型和一个非 `eager` 模型（如 `openai-codex/gpt-6.1-sol`）上各开一次会话，都不得出现 `found no target` 警告）与 [`delete-guard`](extensions.zh-CN.md#delete-guard)（`bash` 里的 `rm` 被拦截）。插件自身的验证按 [omp-todo-ng README](https://github.com/oh-my-omp/omp-todo-ng#readme) 操作。
+  3. 在真实 TUI 会话中验证依赖 OMP 内部实现（`AgentRegistry`、子会话文件路径、钩子顺序、运行时设置层、`InteractiveMode` 原型、内置斜杠命令分发器）的功能：[`turn-judge`](extensions.zh-CN.md#turn-judge)、[`model-compaction`](prompts-and-context.zh-CN.md#model-compaction)、[`wt-tool`](extensions.zh-CN.md#wt-tool)、[`harness-restart`](extensions.zh-CN.md#harness-restart)、[`ast-top-level`](extensions.zh-CN.md#ast-top-level)（`src/tools/tool-commands.ts` 的 `TOOL_COMMAND_KEEP_TOP_LEVEL` 与 `isMountableAsToolCommand`；请求的工具列表把 `ast_grep`、`ast_edit` 列为函数，不是 bash 里的 tool command）、[`system-prompt-replace`](prompts-and-context.zh-CN.md#system-prompt-replace)（`delegation` 条件：`@oh-my-pi/pi-catalog/compat/delegation` 的 `resolveDelegationBias` 仍能加载，`eagerDelegation` 仍控制 `delegation: eager` 规则所改的 eval 原句；在一个 `eager` 模型和一个非 `eager` 模型（如 `openai-codex/gpt-6.1-sol`）上各开一次会话，都不得出现 `found no target` 警告）与 [`delete-guard`](extensions.zh-CN.md#delete-guard)（`bash` 里的 `rm` 被拦截）。插件自身的验证按各插件 README 操作，例如 [omp-todo-ng README](https://github.com/oh-my-omp/omp-todo-ng#readme) 与 [omp-subagent-ng README](https://github.com/oh-my-omp/omp-subagent-ng#readme)。
   4. 对比 `agent/SYSTEM_TEMPLATE.md` 与 OMP 内置的 `packages/coding-agent/src/prompts/system/system-prompt.md`，以及 `agent/PERSONALITY.md` 前半部分与 OMP `personality: default` 预设。
   5. 若启动时弹出 `system-prompt-replace: … found no target` 警告，按上游最新工具说明更新 `agent/extensions-last/system-prompt-replace/REPLACE-SYSTEM-default.yml`；若 OMP 只为部分模型渲染该原文，则改为给规则加 `delegation` 等条件来限定范围。
   6. 复查 `agent/extensions/tool-topics/`：出现 `tool-topics: <tool> keeps its native description` 警告，说明 OMP 改了工具说明的渲染格式或 `{{native:…}}` 引用的标题。随后逐个工具，把它的 `SURFACE-*` / `TOPIC-*` 文件与头部 `upstream` 列出的来源（`src/prompts/tools/` 下的工具提示词、工具 schema 与 `omp://`）对照，修正有变化的参数、取值与行为，并更新 `upstream` 里的版本。

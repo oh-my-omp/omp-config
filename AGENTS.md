@@ -1,8 +1,8 @@
 # Repository Guidelines
 
 `omp-config` holds the reviewable inputs of the user's Oh My Pi (`omp`)
-configuration: harness config, prompt templates, subagent definitions, local
-extensions, the plugin list, and the tooling that moves them between this repo
+configuration: harness config (subagent model bindings included), prompt
+templates, local extensions, the plugin list, and the tooling that moves them between this repo
 and a machine's `~/.omp/agent`. Runtime state, plugin state, credentials and
 installed plugins never enter the repo.
 
@@ -14,7 +14,7 @@ Behavior is described where it lives; read the matching one before changing it:
 |One extension's events, tools, files and failure policy|its code under `agent/extensions/<name>/`|
 |What repo → machine writes, deletes and never touches|`agent/extensions/omp-config-autoupdate/omp-config-update.ts`|
 |Slash-command contracts (`/onboard-omp`, `/update-omp`, `/sync-omp-config`, `/migrate-omp-keys`)|`.omp/commands/*.md`|
-|Subagent authoring traps|`agent/agents/README.txt`|
+|Subagent definitions and their authoring traps|the omp-subagent-ng plugin: `agents/*.md`, `agents/README.txt`|
 |Extension load order|`agent/extensions-last/README.md`|
 |Configuration check (CI)|`ci/README.md`|
 |Sandbox for real sessions with this machine's config and credentials|`sandbox/README.md`|
@@ -59,10 +59,9 @@ Behavior is described where it lives; read the matching one before changing it:
   under a built-in tool's name only takes over that whole tool. Every other
   customization reaches the model as the extension's delta stream from
   `_shared/omomp-shared/context-delta.ts`.
-- **Subagents.** Model bindings live only in `config.yml`
-  `task.agentModelOverrides`; agent `.md` files carry no `model` field.
-  Non-agent notes in `agent/agents/` are `.txt`, because every `.md` there is
-  parsed as an agent.
+- **Subagents.** The roster and its dispatch extensions ship with the
+  omp-subagent-ng plugin; this repo ships no agent `.md` and binds the
+  roster's models only in `config.yml` `task.agentModelOverrides`.
 - **Commits and releases.** Commit with lgit: `git add`, then
   `uvx --from lgit-cli lgit`. Its entries go under `## [Unreleased]` of the
   repo-root `CHANGELOG.md`, which covers every file of the repo, including
@@ -109,8 +108,7 @@ last-loaded one). `bun run check` enforces format, lint and types; the gate
   `modelTags`; an unbound role falls back to the host `default` role chain —
   no `fallbackRole`. Judgments that return only answer probabilities go
   through `openJudge`; a verdict that must carry a written reason back to
-  the agent (`task-completion-judge`, `task-split-check`) is a completion
-  over `roleModels`. Extensions add no other LLM fallback of their own.
+  the agent is a completion over `roleModels`. Extensions add no other LLM fallback of their own.
   One-shot calls use `runHelperPrompt`; any other `createAgentSession`
   passes `taskDepth: 1`, or its `dispose()` releases every idle subagent.
 - **Types:** strict, `noUncheckedIndexedAccess`, no `any`. Parse external input

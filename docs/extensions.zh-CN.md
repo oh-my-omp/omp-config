@@ -4,7 +4,7 @@
 
 ## 本地扩展总览表
 
-配置文件承载用户可以按自己工作方式调整的选择。仓库随附的规则和值是一组可运行的示例：加载且满足适用条件时，在配置的范围内决定行为，也可以通过支持的配置接口修改或替换。各节说明作用域和加载方式；[更新归属](operations.zh-CN.md#文件归属与同步规则)说明后续更新怎样保留或合并本机修改。
+配置文件承载用户可以按自己工作方式调整的选择。仓库随附的规则和值是一组可运行的示例：加载且满足适用条件时，在配置的范围内决定行为，也可以通过支持的配置接口修改或替换。各节说明作用域和加载方式；[更新归属](operations.zh-CN.md#文件归属与同步规则)说明后续更新怎样保留或合并本机修改。子代理扩展 `task-split-check`、`isolation-nudge`、`task-completion-judge`、`task-result-guard`、`user-prompt-inject` 与 `subagent-usage` 随 [omp-subagent-ng](https://github.com/oh-my-omp/omp-subagent-ng#readme) 插件提供，文档见该插件。
 
 | 序号 | 扩展目录 | 所在章节 | 作用域 | 轻量模式 | 配置来源（`omp-config` 插件设置或同目录文件） | 用户可定制内容 |
 |---|---|---|---|---|---|---|
@@ -12,81 +12,20 @@
 | 2 | `append-system-model` | [提示词与上下文](prompts-and-context.zh-CN.md#append-system-model) | 主 + 子 | 是 | `APPEND-SYSTEM-*.md`（仓库示例、本机或项目文件） | 修改或添加指令片段，选择适用会话、项目、模型和模式 |
 | 3 | `repo-rules` | [提示词与上下文](prompts-and-context.zh-CN.md#repo-rules) | 主 + 子 | 是 | 从 `cwd` 向上的 `AGENTS.md` / `CLAUDE.md`，已发现目录中的规则文件 | 为自己的仓库编写 `AGENTS.md` / `CLAUDE.md`，在仓库的 `.claude/rules`、`.agents/rules`、`.pi/rules` 或 OMP 原生用户级规则目录 `~/.omp/agent/rules` 编写自己的规则及 `paths` 条件 |
 | 4 | `model-compaction` | [提示词与上下文](prompts-and-context.zh-CN.md#model-compaction) | 主写 / 子读 | 是 | `model-compaction.json`（本机或项目） | 在它的 `rules` 里按自己的模型和项目列出阈值规则；项目规则在前，本机规则全部在后作回退 |
-| 5 | `user-prompt-inject` | [子代理](agents.zh-CN.md#user-prompt-inject) | 子代理 | 否 | `PROMPT-INJECT-*.md`（仓库示例或本机文件） | 修改或添加模板，选择目标角色及其接收的用户原话和回答 |
-| 6 | `isolation-nudge` | [isolation-nudge](#isolation-nudge) | 主 + 子 | 否 | 无配置文件 | 在 task 调用中显式设置 `isolated`，选择共享只读工作或隔离写入 |
-| 7 | `task-split-check` | [task-split-check](#task-split-check) | 主 (`split`) / 主+子 (`report-limit`) | 否 | 声明 `splitCheck: true` 的 agent 定义 | 给 `split` 应覆盖的 agent 定义加 `splitCheck: true`；将 `@task-split-check` 绑定到自己的可用模型 |
-| 8 | `task-completion-judge` | [task-completion-judge](#task-completion-judge) | 声明 `completionJudge: true` 的子代理 | 否 | 声明 `completionJudge: true` 的 agent 定义 | 在 agent 定义中声明 `completionJudge: true`；将 `@task-completion-judge` 绑定到自己的可用模型 |
-| 9 | `tool-policy-nag` | [tool-policy-nag](#tool-policy-nag) | 主会话（`pty` 通道：主 + 子） | 否 | `tool-policy-nag.*` 设置与 `INTENT-policy.md` | 按工作方式调整检测模式、提醒措辞与频率、意图及风险设置和终端路由通道 |
-| 10 | `watchdog-agent` | [watchdog-agent](#watchdog-agent) | 主 + 子，按文件条件 | 否 | `WATCHDOG-*.md`（本机或项目） | 定义审阅内容、目标会话、间隔和投递方式；存在匹配文件后运行 |
-| 11 | `turn-judge` | [turn-judge](#turn-judge) | 主 + 子，按文件条件 | 否 | `TURN-JUDGE-*.md`（仓库示例或本机文件） | 编写判定问题、触发规则、提醒和会话条件，绑定适合的判定或聊天模型 |
-| 12 | `lang-nag` | [lang-nag](#lang-nag) | 主会话 | 是 | `lang-nag.language`、`lang-nag.instruction` | 在本机或项目中选择回复语言与提醒措辞；需要专用聊天判定时绑定 `@lang-nag` |
-| 13 | `child-memory-warning` | [child-memory-warning](#child-memory-warning) | 进程全局，仅 macOS | 是 | `child-memory-warning.thresholdGiB` | 在本机或项目中按自己的硬件和负载选择告警阈值 |
-| 14 | `input-polish` | [input-polish](#input-polish) | 主 TUI | 是 | `input-polish.key`、`input-polish.instruction` | 选择快捷键和改写指令；将 `@input-polish` 绑定到自己的可用模型；快捷键同时被占用时告警一次 |
-| 15 | `wt-tool` | [wt-tool](#wt-tool) | 主 TUI | 是 | 无配置文件 | 通过工具选择工作树分支，并核对移除时的状态 |
-| 16 | `harness-restart` | [harness-restart](#harness-restart) | 主 TUI | 是 | 无配置文件 | 带原因请求重启，重启后恢复会话 |
-| 17 | `omp-config-autoupdate` | [安装、同步与维护](operations.zh-CN.md#omp-config-autoupdate) | 根主会话 | 是 | `omp-config-autoupdate.enabled`、`.conflicts`、`.exclude` | 通过 `/omp-config-autoupdate` 选择启动更新及冲突处理方式，按需适配冲突 |
-| 18 | `omomp-lang` | [omomp-lang](#omomp-lang) | 进程全局 | 是 | `omomp-lang.language` 或环境变量 | 在本机设置中选择界面语言，或用 `OMOMP_LANG` 覆盖 |
-| 19 | `tool-topics` | [tool-topics](#tool-topics) | 主 + 子；进程全局路由 | 是 | 同目录的 `TOPIC-*.md` 和 `SURFACE-*.md` | 修改或添加 OMP 自有工具的说明、专题与 `inject` 投递规则，重启 OMP 后加载 |
-| 20 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 是 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
-| 21 | `subagent-usage` | [subagent-usage](#subagent-usage) | 主 + 子 | 是 | 本机授权与本地校准数据 | 用户本人通过 `/subagent-usage` 启停历史访问，项目文件不能授权 |
-| 22 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
-| 23 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
-| 24 | `task-result-guard` | [task-result-guard](#task-result-guard) | 进程全局 TUI + 主 + 子 | 是 | 无扩展配置文件 | 保护 OMP TUI 渲染非快照 `task` 结果；停用后需重启生效 |
-
----
-
-## 任务派发与交付检查
-
-### isolation-nudge
-
-源码：`agent/extensions/isolation-nudge/`。
-
-在主会话与子代理的 `tool_call` 阶段检查 `task` 调用，前提是 `task` 工具的参数提供 `isolated`（开启隔离且不在 plan mode）。除非某项设了 `isolated: true`，或其 agent（经 OMP 的 agent 发现按会话工作目录查找）只声明 OMP 只读工具集（`READ_ONLY_TOOL_NAMES`）中的工具，该项就是写入者；未填 `agent`、没有 `tools` 列表的 agent（`task:*`、`dispatch-owner`）以及发现结果中没有的 agent（会话内定义的 agent）都是写入者，`discuss:*`、`mentor:default`（`tools: []`）和 `scout` 不是。当一次 `task` 调用会让 $\ge 2$ 个写入者共用同一工作目录——合并计算本次批次、同一轮中本扩展先前放行但尚无结果的 `task` 调用的写入者（宿主先准备好整条 message 的所有调用再执行，因此在本扩展之后被其他扩展拦下的调用在本轮内仍会计入；该记录在 `turn_start` 清空，不会带到下一轮）、以及 `tool_result` 记录下仍在运行的写入任务——且其中有未显式填写 `isolated` 的项时，按该项 `task`（或拼接后的 `steps`）文本的 SHA-256 拦截一次，提示写入任务设 `isolated: true`、只读任务设 `isolated: false`；相同文本再次调用时放行。状态在 `session_start` 与 `session_switch` 时重置。它同时向 `_shared/omomp-shared/compact-handoff.ts` 注册 `StatelessNoiseGuard`，避免单次 `Not dispatched — a reminder, not a rule.` 提醒进入压缩摘要。
-
-### task-split-check
-
-源码：`agent/extensions/task-split-check/`。
-
-在 `tool_call` 阶段检查 `task`。整批共用 25 秒超时，各任务项并发判定，同一项的全部适用是非检查合在一次模型请求中提问，任一项不通过即拦截整次调用：
-
-- **判定模型**：先取 OMP 模型角色 `@task-split-check`（在 `/model` 中配置，保存在本机 `modelRoles`），再取 `default` 角色链，每次调用实时解析。角色条目未带 `:level` 后缀时使用 `medium` 推理强度；链中模型按顺序尝试，每次尝试的时限为剩余预算除以尚未尝试的模型数，provider 错误或模型挂起只消耗它自己的份额，判定随即换到下一个模型。每次尝试先经会话的花费上限准入（被拒时检查以该错误结束）；每次回复以 purpose `task-split-check` 和应答模型所属的角色记入会话账本，并记入遥测，方式同下文 `task-completion-judge`。
-- **split 覆盖范围**：`split` 检查覆盖 `task` 项中 `agent` 定义 frontmatter 声明 `splitCheck: true` 的项（仓库自带的 `task:low`、`task:free`、`task:mid` 定义声明了它；用与 task 工具派生预检相同的查找解析）。`report-limit` 检查与此无关，对所有 `task:*` 生效。
-- **失败处理**：没有可用模型或有效结论（包括请求报错、超时、以 `length` 截断或以 `toolUse` 结束的答案，以及答案无法解析）时放行。每次完成判定记一条 `task-split-check verdicts` 日志。
-
-重试身份由共享 `context` 与该项 `task` 各自去除首尾空白后渲染的提示词决定；要复用结论，二者都必须保持不变。
-
-| 检查项 | 适用范围 | 判定问题 | 缓存与重试行为 |
-|---|---|---|---|
-| `split` | 主会话 `task` 调用中 `agent` 定义声明 `splitCheck: true` 的项 | 只看该项的 `task` 文本（共享 `context` 仅作背景）：是否把多个互不相关的主题塞进了同一个子代理（按主题而非文件数判断）？ | 缓存所有结论（`pass-repeats`）：单主题边界可能存在判断分歧，被拦后若主会话确认属于同一主题，并保持共享 `context` 和该项 `task` 不变重发，第二次调用放行。 |
-| `report-limit` | 任意会话 `task` 中派给 `task:*` 或未填 `agent` 的项 | 同时看共享 `context` 与该项 `task`：是否限制了子代理返回报告的长度（字数、行数、段落数、token 数或“简短汇报”；对写入仓库文件的交付物限制长度不算）？ | 只缓存通过结论（`skip-clear`）：限制报告长度会截断父会话验收所需的证据，必须删掉字数限制（长报告可写到 `local://<name>.md`），原样重发继续拦截。 |
-
-### task-completion-judge
-
-源码：`agent/extensions/task-completion-judge/`。
-
-在 frontmatter 声明 `completionJudge: true` 的子代理调用终止性结构化 `yield` 时运行（仓库自带的 `task:free`、`task:mid`、`task:low` 声明了该键；其他子代理、主会话、报错 `yield` 与增量提交不拦截）：
-
-- **输入内容（60k token 预算）**：读取当前分支最后一条 `session_init` 中的任务说明（忽略 `fork_task` 继承的前置历史）、system prompt 中的共享背景、子代理 Todo 的 `goal`、本次 `yield` 提交内容（最多 6,000 字符），以及 `session_init` 之后从最新一条往前能装入剩余预算的连续工具调用与结果（单条参数和结果各最多 800 字符，超长保留前 60% + 后 40%；按 ASCII 字符 1 token、非 ASCII 字符 2 token 估算）。
-- **判定模型与标准**：先取 `@task-completion-judge`，再取 `default` 角色链，每次判定实时解析，未带 `:level` 时使用 `low` 推理强度，超时 25 秒，provider 报错或模型无凭据时换链中下一个模型。每次请求前检查会话的花费上限（`session.maxCost`），被拒时检查就此结束，不再试下一个模型。每次回复（含失败的）以 purpose `task-completion-judge` 和应答模型所属的角色（来自 `default` 链的模型记 `default`）记入调用方会话的账本（`omp stats`、会话用量），把花费计入会话，并产生一个对话遥测 span。若子代理的 Todo `goal` 缩小了派工范围、`goal` 中声明的验证方式未在工具调用中出现，或未达到 `doneWhen`（包括报告 blocker），均判为 `NOT_DONE`。
-- **判定词解析**：判定词是回复首行的开头词元——`DONE`、`NOT_DONE` 或 `NOT DONE`——经 trim、去掉首尾反引号与星号、大小写不敏感比较；词元之后须紧接行尾、空白或 `_` 以外的 Unicode 标点（`NOT_DONE: 缺测试`、`DONE — 全部完成` 算判定；`Verdict: DONE`、`NOT-DONE`、`NOT_DONE_X`、`DONEFOO` 不算）。回复其余部分作为原因。首行不符、无可用模型、超时或全部模型失败都判不出结论：只放行当次 `yield`，下一个终止性 `yield` 照常鉴定。
-- **退回规则**：
-  1. 首次判为 `NOT_DONE` 时拦截 `yield` 并返回原因，要求子代理继续完成并验证。
-  2. 判为 `DONE` 后，同步触发 `omp-todo-ng:read` 读取最新 Todo 列表；若仍有 `pending` 或 `in_progress` 项，再拦截一次并列出这些项的说明，要求先更新 Todo 状态。
-  3. 每种退回在每个子代理会话中各最多发生一次，避免真实受阻的子代理陷入死循环；`yield` 通过后，该会话后续 `yield` 不再拦截。判定结论只写日志（`task-completion-judge verdict`），`yield` 数据保持 agent 的 `{ report }` schema。配置、模型或插件读取失败时记 warning 并放行。它同时向 `_shared/omomp-shared/compact-handoff.ts` 注册 `StatelessNoiseGuard`，避免交付前的退回提示进入压缩摘要。
-
-### subagent-usage
-
-源码：`agent/extensions/subagent-usage/`。人类侧 `/usage` 在 AI 侧的对应物：只读工具 `subagent_usage`（无参数；主会话与子会话、完整与轻量模式）估算每个可用子代理在其首位绑定模型的供应商额度耗尽前还能派发几次。仓库不带任何校准数据；每台机器只在人工授权后，用自己的会话与用量历史校准。
-
-- **授权**：`omp-config` 插件的机器级 `subagent-usage.enabled` 设置（`/settings → Plugins → omp-config` 或 `omp plugin config` 读写；项目级覆盖不能授权），只由人工命令 `/subagent-usage on|off|status|recalibrate|reset` 写入。`on` 即同意读取本机会话记录与用量历史，并在后台开始首次校准。未授权时什么都不读，工具保持未激活；每次校准开始前、写入结果前以及每次工具调用都会重新检查授权。`off` 停止正在进行的扫描，保留数据但不再使用；`reset` 删除数据；`status` 只读已存数据的元信息。全程不调用任何模型，校准是确定性代码。
-- **校准**：一个 Bun Worker 读取会话根目录下的全部会话文件，每行只看前 256 字节决定是否需要，只解码需要的条目，并维护逐文件聚合缓存（`<agentDir>/cache/subagent-usage/transcripts.json`），记录每个会话文件的大小、修改时间、inode、已读到的字节位置与该位置之前 256 字节的哈希，之后只读其后追加的字节；文件变短、被改写（替换文件时 inode 会改变，就地改写若移动了该位置之前的 256 字节，其哈希也会改变），或以未完成的条目结尾时，从头重读。本机首次全量扫描 28,237 个会话文件耗时 59 秒，内存峰值 262 MB；有缓存时重扫耗时 0.6 秒。随后主线程原子写入 `<agentDir>/subagent-usage/calibration.json`：
-  - **单次派发均值**，在 `on` 与 `recalibrate` 时计算：本机已结束派发按 agent + 模型 + 思考强度、以及按模型 + 思考强度分组的平均 USD（至少 3 次；合格派发须完全运行在其 `session_init` 解析出的模型上、没有回退记录，并写过 `session_exit` 或已 30 分钟未修改），以及 ln 成本的合并离散度 $\sigma$。
-  - **额度换算常量**，取最近 21 天，超过一天后在工具调用内重算，因此套餐或额度变化会随窗口滚动淘汰：按账号与额度窗口计算（键由供应商、usage history 账号键的无盐 SHA-256 前 16 位十六进制、额度 id 与窗口 id 组成；文件里没有原始账号键、邮箱或凭据，但这个指纹是稳定的，且账号键可能含邮箱，因此可被猜出），用该额度经供应商策略适用的模型在本机的花费，除以该额度已用比例的增量，只计入该账号这个额度有同一重置周期内快照对、且该供应商其他账号空闲的小时；取该比值与每日比值 25 分位数（变动至少 5% 的天，至少 3 天）中的较小者。历史不足的额度记录原因，不给常量。同一账号换套餐不会被立即识别：新旧套餐的天数同在窗口内时较小者占优，所以升级后最长 21 天内数字偏低，降级后几天内即降到新水平。
-- **不跟踪的渠道**不进入任何均值、估算或定价（扫描按文件聚合，会读到所有会话文件，但会丢弃这些渠道的条目）：omp 没有用量报告的供应商、models.yml 自定义了传输的供应商（`baseUrl`、凭据、`api`、headers、auth、discovery），以及 models.yml 定义的模型或覆盖了 headers 的模型。只改元数据的覆盖（如上下文窗口、价格）不影响跟踪。
-- **只看首位模型**：绑定按 `task` 执行器的方式解析（`resolveAgentModelPatterns`，再只用第一个模式调 `resolveModelOverride`）。逗号之后的回退模型不进入任何计算；首位模型不在模型注册表中时报告为不跟踪。
-- **单次派发估算**：取该 agent 在首位模型上、会话文件在最近 21 天内有改动的全部合格派发（合格规则与单次派发均值相同），范围是项目会话。项目会话指调用方所属顶层会话的会话目录（沿 `AgentRegistry` 的 parent 链向上找，所以子代理不论是否隔离，都与其主会话汇总同一批会话），加上它的 git worktree 和 agent 管理的 worktree（`worktreeSessionDirs`）。每次调用工具都经逐文件缓存重扫，只读上次扫描后追加的字节。有 $n \ge 1$ 次时取对数正态均值 $\exp(\overline{\ln c} + \sigma^2/2)$，$\sigma$ 用本机值（本机没有 $\sigma$ 或有派发成本为 0 时改用算术平均）；窗口内一次都没有时依次取本机该 agent 在该模型上的均值、该模型的均值；再没有则不给估算。
-- **额度**：取 `AgentSession.fetchUsageReports` 的报告，即人类侧 `/usage` 的数据源。每份实时报告按账号 id、邮箱或抓取时间匹配到 usage history 的账号。对每个账号，用供应商排序策略保留适用于该模型的额度（plan gate、`scopeLimitsForReserve` 或 `scopeLimits`），去掉重置时间已过的窗口，用该账号的常量为剩余比例定价；账号取其中最小值，只要有一个适用额度缺常量，该账号就不计入并列出原因。账号之间相加，因为 OMP 会把每次请求路由到仍有余量的账号；部分账号未定价时标为下限。
-- **输出**：先列规则（同一 pool 内的次数互为替代、不可相加；不计重置后的恢复；只看首位模型；PENDING、NOT TRACKED、NO ESTIMATE 表示没有数字，绝不表示无限），再按供应商分 `POOL <provider>` 段列出共享额度的 agent，每行给出次数、单次派发 USD 及其来源与可信度、剩余额度、最紧的窗口与重置时间；最后列 PENDING（有额度但暂时无法定价）与 NOT TRACKED。
+| 5 | `tool-policy-nag` | [tool-policy-nag](#tool-policy-nag) | 主会话（`pty` 通道：主 + 子） | 否 | `tool-policy-nag.*` 设置与 `INTENT-policy.md` | 按工作方式调整检测模式、提醒措辞与频率、意图及风险设置和终端路由通道 |
+| 6 | `watchdog-agent` | [watchdog-agent](#watchdog-agent) | 主 + 子，按文件条件 | 否 | `WATCHDOG-*.md`（本机或项目） | 定义审阅内容、目标会话、间隔和投递方式；存在匹配文件后运行 |
+| 7 | `turn-judge` | [turn-judge](#turn-judge) | 主 + 子，按文件条件 | 否 | `TURN-JUDGE-*.md`（仓库示例或本机文件） | 编写判定问题、触发规则、提醒和会话条件，绑定适合的判定或聊天模型 |
+| 8 | `lang-nag` | [lang-nag](#lang-nag) | 主会话 | 是 | `lang-nag.language`、`lang-nag.instruction` | 在本机或项目中选择回复语言与提醒措辞；需要专用聊天判定时绑定 `@lang-nag` |
+| 9 | `child-memory-warning` | [child-memory-warning](#child-memory-warning) | 进程全局，仅 macOS | 是 | `child-memory-warning.thresholdGiB` | 在本机或项目中按自己的硬件和负载选择告警阈值 |
+| 10 | `input-polish` | [input-polish](#input-polish) | 主 TUI | 是 | `input-polish.key`、`input-polish.instruction` | 选择快捷键和改写指令；将 `@input-polish` 绑定到自己的可用模型；快捷键同时被占用时告警一次 |
+| 11 | `wt-tool` | [wt-tool](#wt-tool) | 主 TUI | 是 | 无配置文件 | 通过工具选择工作树分支，并核对移除时的状态 |
+| 12 | `harness-restart` | [harness-restart](#harness-restart) | 主 TUI | 是 | 无配置文件 | 带原因请求重启，重启后恢复会话 |
+| 13 | `omp-config-autoupdate` | [安装、同步与维护](operations.zh-CN.md#omp-config-autoupdate) | 根主会话 | 是 | `omp-config-autoupdate.enabled`、`.conflicts`、`.exclude` | 通过 `/omp-config-autoupdate` 选择启动更新及冲突处理方式，按需适配冲突 |
+| 14 | `omomp-lang` | [omomp-lang](#omomp-lang) | 进程全局 | 是 | `omomp-lang.language` 或环境变量 | 在本机设置中选择界面语言，或用 `OMOMP_LANG` 覆盖 |
+| 15 | `tool-topics` | [tool-topics](#tool-topics) | 主 + 子；进程全局路由 | 是 | 同目录的 `TOPIC-*.md` 和 `SURFACE-*.md` | 修改或添加 OMP 自有工具的说明、专题与 `inject` 投递规则，重启 OMP 后加载 |
+| 16 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 是 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
+| 17 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
+| 18 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
 
 ---
 
@@ -272,16 +211,6 @@ OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的
 - **晚绑定**：OMP 可能在会话已完成工具分区后才绑定本扩展（首帧前无需注册任何东西的扩展会被延后加载）。OMP 会把 `session_start` 补发给晚绑定的扩展；此时含这两个工具之一的会话重新应用一次自身当前工具集，依据该表重新分区；新会话与恢复会话因此按相同顺序列出工具。
 - **生命周期**：该表进程全局且不会还原；停用扩展后重启才生效。
 - **失败处理**：导出被改名时扩展加载失败。表拒绝写入或 OMP 不再查询该表时，加载时记 warning，每次主会话启动弹一次警告；两个工具保持为 bash 里的 tool command。
-
-### task-result-guard
-
-源码：`agent/extensions/task-result-guard/`。进程全局 TUI 兼容保护，完整与轻量模式均启用；无配置。
-
-当 `tool_call` 钩子拦截 `task`（如 `isolation-nudge`、`task-split-check`）或回合因错误/中止结束且留有未执行调用时，OMP 落盘的 `task` `toolResult` 的 `details` 为 `{}` 或 `{ __synthetic: true, source: "assistant_stop_error" | "assistant_stop_aborted" }` 而非 `TaskToolDetails` 快照。OMP 的 `taskPresenter` 仅判断 `if (!details)` 即展开 `[...details.results]`，而 `tool-block` 在 `details?.source === "interrupt_skipped"` 时切到 `defaultPresenter` 显示 `cancelled`：
-
-- **投影边界**：每进程幂等包装 `UiHelpers.prototype`（`renderSessionContext`、`renderSessionContextIncrementally`、`replaySteps`）、`SelectorController.prototype`（`showUserMessageSelector`、`showCopySelector`）与 `SessionManager.prototype.getTree`、`EventController.prototype.handleEvent`（`tool_execution_update`、`tool_execution_end`）、`Agent.prototype.getPendingToolResults` 及 `agentTranscriptSource.parseEntries`。对 `toolName === "task"`，凡 `details` 既非 `undefined`、非合法 `TaskToolDetails` 快照（`isTaskToolDetails`）、且非 `source: "interrupt_skipped"` 时，向视图层传入 `details: undefined` 的浅拷贝，不修改落盘会话条目与调用方原对象。对存在挂起卡片的合成停止 `tool_execution_end` 事件，单次包装卡片的 `updateResult` 将 `details` 置为 `undefined`，同时把原事件透传给 `EventController`，保持 `auto_retry_start` 清理被取代卡片的行为。
-- **首帧前急切绑定**：注册命名空间消息渲染器（`mouriya.omp.task-result-guard`），使 `canBindAfterStartup` 在命中 `agent.db` 启动延迟缓存时仍为 `false`，确保每次启动都在 `renderInitialMessages` 前生效。
-- **失败处理**：若后续 OMP 版本移除或改名目标方法，加载时记 warning 并在首个有 UI 的主会话启动时弹一次警告，不阻塞启动；停用扩展需重启后生效。
 
 ### tool-topics
 
