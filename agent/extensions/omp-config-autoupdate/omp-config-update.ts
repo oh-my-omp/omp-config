@@ -149,14 +149,38 @@ const CTX_RETIREMENTS: readonly string[] = [
 	"extensions/_shared/task-log.ts",
 ];
 
-const FORK_PLUGIN: RequiredPlugin = {
+const SUBAGENT_EXTENSIONS: readonly string[] = [
+	"task-split-check",
+	"isolation-nudge",
+	"task-completion-judge",
+	"task-result-guard",
+	"user-prompt-inject",
+	"subagent-usage",
+];
+const SUBAGENT_AGENTS: readonly string[] = [
+	"discuss-divergent.md",
+	"discuss-steady.md",
+	"mentor-default.md",
+	"reviewer.md",
+	"task-free.md",
+	"task-high.md",
+	"task-low.md",
+	"task-mid.md",
+];
+
+const SUBAGENT_PLUGIN: RequiredPlugin = {
 	name: "omp-subagent-ng",
 	label: "omp-subagent-ng plugin",
 	requiredBy: (spec) => spec.split("#", 1)[0] === "https://github.com/oh-my-omp/omp-subagent-ng",
 	entry: "./extensions/fork-task/index.ts",
-	files: ["extensions/fork-task/index.ts", "agents/fork-self.md"],
+	files: [
+		"extensions/fork-task/index.ts",
+		"agents/fork-self.md",
+		...SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}/index.ts`),
+		...SUBAGENT_AGENTS.map((name) => `agents/${name}`),
+	],
 };
-const FORK_RETIREMENTS: readonly string[] = [
+const SUBAGENT_RETIREMENTS: readonly string[] = [
 	"extensions/fork-task/index.ts",
 	"extensions/fork-task/replica.ts",
 	"extensions/fork-task/replica-file.ts",
@@ -166,17 +190,44 @@ const FORK_RETIREMENTS: readonly string[] = [
 	"extensions/fork-task/workspace.ts",
 	"extensions/fork-task.ts",
 	"agents/fork-self.md",
+	...SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}.ts`),
+	"extensions/isolation-nudge/index.ts",
+	"extensions/task-completion-judge/index.ts",
+	"extensions/task-result-guard/index.ts",
+	"extensions/task-split-check/index.ts",
+	"extensions/user-prompt-inject/index.ts",
+	"extensions/user-prompt-inject/transcript.ts",
+	...[
+		"agents.ts",
+		"calibrate.ts",
+		"channels.ts",
+		"index.ts",
+		"keys.ts",
+		"quota.ts",
+		"records.ts",
+		"report.ts",
+		"samples.ts",
+		"store.ts",
+		"worker.ts",
+	].map((name) => `extensions/subagent-usage/${name}`),
+	"extensions/_shared/agent-definition.ts",
+	"extensions/_shared/role-chain.ts",
+	"extensions/_shared/omomp-shared/todo-read.ts",
 ];
 
 const LEGACY_RETIREMENTS: readonly string[] = ["thinking-translator.json", "extensions/task-tool-trim/index.ts"];
 
-const LEGACY_RETIRED_DIRS: readonly string[] = ["extensions/task-tool-trim", "extensions/fork-task"];
+const LEGACY_RETIRED_DIRS: readonly string[] = [
+	"extensions/task-tool-trim",
+	"extensions/fork-task",
+	...SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}`),
+];
 
-function retired(ctx: Pick<PlanContext, "todoRequired" | "forkRequired">, leaf: string, ctxRetiring: boolean): boolean {
+function retired(ctx: Pick<PlanContext, "todoRequired" | "subagentRequired">, leaf: string, ctxRetiring: boolean): boolean {
 	return (
 		(ctx.todoRequired && TODO_RETIREMENTS.includes(leaf)) ||
 		(ctxRetiring && CTX_RETIREMENTS.includes(leaf)) ||
-		(ctx.forkRequired && FORK_RETIREMENTS.includes(leaf)) ||
+		(ctx.subagentRequired && SUBAGENT_RETIREMENTS.includes(leaf)) ||
 		LEGACY_RETIREMENTS.includes(leaf)
 	);
 }
@@ -185,15 +236,11 @@ const SUPERSEDED: readonly Supersession[] = [
 	...[
 		"append-system-model",
 		"input-polish",
-		"isolation-nudge",
 		"lang-nag",
 		"omp-config-autoupdate",
 		"repo-rules",
-		"task-completion-judge",
-		"task-split-check",
 		"tool-policy-nag",
 		"turn-judge",
-		"user-prompt-inject",
 		"watchdog-agent",
 		"wt-tool",
 	].map((name) => ({ from: `extensions/${name}.ts`, by: `extensions/${name}/index.ts` })),
@@ -356,19 +403,38 @@ function planPlainItem(ctx: PlanContext, rel: string, repo: Buffer | undefined, 
 		base: recorded.kind === "none" && source.kind === "dropped" ? { kind: "known", content: source.content } : recorded,
 		accept: repo === undefined ? { kind: "plain-drop", rel } : { kind: "plain-known", rel, content: repo },
 	};
-	return MACHINE_OWNED_PLAIN.test(rel) ? machineOwnedOps(sides) : managedOps(ctx, sides);
+	if (!MACHINE_OWNED_PLAIN.test(rel)) return managedOps(ctx, sides);
+	const ops = machineOwnedOps(sides);
+	const file = rel.slice("agent/agents/".length);
+	if (
+		repo === undefined &&
+		ctx.subagentRequired &&
+		SUBAGENT_AGENTS.includes(file) &&
+		ops.length > 0 &&
+		ops.every((op) => op.kind === "base")
+	)
+		ctx.report.notes.push(
+			sides.host === undefined
+				? `${target} was deleted on this machine; omp-subagent-ng now ships agents/${file}, so name that agent in task.disabledAgents to keep it off`
+				: `${target} kept: it was changed on this machine, and this user-level agent takes the place of the agent omp-subagent-ng ships in agents/${file}; delete it to use the plugin's`,
+		);
+	return ops;
 }
 
 function machineOwnedOps({ rel, target, host, repo, recorded, base, accept }: PlainSides): Op[] {
-	if (host === undefined)
-		return repo !== undefined && recorded.kind === "none" ? [{ kind: "write", rel, target, content: repo, base: accept }] : [];
+	if (host === undefined) {
+		if (repo === undefined) return recorded.kind === "known" ? [{ kind: "base", rel, change: { kind: "plain-unknown", rel } }] : [];
+		return recorded.kind === "none" ? [{ kind: "write", rel, target, content: repo, base: accept }] : [];
+	}
 	if (repo !== undefined && host.equals(repo))
 		return recorded.kind === "known" && recorded.content.equals(repo) ? [] : [{ kind: "base", rel, change: accept }];
 	if (base.kind === "known" && host.equals(base.content))
 		return repo === undefined
 			? [{ kind: "delete", rel, target, base: accept }]
 			: [{ kind: "write", rel, target, content: repo, base: accept }];
-	return recorded.kind === "none" ? [{ kind: "base", rel, change: { kind: "plain-unknown", rel } }] : [];
+	return recorded.kind === "none" || (repo === undefined && recorded.kind === "known")
+		? [{ kind: "base", rel, change: { kind: "plain-unknown", rel } }]
+		: [];
 }
 
 function managedOps(ctx: PlanContext, { rel, target, host, repo, recorded, base, accept }: PlainSides): Op[] {
@@ -768,7 +834,7 @@ function planContext(opts: ApplyOptions, report: ApplyReport, base: BaseRecord, 
 		base,
 		history,
 		todoRequired: declared.some(TODO_PLUGIN.requiredBy),
-		forkRequired: declared.some(FORK_PLUGIN.requiredBy),
+		subagentRequired: declared.some(SUBAGENT_PLUGIN.requiredBy),
 		freshMachine: freshMachine(opts.agentDir, base),
 		replacementMigration: planReplacementMigration(opts, report, base, history, exclusions),
 		exclusions,
@@ -788,7 +854,7 @@ function planApply(opts: ApplyOptions, report: ApplyReport): ApplyState | null {
 			...planPlain(ctx),
 			...planStructured(ctx, sources),
 			...(ctx.todoRequired ? planRetirements(ctx, TODO_RETIREMENTS) : []),
-			...(ctx.forkRequired ? planRetirements(ctx, FORK_RETIREMENTS) : []),
+			...(ctx.subagentRequired ? planRetirements(ctx, SUBAGENT_RETIREMENTS) : []),
 			...planRetirements(ctx, LEGACY_RETIREMENTS),
 		];
 		const planned = [...basePlanned, ...planRetiredDirs(ctx, LEGACY_RETIRED_DIRS, basePlanned)];
@@ -806,7 +872,7 @@ function planApply(opts: ApplyOptions, report: ApplyReport): ApplyState | null {
 
 function applyPluginGates(state: ApplyState): GateOutcome {
 	const { opts, report } = state;
-	const required = [...(state.todoRequired ? [TODO_PLUGIN] : []), ...(state.forkRequired ? [FORK_PLUGIN] : [])];
+	const required = [...(state.todoRequired ? [TODO_PLUGIN] : []), ...(state.subagentRequired ? [SUBAGENT_PLUGIN] : [])];
 	const before = required.length > 0 ? pluginCatalog() : undefined;
 	const earlier = new Map(required.map((plugin) => [plugin, before === undefined ? undefined : pluginReadiness(before, plugin)]));
 	for (const readiness of earlier.values()) if (readiness?.kind === "invalid") report.errors.push(readiness.message);
@@ -951,7 +1017,7 @@ function settleApply(state: ApplyState, accepted: readonly BaseChange[]): void {
 		}
 	}
 	installLauncher(opts, report);
-	if (report.errors.length > 0 && !opts.check && (state.todoRequired || state.forkRequired || report.restartNeeded))
+	if (report.errors.length > 0 && !opts.check && (state.todoRequired || state.subagentRequired || report.restartNeeded))
 		report.notes.push(CUTOVER_NOTE);
 }
 

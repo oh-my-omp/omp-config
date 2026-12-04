@@ -44,6 +44,10 @@ const FALLBACK_ROLES: Partial<Record<Section, readonly string[]>> = {
 
 const RETIRED: readonly Section[] = ["doc-polish"];
 
+const MOVED: Partial<Record<Section, string>> = {
+	"subagent-usage": "its consent is now the omp-subagent-ng plugin's subagent-usage.enabled; run /subagent-usage on to grant it again",
+};
+
 export type RoleBinding = { readonly role: string; readonly value: string };
 
 export type Scalar = string | number | boolean;
@@ -248,7 +252,7 @@ export type TranslateScope =
 	| { readonly kind: "machine"; readonly shipped: (section: string, value: unknown) => boolean }
 	| { readonly kind: "project" };
 
-const MACHINE_ONLY: readonly Section[] = ["omomp-lang", "omp-config-autoupdate", "subagent-usage"];
+const MACHINE_ONLY: readonly Section[] = ["omomp-lang", "omp-config-autoupdate"];
 
 function translate(section: Section, value: unknown, manifest: Manifest, scope: TranslateScope): Translation {
 	const invalid = (reason: string): Translation => ({ kind: "invalid", reason });
@@ -256,6 +260,9 @@ function translate(section: Section, value: unknown, manifest: Manifest, scope: 
 		const notes = [`${section} section dropped: the ${section} extension is retired`];
 		return { kind: "ok", settings: new Map(), files: [], splitAgents: [], bindings: [], notes };
 	}
+	const moved = MOVED[section];
+	if (moved !== undefined)
+		return { kind: "ok", settings: new Map(), files: [], splitAgents: [], bindings: [], notes: [`${section} section dropped: ${moved}`] };
 	if (!isMapping(value)) return invalid("not a mapping");
 	if (scope.kind === "project" && MACHINE_ONLY.includes(section))
 		return invalid("OMP never read this section from a project; set it in /settings → Plugins → omp-config, then delete it here");
