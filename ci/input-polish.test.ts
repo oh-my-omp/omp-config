@@ -4,7 +4,7 @@ import { Composer } from "@oh-my-pi/pi-coding-agent/ui/composer/index";
 import { createRoot, type KeyEvent, type UiNode as Node, UiNode } from "@oh-my-pi/pi-tui";
 import { bubbleEvent, bubbleKey, pathTo } from "@oh-my-pi/pi-tui/dispatch";
 import { decodeKey } from "@oh-my-pi/pi-tui/driver/input/keys";
-import type { TspEditorProps, TspPickerProps } from "@oh-my-pi/pi-wire";
+import type { RichTextPart, TspEditorProps, TspPickerProps } from "@oh-my-pi/pi-wire";
 import { bindPolish, type Outcome, type Polisher, WIDGET_KEY } from "../agent/extensions/input-polish/composer.ts";
 import { PREVIEW_ROLE } from "../agent/extensions/input-polish/preview.ts";
 
@@ -31,7 +31,13 @@ interface PendingPolish {
 
 function harness() {
 	const sent: string[] = [];
-	const composer = new Composer({ onSubmit: (text) => sent.push(text) });
+	const sentRich: (readonly RichTextPart[])[] = [];
+	const composer = new Composer({
+		onSubmit: (text, richText) => {
+			sent.push(text);
+			sentRich.push(richText);
+		},
+	});
 	const hooks: ExtensionComposerHooks = {
 		addKeyHandler: (handler) => composer.addKeyHandler((event) => handler(event)),
 		addDecorator: (decorator) => composer.addDecorator(decorator),
@@ -43,6 +49,7 @@ function harness() {
 	const widgets = new Map<string, ExtensionWidgetContent>();
 	const polishes: PendingPolish[] = [];
 	const warnings: string[] = [];
+	let refusals = 0;
 	let prepared = 0;
 	const polisher: Polisher = (draft, signal, progress) => {
 		const { promise, resolve } = Promise.withResolvers<Outcome>();
@@ -63,14 +70,16 @@ function harness() {
 				if (content === undefined) widgets.delete(widgetKey);
 				else widgets.set(widgetKey, content);
 			},
-			setEditorText: (text) => composer.setText(text),
-			getEditorText: () => composer.text(),
 		},
+		draft: composer,
 		composer: hooks,
 		key: "ctrl+enter",
 		prepare: () => {
 			prepared++;
 			return polisher;
+		},
+		refuseAtoms: () => {
+			refusals++;
 		},
 		warn: (message) => warnings.push(message),
 	});
@@ -86,7 +95,20 @@ function harness() {
 		if (!(output instanceof UiNode)) throw new Error("the preview widget is not one node");
 		return output;
 	};
-	return { composer, sent, widgets, polishes, warnings, press, send, picker, unbind, prepared: () => prepared };
+	return {
+		composer,
+		sent,
+		sentRich,
+		widgets,
+		polishes,
+		warnings,
+		press,
+		send,
+		picker,
+		unbind,
+		prepared: () => prepared,
+		refusals: () => refusals,
+	};
 }
 
 function only<T>(items: readonly T[]): T {
@@ -219,6 +241,39 @@ describe("input-polish on the composer hooks", () => {
 			h.composer.setText("plain");
 			h.send("plain");
 			expect(h.sent).toEqual(["Make it shine", "plain"]);
+			h.unbind();
+			dispose();
+		}));
+
+	test("a native send of a ready polish submits the polish as both the text and the rich text", () =>
+		createRoot(async (dispose) => {
+			const h = harness();
+			h.composer.setText("make it better");
+			h.press(RAW.ctrlEnter);
+			await only(h.polishes).finish({ kind: "ready", text: "Make it shine" });
+			h.send("make it better");
+			expect(h.sent).toEqual(["Make it shine"]);
+			expect(h.sentRich).toEqual([["Make it shine"]]);
+			expect(h.composer.text()).toBe("");
+			h.unbind();
+			dispose();
+		}));
+
+	test("a draft holding a paste chip is not polished: the chord says so and the paste is sent intact", () =>
+		createRoot((dispose) => {
+			const h = harness();
+			const pasted = "line one\nline two\nline three";
+			h.composer.setRichText(["see ", { type: "paste", n: 1, content: pasted }]);
+			const before = h.composer.richText();
+			expect(h.press(RAW.ctrlEnter)).toBe(true);
+			expect(h.prepared()).toBe(0);
+			expect(h.polishes).toEqual([]);
+			expect(h.refusals()).toBe(1);
+			expect(h.widgets.has(WIDGET_KEY)).toBe(false);
+			expect(h.composer.richText()).toEqual(before);
+			h.press(RAW.enter);
+			expect(h.sent).toEqual([`see ${pasted}`]);
+			expect(only(h.sentRich)).toEqual(before);
 			h.unbind();
 			dispose();
 		}));
