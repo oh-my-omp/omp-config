@@ -44,6 +44,7 @@ function createMockHost(): MockHost {
 		},
 		registerCommand: () => {},
 		registerTool: () => {},
+		registerMessageRenderer: () => {},
 		appendEntry: () => {},
 		sendMessage: () => {},
 		sendUserMessage: () => {},
