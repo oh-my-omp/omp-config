@@ -1,6 +1,6 @@
 import { type AgentEndEvent, type AgentToolResult, type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
-import { isUserInterruptAbort } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { errorText } from "../_shared/errors.ts";
+import { isUserInterruptAbort } from "../_shared/host-internals.ts";
 import { tr } from "../_shared/i18n.ts";
 import { captureInteractiveMode, type InteractiveModeFailure } from "../_shared/interactive-mode.ts";
 import { applyActiveTools } from "../_shared/omomp-shared/active-tools.ts";
