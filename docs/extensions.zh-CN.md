@@ -242,7 +242,7 @@ cwd: /absolute/path/to/leader-checkout
 
 - 生成完成后按 `Enter` 用改写稿替换输入框内容并提交；从 Tern 输入框发送时同样发出改写稿（草稿含 `[Paste #N …]` 或 `[Image #N …]` 占位符时改为把改写稿放入输入框，下一次发送才提交）。点击 picker 的「使用润色稿」按钮把改写稿放入输入框但不发送。按 `Esc` 或 `Ctrl+C` 取消并保留原草稿。改写仍在流式生成或已失败时，`Enter` 与发送都被拦下。
 - 空白草稿及以 `/`、`!`、`$` 开头的草稿不处理。若改写结果改变了 `[Paste #N …]` 或 `[Image #N …]` 占位符的数量或内容，直接报错并显示在 picker 中。
-- 主会话交互式 TUI 附着时，若快捷键同时被 omp 或其他扩展占用，每个进程告警一次（写入日志并显示）：点名占用它的 omp 键位动作（可在 `~/.omp/agent/keybindings.yml` 中改绑），或说明 omp 保留了该键，或点名绑定它的扩展。无论哪种情况，`input-polish` 仍占用该快捷键。
+- 主会话交互式 TUI 附着时，若快捷键同时被 omp 或其他扩展占用，每个进程告警一次（写入日志并显示）：点名占用它的 omp 键位动作（可在 `~/.omp/agent/keybindings.yml` 中改绑），或说明 omp 保留了该键，或点名绑定它的扩展。omp 的键位动作与其他扩展的快捷键先于 composer 钩子响应按键：快捷键被其中之一占用时（omp 默认把 `ctrl+enter` 给了 `app.approval.approve` 与 `app.message.followUp`），按下它执行的是那个动作，改绑之前不会开始润色；omp 只是保留而没有动作占用的键（如 `alt+enter`）仍会交给 `input-polish`。
 
 ### wt-tool
 
