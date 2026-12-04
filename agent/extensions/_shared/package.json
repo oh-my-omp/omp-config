@@ -134,11 +134,6 @@
 				"type": "string",
 				"default": "",
 				"description": "Whitespace-separated items the updater never writes: agent-dir paths or globs, or config.yml:<dotted.path>"
-			},
-			"subagent-usage.enabled": {
-				"type": "boolean",
-				"default": false,
-				"description": "Consent to read this machine's session transcripts for subagent_usage; machine-wide only"
 			}
 		}
 	}

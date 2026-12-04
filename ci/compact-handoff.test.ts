@@ -9,10 +9,8 @@ import type {
 	SessionCompactingResult,
 } from "@oh-my-pi/pi-coding-agent";
 import { COMPACT_REGISTRY_SYMBOL, isCompacting } from "../agent/extensions/_shared/omomp-shared/compact-handoff.ts";
-import isolationNudge from "../agent/extensions/isolation-nudge/index.ts";
 import langNag from "../agent/extensions/lang-nag/index.ts";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
-import taskCompletionJudge from "../agent/extensions/task-completion-judge/index.ts";
 import toolPolicyNag from "../agent/extensions/tool-policy-nag/index.ts";
 import turnJudge from "../agent/extensions/turn-judge/index.ts";
 import { registerWatchdog } from "../agent/extensions/watchdog-agent/runtime.ts";
@@ -99,8 +97,6 @@ describe("omp-config compact-handoff integration", () => {
 		turnJudge(host.pi);
 		registerWatchdog(host.pi);
 		langNag(host.pi);
-		isolationNudge(host.pi);
-		taskCompletionJudge(host.pi);
 
 		expect(host.handlers.get("session.compacting")?.length).toBe(1);
 
@@ -157,8 +153,6 @@ describe("omp-config compact-handoff integration", () => {
 		expect(extraContext).toContain("noise-guard [omp-config/turn-judge]");
 		expect(extraContext).toContain("noise-guard [omp-config/watchdog-agent]");
 		expect(extraContext).toContain("noise-guard [omp-config/lang-nag]");
-		expect(extraContext).toContain("noise-guard [omp-config/isolation-nudge]");
-		expect(extraContext).toContain("noise-guard [omp-config/task-completion-judge]");
 
 		const compactEvent = {
 			type: "session_compact",
