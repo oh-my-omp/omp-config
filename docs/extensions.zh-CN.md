@@ -240,8 +240,9 @@ cwd: /absolute/path/to/leader-checkout
 
 经 `ctx.ui.composer`（按键处理、装饰与提交变换）接入输入框。在输入框按下 `input-polish.key` 设置（`omp-config`；默认 `alt+enter`：omp 把它保留给编辑器的换行键，没有键位动作占用它，所以它能到达 composer 钩子，并总会出现下文「omp 保留了该键」的告警；启用 `input-polish` 后它不再换行，换行仍可用 `shift+enter` 与 `ctrl+j`；另一个可选值 `ctrl+enter` 要先把 omp 的 `app.approval.approve` 与 `app.message.followUp` 从它上面改绑走才生效）时，用 `@input-polish` 及 `default` 角色链（改写指令取 `input-polish.instruction`，manifest 默认 `在不改变原意的前提下，改写到听起来会让人更加想努力、能激动人心，但不要太夸张。`；项目覆盖优先于机器值）在 `taskDepth: 1` 无工具内存会话中改写草稿，流式显示在贴着输入框的非模态 picker 中（role `input-polish.preview`；Tern 里从输入框升起，终端里位于输入框上方），输入框内原草稿不变并变暗：
 
-- 生成完成后按 `Enter` 用改写稿替换输入框内容并提交；从 Tern 输入框发送时同样发出改写稿（草稿含 `[Paste #N …]` 或 `[Image #N …]` 占位符时改为把改写稿放入输入框，下一次发送才提交）。点击 picker 的「使用润色稿」按钮把改写稿放入输入框但不发送。按 `Esc` 或 `Ctrl+C` 取消并保留原草稿。改写仍在流式生成或已失败时，`Enter` 与发送都被拦下。
-- 空白草稿及以 `/`、`!`、`$` 开头的草稿不处理。若改写结果改变了 `[Paste #N …]` 或 `[Image #N …]` 占位符的数量或内容，直接报错并显示在 picker 中。
+- 生成完成后按 `Enter` 用改写稿替换输入框内容并提交；从 Tern 输入框发送时同样用改写稿替换草稿并提交，发出的文本与富文本都是改写稿。点击 picker 的「使用润色稿」按钮把改写稿放入输入框但不发送。按 `Esc` 或 `Ctrl+C` 取消并保留原草稿。改写仍在流式生成或已失败时，`Enter` 与发送都被拦下。
+- 空白草稿及以 `/`、`!`、`$` 开头的草稿不处理。草稿含粘贴、图片或其他 chip 时不润色：改写稿是纯文本，会丢掉 chip，所以按下快捷键时草稿保持原样并显示告警。若改写结果改变了字面的 `[Paste #N …]` 或 `[Image #N …]` 文本，直接报错并显示在 picker 中。
+- `input-polish` 经 omp 的 `InteractiveMode` composer（每个会话捕获一次）读取并替换草稿；捕获失败时保持不启用并显示原因。
 - 主会话交互式 TUI 附着时，若快捷键同时被 omp 或其他扩展占用，每个进程告警一次（写入日志并显示）：点名占用它的 omp 键位动作（可在 `~/.omp/agent/keybindings.yml` 中改绑），或说明 omp 保留了该键，或点名绑定它的扩展。omp 的键位动作与其他扩展的快捷键先于 composer 钩子响应按键：快捷键被其中之一占用时（omp 默认把 `ctrl+enter` 给了 `app.approval.approve` 与 `app.message.followUp`），按下它执行的是那个动作，改绑之前不会开始润色；omp 只是保留而没有动作占用的键（如 `alt+enter`）会先于编辑器的换行处理交给 `input-polish`。
 
 ### wt-tool

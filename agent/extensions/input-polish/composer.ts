@@ -1,19 +1,24 @@
 import type { ComposerDecoration, ExtensionComposerHooks, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
 import { type KeyEvent, type Signal, signal } from "@oh-my-pi/pi-tui";
 import { errorText } from "../_shared/errors.ts";
+import type { InteractiveModeContext } from "../_shared/host-internals.ts";
 import { type Preview, type PreviewAction, previewNode } from "./preview.ts";
 
 export type Outcome = Exclude<Preview, { readonly kind: "polishing" }> | { readonly kind: "canceled" };
 
 export type Polisher = (draft: string, signal: AbortSignal, onProgress: (partial: string) => void) => Promise<Outcome>;
 
-export type PolishUi = Pick<ExtensionUIContext, "setWidget" | "setEditorText" | "getEditorText">;
+export type PolishUi = Pick<ExtensionUIContext, "setWidget">;
+
+export type PolishDraft = Pick<InteractiveModeContext["composer"], "text" | "richText" | "setText" | "submit">;
 
 export interface PolishBinding {
 	readonly ui: PolishUi;
+	readonly draft: PolishDraft;
 	readonly composer: ExtensionComposerHooks;
 	readonly key: string;
 	readonly prepare: () => Polisher | null;
+	readonly refuseAtoms: () => void;
 	readonly warn: (message: string, error: string) => void;
 }
 
@@ -36,7 +41,7 @@ export function sortedPlaceholders(text: string): string[] {
 }
 
 export function bindPolish(binding: PolishBinding): () => void {
-	const { ui, composer } = binding;
+	const { ui, draft: host, composer } = binding;
 	const phase: Signal<Phase> = signal<Phase>(CLOSED);
 
 	const previewOf = (): Preview => {
@@ -55,7 +60,7 @@ export function bindPolish(binding: PolishBinding): () => void {
 
 	const apply = (text: string): void => {
 		close();
-		ui.setEditorText(text);
+		host.setText(text);
 	};
 
 	const settle = (run: Run, preview: Preview): void => {
@@ -64,7 +69,7 @@ export function bindPolish(binding: PolishBinding): () => void {
 		phase.set({ kind: "open", run, preview });
 	};
 
-	const unchanged = (run: Run): boolean => ui.getEditorText() === run.draft;
+	const unchanged = (run: Run): boolean => host.text() === run.draft;
 
 	const onAction = (action: PreviewAction): void => {
 		try {
@@ -102,12 +107,9 @@ export function bindPolish(binding: PolishBinding): () => void {
 					close();
 					return text;
 				}
-				if (sortedPlaceholders(run.draft).length > 0) {
-					apply(preview.text);
-					return undefined;
-				}
-				close();
-				return preview.text;
+				apply(preview.text);
+				host.submit();
+				return undefined;
 			default: {
 				const unreachable: never = preview;
 				return unreachable;
@@ -171,8 +173,12 @@ export function bindPolish(binding: PolishBinding): () => void {
 			if (key.kind !== "press") return current.kind === "open";
 			if (current.kind === "open") return onOpenKey(current, key);
 			if (key.id !== binding.key) return false;
-			const draft = ui.getEditorText();
+			const draft = host.text();
 			if (draft.trim() === "" || COMMAND_PREFIX.test(draft)) return false;
+			if (host.richText().some((part) => typeof part !== "string")) {
+				binding.refuseAtoms();
+				return true;
+			}
 			const polisher = binding.prepare();
 			if (polisher === null) return true;
 			start(draft, polisher);
