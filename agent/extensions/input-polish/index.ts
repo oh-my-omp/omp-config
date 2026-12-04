@@ -1,12 +1,11 @@
 import { stripVTControlCharacters } from "node:util";
 import { type ExtensionAPI, type ExtensionContext, type ShortcutConflict, z } from "@oh-my-pi/pi-coding-agent";
-import { decodeKey, type KeyDecodeContext } from "@oh-my-pi/pi-tui/driver/input/keys";
 import { errorText } from "../_shared/errors.ts";
 import { type HelperResult, runHelperPrompt } from "../_shared/helper-session.ts";
 import { tr } from "../_shared/i18n.ts";
 import { defineSettings, readSettings } from "../_shared/plugin-settings.ts";
 import { modelLabel, type RoleModel, roleModels } from "../_shared/roles.ts";
-import { type Preview, PreviewView } from "./preview-view.ts";
+import { bindPolish, type Outcome, type Polisher, sortedPlaceholders } from "./composer.ts";
 
 const configSchema = z.object({
 	key: z.enum(["ctrl+enter", "alt+enter"]),
@@ -87,12 +86,6 @@ function reportShortcutConflict(pi: ExtensionAPI, ctx: ExtensionContext, chord: 
 	if (ctx.hasUI) ctx.ui.notify(report.notice, "warning");
 }
 
-const PLACEHOLDER_PATTERN = /\[(?:Paste|Image|Video) #\d+[^\]\n]*\]/g;
-
-function sortedPlaceholders(text: string): string[] {
-	return (text.match(PLACEHOLDER_PATTERN) ?? []).sort();
-}
-
 function buildPrompt(instruction: string, draft: string): string {
 	return (
 		`You rewrite a draft message that its author is about to send to a coding agent.\n` +
@@ -141,8 +134,6 @@ function judgeAttempt(result: HelperResult, wantPlaceholders: readonly string[])
 	}
 }
 
-type Outcome = Exclude<Preview, { readonly kind: "polishing" }> | { readonly kind: "canceled" };
-
 async function polish(
 	ctx: ExtensionContext,
 	models: readonly RoleModel[],
@@ -188,20 +179,6 @@ async function polish(
 	};
 }
 
-interface Run {
-	readonly polishAbort: AbortController;
-	readonly overlayAbort: AbortController;
-	preview: Preview;
-	requestRender: () => void;
-}
-
-type Phase = { readonly kind: "closed" } | { readonly kind: "open"; readonly run: Run };
-
-const CLOSED: Phase = { kind: "closed" };
-
-const COMMAND_PREFIX = /^\s*[/!$]/;
-const KEY_DECODING: KeyDecodeContext = { kitty: false, backspaceIsCtrl: false };
-
 function pickModels(ctx: ExtensionContext): readonly RoleModel[] | null {
 	let models: RoleModel[];
 	try {
@@ -221,22 +198,18 @@ function pickModels(ctx: ExtensionContext): readonly RoleModel[] | null {
 	return null;
 }
 
-export default function inputPolish(pi: ExtensionAPI): void {
-	let unsubscribe: (() => void) | undefined;
-	let phase: Phase = CLOSED;
+function polisherFor(ctx: ExtensionContext, cfg: PolishConfig): Polisher | null {
+	const models = pickModels(ctx);
+	if (models === null) return null;
+	return (draft, signal, onProgress) => polish(ctx, models, cfg, draft, signal, onProgress);
+}
 
-	const dismiss = (): void => {
-		if (phase.kind !== "open") return;
-		const { run } = phase;
-		phase = CLOSED;
-		run.polishAbort.abort();
-		run.overlayAbort.abort();
-	};
+export default function inputPolish(pi: ExtensionAPI): void {
+	let unbind: (() => void) | undefined;
 
 	const detach = (): void => {
-		dismiss();
-		unsubscribe?.();
-		unsubscribe = undefined;
+		unbind?.();
+		unbind = undefined;
 	};
 
 	const attach = async (ctx: ExtensionContext): Promise<void> => {
@@ -244,100 +217,18 @@ export default function inputPolish(pi: ExtensionAPI): void {
 		if (ctx.mode !== "tui" || ctx.agent.kind !== "main") return;
 		const cfg = await loadConfig(pi, ctx.cwd);
 		detach();
-		if (!cfg) {
+		const composer = ctx.ui.composer;
+		if (!cfg || composer === undefined) {
 			pi.logger.info("input-polish: inert");
 			return;
 		}
 		pi.logger.info(`input-polish: active (key=${cfg.key}, role=@${ROLE})`);
-
-		const start = (draft: string): void => {
-			const models = pickModels(ctx);
-			if (models === null) return;
-			const run: Run = {
-				polishAbort: new AbortController(),
-				overlayAbort: new AbortController(),
-				preview: { kind: "polishing", partial: "" },
-				requestRender: () => {},
-			};
-			phase = { kind: "open", run };
-			ctx.ui
-				.custom<void>(
-					(ui, theme) => {
-						run.requestRender = () => ui.requestRender();
-						return new PreviewView(ui, theme, run);
-					},
-					{ overlay: true, signal: run.overlayAbort.signal },
-				)
-				.catch((error: unknown) => {
-					if (!run.overlayAbort.signal.aborted) {
-						pi.logger.warn("input-polish: overlay failed", { error: errorText(error) });
-					}
-				});
-			const settle = (preview: Preview): void => {
-				if (phase.kind !== "open" || phase.run !== run || run.polishAbort.signal.aborted) return;
-				run.preview = preview;
-				try {
-					run.requestRender();
-				} catch (error) {
-					pi.logger.warn("input-polish: preview failed", { error: errorText(error) });
-				}
-			};
-			void polish(ctx, models, cfg, draft, run.polishAbort.signal, (partial) => settle({ kind: "polishing", partial })).then(
-				(outcome) => {
-					switch (outcome.kind) {
-						case "canceled":
-							return;
-						case "failed":
-							pi.logger.warn("input-polish: polish failed", { error: outcome.message });
-							settle(outcome);
-							return;
-						case "ready":
-							settle(outcome);
-							return;
-						default: {
-							const unreachable: never = outcome;
-							return unreachable;
-						}
-					}
-				},
-				(error: unknown) => {
-					pi.logger.warn("input-polish: polish failed", { error: errorText(error) });
-					settle({ kind: "failed", message: errorText(error) });
-				},
-			);
-		};
-
-		unsubscribe = ctx.ui.onTerminalInput((data) => {
-			try {
-				// Kitty key-release/repeat events must not act as a second press.
-				const decoded = decodeKey(data, KEY_DECODING);
-				if (decoded !== null && decoded.kind !== "press") return phase.kind === "open" ? { consume: true } : undefined;
-
-				const key = decoded?.id;
-				if (phase.kind === "open") {
-					if (key === "escape" || key === "ctrl+c") {
-						dismiss();
-						return { consume: true };
-					}
-					const { run } = phase;
-					if (key !== "enter" || run.preview.kind !== "ready") return { consume: true };
-					const text = run.preview.text;
-					phase = CLOSED;
-					// Do not defer this abort: the overlay must release focus before this Enter reaches the editor and submits the text.
-					run.overlayAbort.abort();
-					ctx.ui.setEditorText(text);
-					return undefined;
-				}
-
-				if (key !== cfg.key) return undefined;
-				const draft = ctx.ui.getEditorText();
-				if (draft.trim() === "" || COMMAND_PREFIX.test(draft)) return undefined;
-				start(draft);
-				return { consume: true };
-			} catch (error) {
-				pi.logger.warn("input-polish: terminal input failed", { error: errorText(error) });
-				return { consume: true };
-			}
+		unbind = bindPolish({
+			ui: ctx.ui,
+			composer,
+			key: cfg.key,
+			prepare: () => polisherFor(ctx, cfg),
+			warn: (message, error) => pi.logger.warn(message, { error }),
 		});
 		reportShortcutConflict(pi, ctx, cfg.key);
 	};
