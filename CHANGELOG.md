@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- The subagent roster (`task:high`, `task:mid`, `task:low`, `task:free`, `mentor:default`, `discuss:steady`, `discuss:divergent`, `reviewer`) and the extensions `task-split-check`, `isolation-nudge`, `task-completion-judge`, `task-result-guard`, `user-prompt-inject` and `subagent-usage` now ship with the omp-subagent-ng plugin. Once an omp-subagent-ng release carrying them is installed, the updater deletes the old extension files and the agent copies left unchanged since it seeded them; an agent definition changed on this machine stays and takes the place of the plugin's agent of the same name, with a note, and a note names each seeded agent this machine had deleted, since the plugin provides it again. Custom `PROMPT-INJECT-*.md` templates in `extensions/user-prompt-inject/` keep working. The `subagent_usage` consent is now omp-subagent-ng's own setting, and an `omomp.yml` `subagent-usage` section is dropped with a note: run `/subagent-usage on` again
+
+### Changed
+
+- `task.maxRecursionDepth` is 5 instead of 2, so the workers of omp-subagent-ng's swarm orchestrator can still consult `mentor:default`, and a `task:high` worker's children keep theirs
+
 ## [1.7.1] - 2026-12-04
 
 ### Fixed
