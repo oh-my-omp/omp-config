@@ -8,6 +8,21 @@ export type InteractiveModeFailure =
 
 export type InteractiveModeCapture = { readonly kind: "ok"; readonly mode: InteractiveModeContext } | InteractiveModeFailure;
 
+export function captureFailureText(failure: InteractiveModeFailure): string {
+	switch (failure.kind) {
+		case "missing-setToolsExpanded":
+			return "the InteractiveMode setToolsExpanded method is missing (omp internals changed).";
+		case "unreachable":
+			return "the interactive TUI instance is not reachable from this session.";
+		case "other-session":
+			return "the interactive TUI is attached to a different session.";
+		default: {
+			const unreachable: never = failure;
+			throw new Error(`Unexpected capture failure: ${String(unreachable)}`);
+		}
+	}
+}
+
 export function captureInteractiveMode(ctx: ExtensionContext): InteractiveModeCapture {
 	const proto = InteractiveMode.prototype;
 	const original = Object.getOwnPropertyDescriptor(proto, "setToolsExpanded");

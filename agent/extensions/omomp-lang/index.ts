@@ -2,6 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { LANGUAGE_ENV, omompLangSetting, tr } from "../_shared/i18n.ts";
 import { type Language, parseLanguage } from "../_shared/omomp-shared/i18n.ts";
+import { report } from "../_shared/report.ts";
 
 type Startup =
 	| { readonly kind: "exported"; readonly language: Language }
@@ -33,13 +34,16 @@ let reported = false;
 function reportInvalid(pi: ExtensionAPI, ctx: ExtensionContext, reason: string): void {
 	if (reported) return;
 	reported = true;
-	pi.logger.warn("omomp-lang: invalid omomp-lang.language setting", { reason });
-	if (ctx.hasUI) {
-		ctx.ui.notify(
-			tr(`omomp-lang: invalid setting omomp-lang.language (${reason})`, `omomp-lang：设置 omomp-lang.language 无效（${reason}）`),
-			"warning",
-		);
-	}
+	report(
+		pi,
+		"warning",
+		{ line: "omomp-lang: invalid omomp-lang.language setting", context: { reason } },
+		{
+			kind: "ui",
+			ctx,
+			text: tr(`omomp-lang: invalid setting omomp-lang.language (${reason})`, `omomp-lang：设置 omomp-lang.language 无效（${reason}）`),
+		},
+	);
 }
 
 export default function omompLang(pi: ExtensionAPI): void {

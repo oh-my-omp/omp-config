@@ -7,6 +7,7 @@ import { tr } from "../_shared/i18n.ts";
 import { openJudge } from "../_shared/judge.ts";
 import { textOf } from "../_shared/messages.ts";
 import { defineStatelessNoiseGuard, isCompacting, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
+import { report } from "../_shared/report.ts";
 import { type InjectMode, producerMatches, targetsSession } from "../_shared/session-filter.ts";
 import { discoverSpecFiles } from "../_shared/spec-files.ts";
 import { type PromptDetails, promptLine, renderTurnJudgeMessage, type Score, scoreText, type TurnJudgment } from "./message.ts";
@@ -62,9 +63,7 @@ const warnedFiles = new Set<string>();
 function notify(pi: ExtensionAPI, ctx: ExtensionContext, lines: readonly string[], level: "info" | "warning"): void {
 	if (lines.length === 0) return;
 	const text = lines.join("\n");
-	if (ctx.hasUI) ctx.ui.notify(text, level);
-	if (level === "warning") pi.logger.warn(text);
-	else pi.logger.info(text);
+	report(pi, level, { line: text }, { kind: "ui", ctx, text });
 }
 
 function applyingSpecs(pi: ExtensionAPI, ctx: ExtensionContext, message: AssistantMessage): TurnJudgeSpec[] {

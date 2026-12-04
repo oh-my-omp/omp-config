@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
+import { report as reportNotice } from "../_shared/report.ts";
 import { describeFilter } from "../_shared/session-filter.ts";
 import { buildAddPrompt, buildEditPrompt, type DraftContext } from "./drafts.ts";
 import { defaultReviewerModel } from "./review.ts";
@@ -347,8 +348,12 @@ function report(pi: ExtensionAPI, ctx: ExtensionContext, command: WatchdogComman
 			return;
 		case "info":
 		case "error":
-			if (command.kind === "toggle" || command.kind === "rm") pi.logger.info(`watchdog command: ${result.text}`);
-			ctx.ui.notify(result.text, result.kind);
+			reportNotice(
+				pi,
+				result.kind,
+				command.kind === "toggle" || command.kind === "rm" ? { line: `watchdog command: ${result.text}` } : null,
+				{ kind: "ui", ctx, text: result.text },
+			);
 			return;
 		default: {
 			const unreachable: never = result.kind;

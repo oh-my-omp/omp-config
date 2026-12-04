@@ -11,6 +11,7 @@ import {
 	parseSessionConditions,
 	type SessionConditions,
 } from "../_shared/prompt-conditions.ts";
+import { report } from "../_shared/report.ts";
 import { discoverSpecFiles, isEnabled, parseFrontmatter } from "../_shared/spec-files.ts";
 
 const FILE_PATTERN = /^APPEND-SYSTEM-.+\.md$/i;
@@ -81,10 +82,16 @@ function warn(pi: ExtensionAPI, ctx: ExtensionContext, path: string, reason: str
 	const key = `${path}\0${reason}`;
 	if (reported.has(key)) return;
 	reported.add(key);
-	pi.logger.warn(`append-system-model: skipped ${path}: ${reason}`);
-	const notice = tr(`append-system-model: skipped ${path}: ${reason}`, `append-system-model：跳过 ${path}：${reason}`);
-	if (ctx.hasUI) ctx.ui.notify(notice, "warning");
-	else process.stderr.write(`${notice}\n`);
+	report(
+		pi,
+		"warning",
+		{ line: `append-system-model: skipped ${path}: ${reason}` },
+		{
+			kind: "ui-or-stderr",
+			ctx,
+			text: tr(`append-system-model: skipped ${path}: ${reason}`, `append-system-model：跳过 ${path}：${reason}`),
+		},
+	);
 }
 
 function fragmentDelta(pi: ExtensionAPI, ctx: ExtensionContext): Delta {

@@ -50,5 +50,3 @@ export async function runSlashCommand(mode: InteractiveModeContext, text: string
 	}
 	return shown;
 }
-
-export const describeShown = (shown: readonly string[]): string => (shown.length > 0 ? shown.join("\n") : "(it showed nothing)");
