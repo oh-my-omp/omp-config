@@ -648,16 +648,13 @@ function handleConflicts(pi: ExtensionAPI, ctx: ExtensionContext, state: Conflic
 	}
 }
 
-const WIDGET_KEY = "omp-config-update";
-const WIDGET_MS = 5_000;
-
 function showUpdates(ctx: ExtensionContext, config: ConfigMove | null, restart: boolean): void {
-	const { theme } = ctx.ui;
-	ctx.ui.setWidget(WIDGET_KEY, [
-		`${theme.fg("accent", tr("omp-config updated", "omp-config 已更新"))}${restart ? theme.fg("muted", tr(" · restart OMP to load", " · 重启 OMP 以加载")) : ""}`,
-		...(config === null ? [] : [`  omp-config  ${config.change}`]),
-	]);
-	ctx.setTimeout(() => ctx.ui.setWidget(WIDGET_KEY, undefined), WIDGET_MS);
+	const parts = [
+		tr("omp-config updated", "omp-config 已更新"),
+		...(config === null ? [] : [`omp-config ${config.change}`]),
+		...(restart ? [tr("restart OMP to load", "重启 OMP 以加载")] : []),
+	];
+	ctx.ui.notify(parts.join(" · "), "info");
 }
 
 const MANIFEST = join(import.meta.dir, "../_shared/package.json");
