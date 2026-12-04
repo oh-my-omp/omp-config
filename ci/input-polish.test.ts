@@ -122,7 +122,7 @@ describe("input-polish on the composer hooks", () => {
 			const node = h.picker();
 			if (!node) throw new Error("no preview widget");
 			expect(node.kind).toBe("picker");
-			expect(node.props()).toMatchObject({ role: PREVIEW_ROLE, modal: false, anchor: "composer", state: "loading" });
+			expect(node.props()).toMatchObject({ role: PREVIEW_ROLE, modal: false, anchor: "composer", preview: "aside", state: "ready" });
 			expect(decor(h.composer)).toEqual([expect.objectContaining({ from: 0, to: 14, s: "dim" })]);
 
 			run.progress("Make it\tbe\x1b[31mtter");
@@ -131,7 +131,7 @@ describe("input-polish on the composer hooks", () => {
 
 			await run.finish({ kind: "ready", text: "Make it shine" });
 			expect(node.props()).toMatchObject({ state: "ready", selected: "draft" });
-			expect(pickerProps(node).items).toEqual([expect.objectContaining({ id: "draft", tone: "success" })]);
+			expect(pickerProps(node).items).toEqual([expect.objectContaining({ id: "draft", tone: "success", detail: "Make it shine" })]);
 			expect(pickerProps(node).actions?.map((action) => action.id)).toEqual(["use", "cancel"]);
 			expect(only(texts(only(node.children()))).props()).toMatchObject({ text: "Make it shine" });
 

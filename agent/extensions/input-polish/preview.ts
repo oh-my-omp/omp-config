@@ -45,10 +45,9 @@ function status(preview: Preview): { readonly label: string; readonly tone: TspT
 	}
 }
 
-function sheetState(preview: Preview): "loading" | "ready" | "error" {
+function sheetState(preview: Preview): "ready" | "error" {
 	switch (preview.kind) {
 		case "polishing":
-			return "loading";
 		case "ready":
 			return "ready";
 		case "failed":
@@ -110,6 +109,20 @@ function body(preview: Preview, budget: number): JSXNode {
 	}
 }
 
+function detailText(preview: Preview): string {
+	switch (preview.kind) {
+		case "polishing":
+			return clean(preview.partial);
+		case "ready":
+			return clean(preview.text);
+		case "failed":
+			return clean(preview.message);
+		default: {
+			const unreachable: never = preview;
+			return unreachable;
+		}
+	}
+}
 function actionOf(act: string): PreviewAction | undefined {
 	switch (act) {
 		case "use":
@@ -127,13 +140,15 @@ export function previewNode(preview: Accessor<Preview>, ui: ExtensionUiHost, onA
 		modal: false,
 		anchor: "composer",
 		size: "md",
+		layout: "cards",
 		search: "none",
 		query: null,
-		preview: "below",
+		preview: "aside",
 		state: () => sheetState(preview()),
 		items: () => {
-			const { label, tone } = status(preview());
-			return [{ id: ITEM_ID, label, tone }];
+			const current = preview();
+			const { label, tone } = status(current);
+			return [{ id: ITEM_ID, label, tone, detail: detailText(current) }];
 		},
 		selected: ITEM_ID,
 		actions: () => actions(preview()),
