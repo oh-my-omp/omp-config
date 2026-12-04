@@ -2,13 +2,17 @@
 import { Agent, type AgentMessage } from "@oh-my-pi/pi-agent-core";
 import type { ToolResultMessage } from "@oh-my-pi/pi-ai";
 import type { AgentSessionEvent, ExtensionAPI, SessionContext, SessionEntry, SessionTreeNode } from "@oh-my-pi/pi-coding-agent";
-import { agentTranscriptSource } from "@oh-my-pi/pi-coding-agent/modes/agent-hub-runtime";
-import { EventController } from "@oh-my-pi/pi-coding-agent/modes/controllers/event-controller";
-import { SelectorController } from "@oh-my-pi/pi-coding-agent/modes/controllers/selector-controller";
-import { type ReplayContext, type ReplayTarget, UiHelpers } from "@oh-my-pi/pi-coding-agent/modes/utils/ui-helpers";
-import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
-import { isTaskToolDetails } from "@oh-my-pi/pi-coding-agent/task/task-details";
 import { errorText } from "../_shared/errors.ts";
+import {
+	agentTranscriptSource,
+	EventController,
+	isTaskToolDetails,
+	type ReplayContext,
+	type ReplayTarget,
+	SelectorController,
+	SessionManager,
+	UiHelpers,
+} from "../_shared/host-internals.ts";
 import { tr } from "../_shared/i18n.ts";
 
 type RenderOptions = Parameters<UiHelpers["renderSessionContextIncrementally"]>[1];

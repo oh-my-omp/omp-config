@@ -7,8 +7,10 @@ import { tr } from "../_shared/i18n.ts";
 import { openJudge } from "../_shared/judge.ts";
 import { textOf } from "../_shared/messages.ts";
 import { defineStatelessNoiseGuard, isCompacting, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { type InjectMode, producerMatches, targetsSession } from "../_shared/session-filter.ts";
 import { discoverSpecFiles } from "../_shared/spec-files.ts";
+import { type PromptDetails, promptLine, renderTurnJudgeMessage, type Score, scoreText, type TurnJudgment } from "./message.ts";
 import { type Comparison, parseSpecFile, type TurnJudgeSpec } from "./spec.ts";
 import { fitState, type TimelineEntry, type TurnState } from "./state.ts";
 
@@ -29,7 +31,7 @@ type Action = { readonly kind: "prompt"; readonly rule: string; readonly prompt:
 type Judged =
 	| { readonly kind: "failed"; readonly line: string }
 	| { readonly kind: "info"; readonly line: string }
-	| { readonly kind: "prompt"; readonly line: string; readonly prompt: string; readonly inject: InjectMode };
+	| { readonly kind: "prompt"; readonly line: string; readonly judgment: TurnJudgment; readonly inject: InjectMode };
 
 type Report =
 	| { readonly kind: "info"; readonly line: string }
@@ -46,7 +48,7 @@ type AdmissionWatcher = {
 	watch(matches: (message: AgentMessage) => boolean, signal: AbortSignal): Promise<boolean>;
 };
 
-type SubPrompts = { readonly system: string; readonly user: string };
+type SubPrompts = { readonly system: readonly TurnJudgment[]; readonly user: string };
 
 type SubTurn = {
 	readonly specs: readonly TurnJudgeSpec[];
@@ -61,9 +63,7 @@ const warnedFiles = new Set<string>();
 function notify(pi: ExtensionAPI, ctx: ExtensionContext, lines: readonly string[], level: "info" | "warning"): void {
 	if (lines.length === 0) return;
 	const text = lines.join("\n");
-	if (ctx.hasUI) ctx.ui.notify(text, level);
-	if (level === "warning") pi.logger.warn(text);
-	else pi.logger.info(text);
+	reportNotice(pi, level, { line: text }, { kind: "ui", ctx, text });
 }
 
 function applyingSpecs(pi: ExtensionAPI, ctx: ExtensionContext, message: AssistantMessage): TurnJudgeSpec[] {
@@ -218,15 +218,18 @@ function decide(spec: TurnJudgeSpec, verdict: Verdict): Action {
 	return rule === undefined ? { kind: "info" } : { kind: "prompt", rule: rule.name, prompt: spec.prompt };
 }
 
-function describeVerdict(spec: TurnJudgeSpec, verdict: Verdict, action: Action): string {
-	const parts = Object.keys(spec.questions)
-		.map((id) => `${id} ${(verdict[id] ?? 0).toFixed(2)}`)
-		.join(" · ");
+function scoresOf(spec: TurnJudgeSpec, verdict: Verdict): Score[] {
+	return Object.keys(spec.questions).map((question) => ({ question, p: verdict[question] ?? 0 }));
+}
+
+function describeVerdict(spec: TurnJudgeSpec, scores: readonly Score[], action: Action): string {
 	switch (action.kind) {
 		case "prompt":
-			return tr(`turn-judge ${spec.name}: when.${action.rule} (${parts})`, `turn-judge ${spec.name}：when.${action.rule}（${parts}）`);
-		case "info":
+			return promptLine({ judge: spec.name, rule: action.rule, scores });
+		case "info": {
+			const parts = scoreText(scores);
 			return tr(`turn-judge ${spec.name}: no rule (${parts})`, `turn-judge ${spec.name}：未命中规则（${parts}）`);
+		}
 		default: {
 			const unreachable: never = action;
 			return unreachable;
@@ -254,18 +257,26 @@ async function judgeSpec(judge: Judge, spec: TurnJudgeSpec, state: TurnState, si
 			line: tr(`turn-judge ${spec.name}: judgment failed (${result.reason})`, `turn-judge ${spec.name}：判断失败（${result.reason}）`),
 		};
 	const action = decide(spec, result.verdict);
-	const line = describeVerdict(spec, result.verdict, action);
+	const scores = scoresOf(spec, result.verdict);
+	const line = describeVerdict(spec, scores, action);
 	switch (action.kind) {
 		case "info":
 			return { kind: "info", line };
 		case "prompt":
-			return { kind: "prompt", line, prompt: action.prompt, inject: spec.inject };
+			return {
+				kind: "prompt",
+				line,
+				judgment: { judge: spec.name, rule: action.rule, scores, prompt: action.prompt },
+				inject: spec.inject,
+			};
 		default: {
 			const unreachable: never = action;
 			return unreachable;
 		}
 	}
 }
+
+const promptText = (judgments: readonly TurnJudgment[]): string => judgments.map((judgment) => judgment.prompt).join("\n\n");
 
 async function waitUntil(ready: () => boolean, signal: AbortSignal): Promise<boolean> {
 	while (!ready()) {
@@ -315,8 +326,10 @@ async function deliverToSubagent(
 	if (hasMessageAfter(ctx, judgedTimestamp))
 		return { kind: "unsent", reason: tr("a new message arrived before the judgment returned", "判断返回前已有新消息") };
 	let admitted: Promise<boolean>;
+	const system = promptText(prompts.system);
 	if (prompts.user === "") {
 		const deliveryId = crypto.randomUUID();
+		const details: PromptDetails = { inject: "system", judgments: [...prompts.system], deliveryId };
 		admitted = admissions.watch(
 			(message) =>
 				message.role === "custom" &&
@@ -328,15 +341,17 @@ async function deliverToSubagent(
 			deadline,
 		);
 		pi.sendMessage(
-			{ customType: PROMPT_CUSTOM_TYPE, content: prompts.system, display: true, attribution: "agent", details: { deliveryId } },
+			{ customType: PROMPT_CUSTOM_TYPE, content: system, display: true, attribution: "agent", details },
 			{ triggerTurn: true },
 		);
 	} else {
-		if (prompts.system !== "")
+		if (system !== "") {
+			const details: PromptDetails = { inject: "system", judgments: [...prompts.system] };
 			pi.sendMessage(
-				{ customType: PROMPT_CUSTOM_TYPE, content: prompts.system, display: true, attribution: "agent" },
+				{ customType: PROMPT_CUSTOM_TYPE, content: system, display: true, attribution: "agent", details },
 				{ deliverAs: "steer" },
 			);
+		}
 		admitted = admissions.watch((message) => message.role === "user" && message.timestamp > judgedTimestamp, deadline);
 		pi.sendUserMessage(prompts.user, { attribution: "agent" });
 	}
@@ -404,18 +419,16 @@ async function judgeSubagentTurn(pi: ExtensionAPI, ctx: ExtensionContext, admiss
 	});
 	const triggered = judged.flatMap((j) => (j.kind === "prompt" ? [j] : []));
 	if (triggered.length > 0) {
-		const joined = (inject: InjectMode): string =>
-			triggered
-				.filter((t) => t.inject === inject)
-				.map((t) => t.prompt)
-				.join("\n\n");
-		const delivery = await deliverToSubagent(pi, ctx, admissions, { system: joined("system"), user: joined("user") }, turn);
+		const judgmentsFor = (inject: InjectMode): TurnJudgment[] => triggered.filter((t) => t.inject === inject).map((t) => t.judgment);
+		const prompts = { system: judgmentsFor("system"), user: promptText(judgmentsFor("user")) };
+		const delivery = await deliverToSubagent(pi, ctx, admissions, prompts, turn);
 		reports.push(...deliveryLines(delivery, triggered, `${ctx.agent.name} (${ctx.agent.id})`));
 	}
 	notifyReports(pi, ctx, reports);
 }
 
 export default function turnJudge(pi: ExtensionAPI): void {
+	pi.registerMessageRenderer(PROMPT_CUSTOM_TYPE, renderTurnJudgeMessage);
 	const admissions = createAdmissionWatcher(pi);
 	let epoch = 0;
 
@@ -445,14 +458,19 @@ export default function turnJudge(pi: ExtensionAPI): void {
 					};
 				pi.logger.info(`${judged.line} → prompt (${judged.inject})`);
 				switch (judged.inject) {
-					case "system":
+					case "system": {
+						const details: PromptDetails = { inject: "system", judgments: [judged.judgment] };
 						pi.sendMessage(
-							{ customType: PROMPT_CUSTOM_TYPE, content: judged.prompt, display: true, attribution: "agent" },
+							{ customType: PROMPT_CUSTOM_TYPE, content: judged.judgment.prompt, display: true, attribution: "agent", details },
 							ctx.isIdle() ? { triggerTurn: true } : { deliverAs: "followUp", triggerTurn: true },
 						);
 						return { kind: "sent" };
+					}
 					case "user":
-						pi.sendUserMessage(judged.prompt, ctx.isIdle() ? { attribution: "agent" } : { deliverAs: "followUp", attribution: "agent" });
+						pi.sendUserMessage(
+							judged.judgment.prompt,
+							ctx.isIdle() ? { attribution: "agent" } : { deliverAs: "followUp", attribution: "agent" },
+						);
 						return { kind: "sent" };
 					default: {
 						const unreachable: never = judged.inject;
