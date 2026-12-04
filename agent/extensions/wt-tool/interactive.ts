@@ -1,8 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
-import type { InteractiveModeContext } from "@oh-my-pi/pi-coding-agent/modes/types";
-import { executeBuiltinSlashCommand } from "@oh-my-pi/pi-coding-agent/slash-commands/builtin-registry";
-import { isUiNode, type JSXNode } from "@oh-my-pi/pi-tui";
 import { errorText } from "../_shared/errors.ts";
+import { executeBuiltinSlashCommand, type InteractiveModeContext, presentedText } from "../_shared/host-internals.ts";
 
 function shadow<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): () => void {
 	const own = Object.getOwnPropertyDescriptor(target, key);
@@ -11,33 +9,6 @@ function shadow<T extends object, K extends keyof T>(target: T, key: K, value: T
 		if (own) Object.defineProperty(target, key, own);
 		else delete target[key];
 	};
-}
-
-function nodeText(node: JSXNode, out: string[]): void {
-	if (node === null || node === undefined || typeof node === "boolean") return;
-	if (typeof node === "string" || typeof node === "number") {
-		out.push(String(node));
-		return;
-	}
-	if (typeof node === "function") {
-		nodeText(node(), out);
-		return;
-	}
-	if (isUiNode(node)) {
-		const props = node.props();
-		if ("text" in props && typeof props.text === "string") out.push(props.text);
-		else if ("spans" in props && Array.isArray(props.spans)) out.push(props.spans.map((span) => span.t).join(""));
-		for (const child of node.children()) nodeText(child, out);
-		return;
-	}
-	for (const item of node) nodeText(item, out);
-}
-
-function presentedText(factory: Parameters<InteractiveModeContext["present"]>[0]): string[] {
-	const parts: string[] = [];
-	nodeText(factory(), parts);
-	const text = stripVTControlCharacters(parts.join("\n")).trim();
-	return text ? [text] : [];
 }
 
 export async function runSlashCommand(mode: InteractiveModeContext, text: string): Promise<string[]> {
