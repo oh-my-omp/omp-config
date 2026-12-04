@@ -28,7 +28,7 @@ function log(pi: ExtensionAPI, level: ReportLevel, entry: ReportLog): void {
 	}
 }
 
-export function report(pi: ExtensionAPI, level: ReportLevel, entry: ReportLog | null, show: ReportShow): void {
+export function reportNotice(pi: ExtensionAPI, level: ReportLevel, entry: ReportLog | null, show: ReportShow): void {
 	if (entry !== null) log(pi, level, entry);
 	switch (show.kind) {
 		case "none":

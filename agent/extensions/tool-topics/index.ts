@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
-import { report } from "../_shared/report.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { loadCatalog, type ToolDocs } from "./catalog.ts";
 import { installToolTopicInjection } from "./injection.ts";
 import { indexPrompt, type Rewrite, toolLines } from "./prompt.ts";
@@ -17,7 +17,7 @@ function reportNativeKept(pi: ExtensionAPI, ctx: ExtensionContext, tool: string,
 		`tool-topics: ${tool} keeps its native description (${reason}); update its SURFACE/TOPIC files`,
 		`tool-topics：${tool} 保留原生说明（${reason}）；请更新它的 SURFACE/TOPIC 文件`,
 	);
-	report(
+	reportNotice(
 		pi,
 		"warning",
 		{ line: `tool-topics: ${tool} keeps its native description: ${reason}` },
@@ -74,7 +74,7 @@ function rewritePrompt(pi: ExtensionAPI, ctx: ExtensionContext, systemPrompt: re
 
 export default function toolTopics(pi: ExtensionAPI): void {
 	const warn: Warn = (message, error) =>
-		report(pi, "warning", { line: `tool-topics: ${message}`, context: { error: errorText(error) } }, { kind: "none" });
+		reportNotice(pi, "warning", { line: `tool-topics: ${message}`, context: { error: errorText(error) } }, { kind: "none" });
 	let docsList: ToolDocs[];
 	try {
 		const catalog = loadCatalog(import.meta.dir);

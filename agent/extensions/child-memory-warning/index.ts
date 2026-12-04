@@ -2,7 +2,7 @@ import { type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { defineSettings, readSettings } from "../_shared/plugin-settings.ts";
-import { report } from "../_shared/report.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { type ProcessRecord, type ProcessSource, ProcessTracker } from "./tracker.ts";
 
 const POLL_MS = 2_000;
@@ -41,7 +41,7 @@ type Lifetime =
 let lifetime: Lifetime = { kind: "not-started" };
 
 function warn(pi: ExtensionAPI, message: string, error: unknown): void {
-	report(pi, "warning", { line: `child-memory-warning: ${message}`, context: { error: errorText(error) } }, { kind: "none" });
+	reportNotice(pi, "warning", { line: `child-memory-warning: ${message}`, context: { error: errorText(error) } }, { kind: "none" });
 }
 
 async function loadThreshold(cwd: string): Promise<ThresholdLoad> {

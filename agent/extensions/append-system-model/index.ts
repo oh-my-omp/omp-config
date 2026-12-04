@@ -11,7 +11,7 @@ import {
 	parseSessionConditions,
 	type SessionConditions,
 } from "../_shared/prompt-conditions.ts";
-import { report } from "../_shared/report.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { discoverSpecFiles, isEnabled, parseFrontmatter } from "../_shared/spec-files.ts";
 
 const FILE_PATTERN = /^APPEND-SYSTEM-.+\.md$/i;
@@ -82,7 +82,7 @@ function warn(pi: ExtensionAPI, ctx: ExtensionContext, path: string, reason: str
 	const key = `${path}\0${reason}`;
 	if (reported.has(key)) return;
 	reported.add(key);
-	report(
+	reportNotice(
 		pi,
 		"warning",
 		{ line: `append-system-model: skipped ${path}: ${reason}` },

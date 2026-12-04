@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
-import { report as reportNotice } from "../_shared/report.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { describeFilter } from "../_shared/session-filter.ts";
 import { buildAddPrompt, buildEditPrompt, type DraftContext } from "./drafts.ts";
 import { defaultReviewerModel } from "./review.ts";

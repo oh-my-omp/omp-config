@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { LANGUAGE_ENV, omompLangSetting, tr } from "../_shared/i18n.ts";
 import { type Language, parseLanguage } from "../_shared/omomp-shared/i18n.ts";
-import { report } from "../_shared/report.ts";
+import { reportNotice } from "../_shared/report.ts";
 
 type Startup =
 	| { readonly kind: "exported"; readonly language: Language }
@@ -34,7 +34,7 @@ let reported = false;
 function reportInvalid(pi: ExtensionAPI, ctx: ExtensionContext, reason: string): void {
 	if (reported) return;
 	reported = true;
-	report(
+	reportNotice(
 		pi,
 		"warning",
 		{ line: "omomp-lang: invalid omomp-lang.language setting", context: { reason } },

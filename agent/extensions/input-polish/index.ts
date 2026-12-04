@@ -4,7 +4,7 @@ import { errorText } from "../_shared/errors.ts";
 import { type HelperResult, runHelperPrompt } from "../_shared/helper-session.ts";
 import { tr } from "../_shared/i18n.ts";
 import { defineSettings, readSettings } from "../_shared/plugin-settings.ts";
-import { report } from "../_shared/report.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { modelLabel, type RoleModel, roleModels } from "../_shared/roles.ts";
 import { bindPolish, type Outcome, type Polisher, sortedPlaceholders } from "./composer.ts";
 
@@ -83,7 +83,7 @@ function reportShortcutConflict(pi: ExtensionAPI, ctx: ExtensionContext, chord: 
 	if (conflict === undefined) return;
 	reportedChords.add(chord);
 	const conflictLines = conflictReport(chord, conflict);
-	report(pi, "warning", { line: conflictLines.log }, { kind: "ui", ctx, text: conflictLines.notice });
+	reportNotice(pi, "warning", { line: conflictLines.log }, { kind: "ui", ctx, text: conflictLines.notice });
 }
 
 function buildPrompt(instruction: string, draft: string): string {
