@@ -3,7 +3,6 @@ import { type ExtensionAPI, type ExtensionContext, type ShortcutConflict, z } fr
 import { errorText } from "../_shared/errors.ts";
 import { type HelperResult, runHelperPrompt } from "../_shared/helper-session.ts";
 import { tr } from "../_shared/i18n.ts";
-import { captureFailureText, captureInteractiveMode } from "../_shared/interactive-mode.ts";
 import { defineSettings, readSettings } from "../_shared/plugin-settings.ts";
 import { reportNotice } from "../_shared/report.ts";
 import { modelLabel, type RoleModel, roleModels } from "../_shared/roles.ts";
@@ -223,32 +222,29 @@ export default function inputPolish(pi: ExtensionAPI): void {
 			pi.logger.info("input-polish: inert");
 			return;
 		}
-		const live = captureInteractiveMode(ctx);
-		if (live.kind !== "ok") {
-			const reason = captureFailureText(live);
-			reportNotice(
-				pi,
-				"warning",
-				{ line: `input-polish: inert: ${reason}` },
-				{ kind: "ui", ctx, text: tr(`input-polish: inert: ${reason}`, `input-polish：未启用：${reason}`) },
-			);
-			return;
-		}
 		pi.logger.info(`input-polish: active (key=${cfg.key}, role=@${ROLE})`);
 		unbind = bindPolish({
 			ui: ctx.ui,
-			draft: live.mode.composer,
 			composer,
 			key: cfg.key,
 			prepare: () => polisherFor(ctx, cfg),
-			refuseAtoms: () =>
-				ctx.ui.notify(
-					tr(
-						"input-polish: this draft holds a paste, image or other chip, which a polish would lose; it is left as it is",
-						"input-polish：草稿含粘贴、图片或其他 chip，润色会丢失它们，草稿保持原样",
-					),
-					"warning",
-				),
+			sendUserMessage: (text) => {
+				pi.sendUserMessage(text).catch((error: unknown) => {
+					reportNotice(
+						pi,
+						"warning",
+						{ line: "input-polish: sending the polished draft failed", context: { error: errorText(error) } },
+						{
+							kind: "ui",
+							ctx,
+							text: tr(
+								`input-polish: sending the polished draft failed: ${errorText(error)}`,
+								`input-polish：发送润色稿失败：${errorText(error)}`,
+							),
+						},
+					);
+				});
+			},
 			warn: (message, error) => pi.logger.warn(message, { error }),
 		});
 		reportShortcutConflict(pi, ctx, cfg.key);
