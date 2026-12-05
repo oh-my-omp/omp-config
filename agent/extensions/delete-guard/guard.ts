@@ -63,9 +63,11 @@ function judge(entry: Entry, session: EvalSession): Verdict {
 
 function reasonFor(rule: Rule, fragment: string, detail: string, deleteAvailable: boolean): string {
 	const shown = fragment.length > FRAGMENT_LIMIT ? `${fragment.slice(0, FRAGMENT_LIMIT)}…` : fragment;
-	const outlet = deleteAvailable
-		? "To delete files, call the `delete` tool with literal paths and leave `mode` unset; the default moves them to the system trash."
-		: "This session cannot delete files.";
+	const outlet = `${
+		deleteAvailable
+			? "To delete files, call the `delete` tool with literal paths and leave `mode` unset; the default moves them to the system trash."
+			: "This session cannot delete files."
+	} Rules: help://bash/policy`;
 	switch (rule) {
 		case "delete":
 			return `delete-guard: deletion commands are disabled; this call did not run. Deletion command: \`${shown}\` (${detail}). ${outlet}`;

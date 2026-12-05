@@ -138,6 +138,16 @@ describe("tool_call hook on interpreter calls", () => {
 		expect(result?.reason).toContain("Non-literal command");
 	});
 
+	test("bash and eval refusals carry the help://bash/policy pointer", async () => {
+		const handler = toolCallHandler();
+		const bash = await handler({ toolName: "bash", input: { command: "rm junk.txt" } });
+		const evalCell = await handler({ toolName: "eval", input: { language: "py", code: "import os\nos.remove('junk.txt')" } });
+		expect(bash?.block).toBe(true);
+		expect(evalCell?.block).toBe(true);
+		expect(bash?.reason).toContain("help://bash/policy");
+		expect(evalCell?.reason).toContain("help://bash/policy");
+	});
+
 	test("lets a literal script file and non-deleting inline code run", async () => {
 		const handler = toolCallHandler();
 		expect(await handler({ toolName: "bash", input: { command: "python3 keep.py" } })).toBeUndefined();
