@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
 ### Added
 
 - `APPEND-SYSTEM-*.md` bodies are rendered with OMP's prompt template engine against `tools`, the session's active tool names, so a fragment can branch with `{% if "task" in tools %}`; a body that renders empty is not sent, and a template error skips the file with a warning
