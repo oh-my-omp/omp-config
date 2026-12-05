@@ -48,6 +48,8 @@ function reportInvalid(pi: ExtensionAPI, ctx: ExtensionContext, reason: string):
 
 export default function omompLang(pi: ExtensionAPI): void {
 	pi.setLabel(tr("UI language", "界面语言"));
+	// Do not remove: a registered link scheme is what keeps OMP from deferring this module past the first frame; deferred, OMOMP_LANG is exported after plugins have drawn English text.
+	pi.registerLinkScheme("omomp-lang");
 
 	pi.on("session_start", (_event, ctx) => {
 		try {

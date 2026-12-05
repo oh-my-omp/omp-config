@@ -235,7 +235,8 @@ OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的
 
 - 读取 `omomp-lang.language` 设置（`omp-config`；manifest 默认 `zh`），仅机器级——语言属于进程，不读项目覆盖，修改后下次启动生效。
 - 模块加载时将 `process.env.OMOMP_LANG` 设为该值，但若启动环境已设置（如 `OMOMP_LANG=en omp`）则保留环境值。
-- `_shared/i18n.ts` 的 `tr(en, zh)` 在每次生成文字时按 `OMOMP_LANG` → `omomp-lang.language` 设置（每进程读一次）→ `LC_ALL` / `LC_MESSAGES` / `LANG`（`zh*` 为中文）→ 英文 的顺序解析，并直接读取设置，使早于 `omomp-lang` 加载的扩展也能拿到配置语言。
+- 注册链接 scheme `omomp-lang`（没有链接使用它）。OMP 的启动延迟只把什么首屏所需之物都没注册的扩展推迟到首屏之后绑定，链接 scheme 算在其中，所以 `omomp-lang` 每次启动都随首批扩展加载，`OMOMP_LANG` 在任何插件工厂或 `session_start` 生成文字之前就已设好。
+- `_shared/i18n.ts` 的 `tr(en, zh)` 在每次生成文字时按 `OMOMP_LANG` → `omomp-lang.language` 设置（每进程读一次）→ `LC_ALL` / `LC_MESSAGES` / `LANG`（`zh*` 为中文）→ 英文 的顺序解析，并直接读取设置，使 omp-config 自己的文字在没有 `OMOMP_LANG` 时也随设置。
 - `omomp-lang.language` 归 omp-config 所有，OMP 插件在共享的语言发现顺序中读取该设置。将它导出为 `OMOMP_LANG` 也为仅读环境变量的使用方与子进程提供语言。插件自有行为见[插件参考](plugins-and-modes.zh-CN.md)。
 
 ### omomp-changelog
