@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolveDelegationBias } from "@oh-my-pi/pi-catalog/compat/delegation";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { prompt } from "@oh-my-pi/pi-utils";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { createDeltaStream, type Delta } from "../_shared/omomp-shared/context-delta.ts";
@@ -26,6 +27,11 @@ interface Fragment {
 type FragmentParse =
 	| { readonly kind: "ok"; readonly fragment: Fragment }
 	| { readonly kind: "disabled" }
+	| { readonly kind: "invalid"; readonly reason: string };
+
+type BodyRender =
+	| { readonly kind: "text"; readonly text: string }
+	| { readonly kind: "empty" }
 	| { readonly kind: "invalid"; readonly reason: string };
 
 const reported = new Set<string>();
@@ -78,6 +84,18 @@ function parseFragment(path: string): FragmentParse {
 	return { kind: "ok", fragment: { conditions: conditions.value, body } };
 }
 
+function renderBody(body: string, tools: readonly string[], path: string): BodyRender {
+	let text: string;
+	try {
+		text = prompt.render(body, { tools }, { lenient: true, name: path }).trim();
+	} catch (error) {
+		if (!(error instanceof prompt.TemplateError)) throw error;
+		const detail = errorText(error);
+		return { kind: "invalid", reason: tr(`template error: ${detail}`, `模板错误：${detail}`) };
+	}
+	return text === "" ? { kind: "empty" } : { kind: "text", text };
+}
+
 function warn(pi: ExtensionAPI, ctx: ExtensionContext, path: string, reason: string): void {
 	const key = `${path}\0${reason}`;
 	if (reported.has(key)) return;
@@ -97,11 +115,28 @@ function warn(pi: ExtensionAPI, ctx: ExtensionContext, path: string, reason: str
 function fragmentDelta(pi: ExtensionAPI, ctx: ExtensionContext): Delta {
 	const bodies: string[] = [];
 	const delegation = ctx.model === undefined ? undefined : resolveDelegationBias(ctx.model);
+	const tools = pi.getActiveTools();
 	for (const path of discoverSpecFiles(FILE_PATTERN, import.meta.dir, ctx.cwd)) {
 		const parsed = parseFragment(path);
 		switch (parsed.kind) {
 			case "ok":
-				if (conditionsApply(parsed.fragment.conditions, ctx, delegation)) bodies.push(parsed.fragment.body);
+				if (conditionsApply(parsed.fragment.conditions, ctx, delegation)) {
+					const rendered = renderBody(parsed.fragment.body, tools, path);
+					switch (rendered.kind) {
+						case "text":
+							bodies.push(rendered.text);
+							break;
+						case "empty":
+							break;
+						case "invalid":
+							warn(pi, ctx, path, rendered.reason);
+							break;
+						default: {
+							const unreachable: never = rendered;
+							return unreachable;
+						}
+					}
+				}
 				break;
 			case "disabled":
 				break;
