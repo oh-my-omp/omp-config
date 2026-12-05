@@ -240,7 +240,7 @@ export function inspectMaskedFailure(trace: ExecutedTrace): readonly TraceStep[]
 
 export function maskedFailureReminder(tool: string, command: string, masked: readonly TraceStep[]): string {
 	const shown = (step: TraceStep): string => {
-		const text = step.argv.join(" ");
+		const text = step.source;
 		return text.length > 200 ? `${text.slice(0, 200)}…` : text;
 	};
 	return [

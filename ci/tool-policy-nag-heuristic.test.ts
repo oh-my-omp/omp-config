@@ -65,6 +65,12 @@ describe("form lane on executed traces", () => {
 		expect(detectTraceViolations(traced("listing")).map((v) => [v.program, v.categories[0]])).toEqual([["ls", "list"]]);
 	});
 
+	test("a file read the model ran through bash counts with its source target", () => {
+		expect(detectTraceViolations(traced("readFile")).map((v) => [v.program, v.categories[0], v.target])).toEqual([
+			["cat", "read", "notes1.txt"],
+		]);
+	});
+
 	test("a redirect recorded in the step source still counts as a write", () => {
 		expect(detectTraceViolations(traced("write")).map((v) => [v.program, v.categories[0]])).toEqual([["cat", "write"]]);
 	});
@@ -88,7 +94,7 @@ describe("risk lane", () => {
 
 	test("a pipeline stage that failed without output and without a test is a masked failure", () => {
 		const masked = inspectMaskedFailure(traced("maskedGrep"));
-		expect(masked?.map((step) => [step.argv[0], step.status])).toEqual([["grep", 1]]);
+		expect(masked?.map((step) => [step.program, step.status])).toEqual([["grep", 1]]);
 	});
 
 	test("a clean traced listing has no masked failure", () => {

@@ -1,4 +1,5 @@
 import { z } from "@oh-my-pi/pi-coding-agent";
+import { type CommandToken, splitSimpleCommands } from "./shell-parser.ts";
 
 const resolvedSchema = z.enum(["function", "intrinsic", "tool", "native", "device", "self_shell", "external", "not_found", "none"]);
 type Resolved = z.infer<typeof resolvedSchema>;
@@ -10,7 +11,6 @@ const nodeSchema = z.object({
 	p: z.number().optional(),
 	runs: z.number().optional(),
 	st: z.number().optional(),
-	argv: z.array(z.string()).optional(),
 	res: resolvedSchema.optional(),
 });
 type TraceNode = z.infer<typeof nodeSchema>;
@@ -48,7 +48,8 @@ function outputRef(entry: Readonly<Record<string, unknown>>): string | null {
 }
 
 export type TraceStep = {
-	readonly argv: readonly string[];
+	readonly tokens: readonly CommandToken[];
+	readonly program: string;
 	readonly resolved: Resolved;
 	readonly status: number;
 	readonly source: string;
@@ -73,6 +74,17 @@ export type ShellOutcome =
 
 const BODY_BUILTINS: Readonly<Record<string, true>> = { eval: true, source: true, ".": true };
 const NOT_STATEMENTS: Readonly<Record<string, true>> = { word: true, assign: true };
+
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
+
+function programOf(tokens: readonly CommandToken[]): string {
+	for (const token of tokens) {
+		if (token.kind !== "word") continue;
+		if (ASSIGNMENT.test(token.text)) continue;
+		return token.text;
+	}
+	return "";
+}
 
 const NO_CHILDREN: readonly number[] = [];
 
@@ -115,7 +127,7 @@ function unitSteps(unit: TraceUnit, u: number, bytesOf: (unit: TraceUnit) => Buf
 	const index = childIndex(nodes);
 	const steps: TraceStep[] = [];
 	for (const [id, node] of nodes.entries()) {
-		if (node.k !== "simple" || (node.runs ?? 0) <= 0 || node.argv === undefined) continue;
+		if (node.k !== "simple" || (node.runs ?? 0) <= 0) continue;
 		const parentId = node.p;
 		const parent = parentId === undefined ? undefined : nodes[parentId];
 		const inPipeline = parentId !== undefined && parent?.k === "pipeline";
@@ -130,13 +142,16 @@ function unitSteps(unit: TraceUnit, u: number, bytesOf: (unit: TraceUnit) => Buf
 		const operandUsed = listParts.length > 1 && listParts.indexOf(statement) < listParts.length - 1;
 		const test = lastStage && (negated || (list !== undefined && nodes[list]?.k === "and_or" && isCondition(nodes, index, list)));
 		const captured = isCaptured(nodes, id);
-		const argv = node.argv;
+		const source = bytes.subarray(node.lo, node.hi).toString("utf8");
+		const tokens = splitSimpleCommands(source)[0]?.tokens ?? [];
+		const program = programOf(tokens);
 		const resolved = node.res ?? "none";
 		steps.push({
-			argv,
+			tokens,
+			program,
 			resolved,
 			status: node.st ?? 0,
-			source: bytes.subarray(node.lo, node.hi).toString("utf8"),
+			source,
 			pipeline: stages.length > 1 ? `${u}:${parentId}` : null,
 			stage,
 			lastStage,
@@ -144,7 +159,7 @@ function unitSteps(unit: TraceUnit, u: number, bytesOf: (unit: TraceUnit) => Buf
 			test,
 			statusUsed: test || captured || (lastStage && operandUsed),
 			output: outputs.has(`${u}:${id}`),
-			wrapsBody: resolved === "function" || (resolved === "intrinsic" && BODY_BUILTINS[argv[0] ?? ""] === true),
+			wrapsBody: resolved === "function" || (resolved === "intrinsic" && BODY_BUILTINS[program] === true),
 		});
 	}
 	return steps;
