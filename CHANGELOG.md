@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Updated the shared copy of `compact-handoff.ts` to oh-my-omp/shared@36a78f2.
 - The decision-support fragment reaches the main session only while it holds `task`; a swarm main session, which holds `subagent_swarm` instead, no longer gets instructions to consult discussants and a mentor it cannot start
 - The system prompt template follows omp 19.4.4: inline references (`$$IMG1$$`, `$$MDL1$$`) and `$$SEC<N>$$` secrets replace the old `$$HASH$$` placeholder note, the Tool Commands header applies only to the commands documented under it, the ovnfs checkout guidance covers `land --rebase`/`--markers`, Auto-QA reports omit names, hosts, IDs and secrets, and docs/changelog updates are limited to documented or user-visible behavior without implementation details or work logs
 - The system prompt adds OMP's direct-entry and single-pass-edit rules, reads a project's manifest scripts before editing its code, resolves import and config paths from the file holding them, fixes root causes across every affected caller, runs the tests of a changed function's callers, and leaves unrelated pre-existing failures unfixed; subagents now get the test-writing rules too
