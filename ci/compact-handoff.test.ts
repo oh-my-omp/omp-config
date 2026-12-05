@@ -113,6 +113,7 @@ describe("omp-config compact-handoff integration", () => {
 			preparation: {
 				messagesToSummarize: [],
 				turnPrefixMessages: [],
+				recentMessages: [],
 				fileOps,
 				isSplitTurn: false,
 				firstKeptEntryId: "entry-1",

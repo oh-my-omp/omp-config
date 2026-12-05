@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { AgentMessage, FileOperations, SessionEntry } from "@oh-my-pi/pi-agent-core";
+import type { AgentMessage, CompactionPreparation, FileOperations, SessionEntry } from "@oh-my-pi/pi-agent-core";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -8,10 +8,11 @@ import type {
 	SessionCompactingEvent,
 	SessionCompactingResult,
 } from "@oh-my-pi/pi-coding-agent";
+import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { createDeltaStream, type DeltaStream } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 3;
+export const COMPACT_HANDOFF_REVISION = 4;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
 
 export type CompactExtensionAPI = Pick<ExtensionAPI, "on"> & {
@@ -221,6 +222,44 @@ function buildRecencyMap(messages: readonly AgentMessage[], cwd?: string): Map<s
 		}
 	}
 	return recency;
+}
+
+export function dropUnreplayedTurnsInPlace(preparation: CompactionPreparation): void {
+	const { messagesToSummarize, turnPrefixMessages, recentMessages, recentEntryIds } = preparation;
+	const sequence = [...messagesToSummarize, ...turnPrefixMessages, ...recentMessages];
+	const kept = sequence.slice();
+	for (let i = kept.length - 1; i >= 0; i--) {
+		const message = kept[i];
+		if (message?.role !== "assistant") continue;
+		if (message.stopReason !== "aborted" && message.stopReason !== "error") continue;
+		const next = kept[i + 1];
+		if (next?.role === "custom" && next.customType === INTERRUPTED_THINKING_MESSAGE_TYPE) continue;
+		const droppedToolCallIds = new Set<string>();
+		for (const block of message.content) {
+			if (block.type === "toolCall") droppedToolCallIds.add(block.id);
+		}
+		kept.splice(i, 1);
+		if (droppedToolCallIds.size === 0) continue;
+		for (let j = kept.length - 1; j >= i; j--) {
+			const candidate = kept[j];
+			if (candidate?.role === "toolResult" && droppedToolCallIds.has(candidate.toolCallId)) kept.splice(j, 1);
+		}
+	}
+	if (kept.length === sequence.length) return;
+	const survivors = new Set(kept);
+	const recentSurvives = recentMessages.map((message) => survivors.has(message));
+	retainInPlace(messagesToSummarize, (message) => survivors.has(message));
+	retainInPlace(turnPrefixMessages, (message) => survivors.has(message));
+	retainInPlace(recentMessages, (message) => survivors.has(message));
+	if (recentEntryIds) retainInPlace(recentEntryIds, (_, index) => recentSurvives[index] === true);
+}
+
+function retainInPlace<T>(items: T[], keep: (item: T, index: number) => boolean): void {
+	let write = 0;
+	items.forEach((item, read) => {
+		if (keep(item, read)) items[write++] = item;
+	});
+	items.length = write;
 }
 
 export function prunePreparationFileOpsInPlace(
@@ -556,6 +595,7 @@ export class SharedCompactCoordinator {
 		this.enterCompactionBarrier(ctx.sessionManager, event.signal);
 		const st = this.#getSessionState(ctx.sessionManager);
 		const prev = this.#readPreparedState(st);
+		dropUnreplayedTurnsInPlace(event.preparation);
 		const prefixMessages = [...event.preparation.messagesToSummarize, ...event.preparation.turnPrefixMessages];
 
 		let fileOpsPruneReport: FileOpsPruneReport;
