@@ -59,7 +59,6 @@ const HIDDEN_RECOVERY_TOPICS: readonly string[] = [
 	"read/summaries",
 	"edit/hashline-recovery",
 	"write/refusals",
-	"bash/policy",
 	"bash/output",
 	"find/coverage",
 	"grep/results",
