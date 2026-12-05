@@ -29,7 +29,7 @@
 默认情况下，子代理只看到调用方写在 `task` 和 `context` 里的转述。针对 `mentor:default`、`discuss:steady` 与 `discuss:divergent` 的约定：
 
 1. omp-subagent-ng 的 [`user-prompt-inject`](https://github.com/oh-my-omp/omp-subagent-ng#readme) 从根主会话提取用户原始输入，插入 `mentor:default`、`discuss:steady` 与 `discuss:divergent` 每次模型请求的开头，让顾问直接对照用户原话核对计划。它只收集 `attribution: "user"` 的消息，因此本仓库所有发送 user 角色消息的扩展（`watchdog-agent`、`turn-judge`、`tool-policy-nag`、`wt-tool`、`harness-restart`、`child-memory-warning`）都显式传 `attribution: "agent"`；`pi.sendUserMessage` 不传时默认为 `"user"`。
-2. 重大决策同时询问 `discuss:steady` 与 `discuss:divergent`；同一话题后续追问通过 `write agent://<id>` 发给原代理，不重复新建。主会话通过 [`append-system-model`](prompts-and-context.zh-CN.md#append-system-model) 的片段 `APPEND-SYSTEM-decision-support.md` 获得这条规则和 `mentor:default` 规则：只在完整模式注入，主模型为 `claude-opus-5-5` 时不注入；主会话持有 `subagent_swarm` 而没有 `task` 时，片段改为让它请编排者询问两位讨论者，编排者的 worker 自己会商各自的 mentor。
+2. 重大决策同时询问 `discuss:steady` 与 `discuss:divergent`；同一话题后续追问通过 `write agent://<id>` 发给原代理，不重复新建。主会话通过 [`append-system-model`](prompts-and-context.zh-CN.md#append-system-model) 的片段 `APPEND-SYSTEM-decision-support.md` 获得这条规则和 `mentor:default` 规则：只在完整模式注入，主模型为 `claude-opus-5-5` 时不注入，且只在主会话持有 `task` 时注入：持有 `subagent_swarm` 的 swarm 主会话不做任何咨询。
 3. `mentor:default` 的 `tools` 为空，咨询方需要把涉及的文件路径、符号、命令和实测输出直接写进消息，而不是只给文件名。
 
 ## 派发规则与并行写入隔离

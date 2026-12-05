@@ -8,7 +8,7 @@
 
 ### Changed
 
-- The decision-support fragment gives a main session that holds `subagent_swarm` instead of `task` what it can do: have the orchestrator consult `discuss:steady` and `discuss:divergent` through the brief, and leave mentors to the orchestrator's workers; with `task` it reads as before
+- The decision-support fragment reaches the main session only while it holds `task`; a swarm main session, which holds `subagent_swarm` instead, no longer gets instructions to consult discussants and a mentor it cannot start
 - `wt` and `wt_remove` tool cards now show each result's state and key fields (branch, worktree, main checkout, verdict and per-category counts, confirm value, blockers or the refusal reason) in the omomp language, with a head row in the terminal; the instructions written for the model are no longer shown on the card, and the content the model reads is unchanged ([#540](https://github.com/oh-my-omp/omp-config/issues/540))
 - The omomp What's New after a component update is now a transcript entry kept out of the model's context instead of a widget above the editor; `summary` lists the counts and one row per component, `expanded` the release notes, and `/omomp-changelog` is unchanged ([#540](https://github.com/oh-my-omp/omp-config/issues/540))
 
