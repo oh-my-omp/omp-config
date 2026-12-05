@@ -1,5 +1,6 @@
 import type { ComposerDecoration, ExtensionComposerHooks, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
 import { type KeyEvent, type Signal, signal } from "@oh-my-pi/pi-tui";
+import { decodeInput } from "@oh-my-pi/pi-tui/driver/input/decoder";
 import { errorText } from "../_shared/errors.ts";
 import { type Preview, type PreviewAction, previewNode } from "./preview.ts";
 
@@ -7,7 +8,7 @@ export type Outcome = Exclude<Preview, { readonly kind: "polishing" }> | { reado
 
 export type Polisher = (draft: string, signal: AbortSignal, onProgress: (partial: string) => void) => Promise<Outcome>;
 
-export type PolishUi = Pick<ExtensionUIContext, "setWidget" | "setEditorText" | "getEditorText">;
+export type PolishUi = Pick<ExtensionUIContext, "setWidget" | "setEditorText" | "getEditorText" | "onTerminalInput">;
 
 export interface PolishBinding {
 	readonly ui: PolishUi;
@@ -21,6 +22,7 @@ export interface PolishBinding {
 interface Run {
 	readonly draft: string;
 	readonly abort: AbortController;
+	readonly stopInput: () => void;
 }
 
 type Phase = { readonly kind: "closed" } | { readonly kind: "open"; readonly run: Run; readonly preview: Preview };
@@ -36,6 +38,13 @@ export function sortedPlaceholders(text: string): string[] {
 	return (text.match(PLACEHOLDER_PATTERN) ?? []).sort();
 }
 
+function isCancelKey(data: string): boolean {
+	const events = decodeInput(data);
+	if (events.length !== 1) return false;
+	const [event] = events;
+	return event?.type === "key" && event.key.kind === "press" && (event.key.id === "escape" || event.key.id === "ctrl+c");
+}
+
 export function bindPolish(binding: PolishBinding): () => void {
 	const { ui, composer } = binding;
 	const phase: Signal<Phase> = signal<Phase>(CLOSED);
@@ -49,6 +58,7 @@ export function bindPolish(binding: PolishBinding): () => void {
 		const current = phase.peek();
 		if (current.kind !== "open") return;
 		current.run.abort.abort();
+		current.run.stopInput();
 		phase.set(CLOSED);
 		composer.setSubmitTransform(undefined);
 		ui.setWidget(WIDGET_KEY, undefined);
@@ -127,8 +137,19 @@ export function bindPolish(binding: PolishBinding): () => void {
 		}
 	};
 
+	const onInput = (data: string): { consume: true } | undefined => {
+		try {
+			if (phase.peek().kind !== "open" || !isCancelKey(data)) return undefined;
+			close();
+			return { consume: true };
+		} catch (error) {
+			binding.warn("input-polish: input handling failed", errorText(error));
+			return undefined;
+		}
+	};
+
 	const start = (draft: string, polisher: Polisher): void => {
-		const run: Run = { draft, abort: new AbortController() };
+		const run: Run = { draft, abort: new AbortController(), stopInput: ui.onTerminalInput(onInput) };
 		phase.set({ kind: "open", run, preview: { kind: "polishing", partial: "" } });
 		composer.setSubmitTransform(submitTransform);
 		ui.setWidget(WIDGET_KEY, (host) => previewNode(previewOf, host, onAction));
@@ -158,10 +179,6 @@ export function bindPolish(binding: PolishBinding): () => void {
 	};
 
 	const onOpenKey = (current: Extract<Phase, { readonly kind: "open" }>, key: KeyEvent): boolean => {
-		if (key.id === "escape" || key.id === "ctrl+c") {
-			close();
-			return true;
-		}
 		if (key.id !== "enter" || current.preview.kind !== "ready") return true;
 		if (!unchanged(current.run)) {
 			close();
