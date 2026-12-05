@@ -143,7 +143,7 @@ function unitSteps(unit: TraceUnit, u: number, bytesOf: (unit: TraceUnit) => Buf
 		const test = lastStage && (negated || (list !== undefined && nodes[list]?.k === "and_or" && isCondition(nodes, index, list)));
 		const captured = isCaptured(nodes, id);
 		const source = bytes.subarray(node.lo, node.hi).toString("utf8");
-		const tokens = splitSimpleCommands(source)[0]?.tokens ?? [];
+		const tokens = splitSimpleCommands(source).find((command) => !command.captured)?.tokens ?? [];
 		const program = programOf(tokens);
 		const resolved = node.res ?? "none";
 		steps.push({

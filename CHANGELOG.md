@@ -20,7 +20,7 @@
 ### Fixed
 
 - The compact-handoff integration test builds its `session_before_compact` preparation with `recentMessages`, as OMP's compaction preparation always carries it, so the shared copy from oh-my-omp/shared@36a78f2 passes ([#555](https://github.com/oh-my-omp/omp-config/issues/555))
-- `tool-policy-nag`'s `form` and `risk` lanes count and remind on traced foreground `bash` calls again: omp's trace no longer carries expanded argv, so each executed command is read from its source text in the trace's script (`cat "$f"` names the target `"$f"`), and the masked-failure reminder shows that source text ([#546](https://github.com/oh-my-omp/omp-config/issues/546))
+- `tool-policy-nag`'s `form` and `risk` lanes count and remind on traced foreground `bash` calls again: omp's trace no longer carries expanded argv, so each executed command is read from its source text in the trace's script (`cat "$f"` names the target `$f`, as the text lane does; a `$(…)` inside a command no longer stands in for it), and the masked-failure reminder shows that source text ([#546](https://github.com/oh-my-omp/omp-config/issues/546))
 
 ## [2.0.0] - 2026-12-05
 

@@ -71,6 +71,15 @@ describe("form lane on executed traces", () => {
 		]);
 	});
 
+	test("a read captured in $(…) stays exempt and the outer command is judged as itself, as the text lane judges it", () => {
+		expect(detectTraceViolations(traced("echoCapture"))).toEqual([]);
+		for (const name of ["echoCapture", "catOfSubstitution"] as const) {
+			expect(detectTraceViolations(traced(name)).map((v) => [v.program, v.target])).toEqual(
+				violations(fixtures[name].command).map((v) => [v.program, v.target]),
+			);
+		}
+	});
+
 	test("a redirect recorded in the step source still counts as a write", () => {
 		expect(detectTraceViolations(traced("write")).map((v) => [v.program, v.categories[0]])).toEqual([["cat", "write"]]);
 	});
