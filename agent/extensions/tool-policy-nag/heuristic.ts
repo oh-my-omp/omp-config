@@ -152,19 +152,7 @@ export function detectTraceViolations(trace: ExecutedTrace): ShellViolation[] {
 			pipelineId = pipelines.get(step.pipeline) ?? index;
 			pipelines.set(step.pipeline, pipelineId);
 		}
-		const tokens: CommandToken[] = step.test ? [{ kind: "word", text: "!", dynamic: false }] : [];
-		for (const text of step.argv) tokens.push({ kind: "word", text, dynamic: false });
-		const source = splitSimpleCommands(step.source)[0]?.tokens ?? [];
-		for (let at = 0; at < source.length; at++) {
-			const token = source[at];
-			if (token === undefined || token.kind === "word") continue;
-			tokens.push(token);
-			const target = source[at + 1];
-			if (target?.kind === "word") {
-				tokens.push(target);
-				at++;
-			}
-		}
+		const tokens: CommandToken[] = step.test ? [{ kind: "word", text: "!", dynamic: false }, ...step.tokens] : [...step.tokens];
 		return { tokens, pipelineId, piped: step.stage > 0, captured: step.captured, background: false, loopBody: false };
 	});
 	const outputThrough = new Map<string, number>();
