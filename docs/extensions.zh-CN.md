@@ -253,8 +253,9 @@ OMP 的 `/wt` 与 `/move` 在回合流式输出期间拒绝执行，且 `Extensi
 - **`wt`**：执行 `/wt [<branch>]`。若当前会话已在 linked worktree 中，首次调用不创建目录，只返回当前 worktree 路径、分支、HEAD、未提交项数、主 checkout 路径与 `confirm` 哈希；需要再次新建时传入该 `confirm` 二次调用。工具描述要求模型在工作区出现自己没做的改动时提出切到 worktree，分不清是否属于干扰时先问用户。
 - **`wt_remove`**：分两步调用。不传 `confirm` 时做只读检查，返回 worktree 与主 checkout 路径、`SAFE`/`UNSAFE`/`BLOCKED` 结论、删除会丢失的文件（staged、unstaged、untracked、ignored，每类最多列 50 项及总数）、主 checkout HEAD 未合并的分支提交（保留在分支上）、运行中任务/子代理阻塞项，以及绑定当前状态指纹的 `confirm` 哈希。传入 `confirm` 二次调用时，在空闲后按 **重检指纹 → `/move <主 checkout>` → 确认新 `cwd` → 再检指纹 → `worktreeRemove(path, true)` → 清理该 worktree 的 git 元数据** 顺序执行，任一步状态变化即停止并报告停在哪一步。
 - **结果消息**：`wt-tool` 消息的 content 是模型读的英文原文；其 `details` 带结果种类（已移到新工作树、未创建、移除已停止、未移除、移除失败、已移除、未执行、失败、已取消）、涉及的目录与分支，以及 `/wt` 或 `/move` 的输出行。message renderer 把它们画成一个 section：头写结果，kv 列目录与分支，输出行是一个 list，消息展开前折叠；文字随 omomp 语言。
+- **工具卡**：`wt`/`wt_remove` 的每个结果保留给模型读的英文 content，并带一个具类型的 `details` 变体：已排队新建（分支）、已在工作树中（工作树、分支、HEAD、未提交条目数、主 checkout、`worktree.cleanSource`、确认值，以及给出的 confirm 是否不匹配）、移除检查与确认值不匹配（结论、工作树、保留的分支、主 checkout、各类计数、确认值与列出的条目）、已排队移除（工作树、保留的分支、主 checkout）、正在使用（阻止项）、被拒绝（不是交互式 TUI 主会话、vibe 模式、已有请求排队、TUI 实例取不到、协作会话的访客）与错误。卡片据此画一行状态和一个 kv body，每类文件列表是一个 section，卡片展开前折叠（阻止项始终展开），文字随 omomp 语言；写给模型的指引（「End your turn now…」「call … again with confirm=…」）不显示。终端里卡片第一行是头行（状态图标、标签、分支或「检查/移除」）；Tern 画宿主原生的工具头。没有这种 `details` 的结果（旧会话里的）保留宿主默认卡片。
 
-工具描述只写用途和何时使用；调用流程（排队到回合结束、两次调用的 `confirm`、哪些变化让 `wt_remove` 的 `confirm` 失效、取消）放在原生 topic `help://wt/lifecycle` 与 `help://wt_remove/lifecycle`，每个工具结果也会写明下一步。`branch` 或 `confirm` 写成空白或 `null` 时等同没传：`wt` 返回当前 worktree 报告，`wt_remove` 返回只读检查结果。
+工具描述只写用途和何时使用；调用流程（排队到回合结束、两次调用的 `confirm`、哪些变化让 `wt_remove` 的 `confirm` 失效、取消）放在原生 topic `help://wt/lifecycle` 与 `help://wt_remove/lifecycle`，每个工具结果的 content 也会向模型写明下一步。`branch` 或 `confirm` 写成空白或 `null` 时等同没传：`wt` 返回当前 worktree 报告，`wt_remove` 返回只读检查结果。
 
 处于 vibe 模式时，两个工具在调用当场返回错误结果且不排队，`wt_remove` 的只读检查调用同样如此。错误文本说明会话处于 vibe 模式，并含 `exit vibe mode first`，要求先退出 vibe 模式。调用之后才进入 vibe 模式的已排队请求，在执行时被宿主拒绝，结果消息中同样带有 `Exit vibe mode first.`。
 
@@ -316,7 +317,7 @@ OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的
 
 - **成员**：已装插件（启用或禁用都算）中，`package.json` 顶层 `omomp` 是对象且 `changelog`（相对包根目录的路径）是字符串的包；`omp-config` 经它的插件链接同样是成员。成员以及各包的版本（取自包内 `package.json`）在每次启动时现场读取；没有这个声明的插件从不出现。
 - **标记**：`<agentDir>/omomp-changelog/seen.json` 记录每个成员上次展示过的版本，属于本机状态，更新器不托管，`/sync-omp-config` 不带走。没有标记的成员记下当前版本、不显示；版本相等不显示；当前版本更高则显示 (标记, 当前] 内的版本段并推进标记；当前版本更低不显示、标记不变。changelog 读不出、找不到当前版本段或有版本段没有日期的成员不显示、标记不变，并在日志里记一条指名它的 warning；`omomp` 字段不是这种声明或 `package.json` 读不出的包同样处理，`/omomp-changelog` 在历史下方列出它。标记写不进时在日志里记一条 warning，What's New 照常显示。不再是成员的包，其标记项被删除，重新安装后从头开始、不弹历史。
-- **启动**：在有 UI 的主会话里，所有版本有增加的成员的版本段合并成编辑器上方的一块 widget，按发布日期、再按组件分组；你发出第一条消息（斜杠命令不算）后它消失。`startup.changelogMode` 为 `summary`（默认）时显示组件数、发布日数与变更数，带 `/omomp-changelog` 提示的分类计数，以及每个组件一行的版本变化；`expanded` 显示 Markdown，`## <日期>` 从新到旧，每个日期下 `### <包名> vX.Y.Z`。`hidden` 只把版本段标记为已看、不显示（同时设置了 `startup.quiet` 也是如此）；模式为显示且 `startup.quiet` 为真时不显示、标记不推进。无 UI 的会话和 subagent 既不显示也不改标记。
+- **启动**：在有 UI 的主会话里，所有版本有增加的成员的版本段合并成 transcript 里的一条 `omomp-changelog-start` 条目，按发布日期、再按组件分组。这条条目不进模型上下文（`excludeFromContext`），也不开始新的一轮；编辑器上方不放任何东西。它是一个 section，头写组件数、发布日数与变更数；`startup.changelogMode` 为 `summary`（默认）时下面是带 `/omomp-changelog` 提示的分类计数，以及每个组件一行列表，写版本变化与变更数；`expanded` 下面是 Markdown，`## <日期>` 从新到旧，每个日期下 `### <包名> vX.Y.Z`。`hidden` 只把版本段标记为已看、不显示（同时设置了 `startup.quiet` 也是如此）；模式为显示且 `startup.quiet` 为真时不显示、标记不推进。无 UI 的会话和 subagent 既不显示也不改标记。
 - **命令**：`/omomp-changelog` 把每个成员 changelog 里最近三个发布日合并成一条 Markdown 消息输出，`last` 一天，`last N` N 天，`full` 全部；其他参数只输出用法行。它读取每个成员当前的 changelog，不读也不写标记。
-- **语言**：widget 与命令的文字跟随 [omomp-lang](#omomp-lang)；changelog 条目原样显示。
+- **语言**：启动条目与命令的文字在绘制时跟随 [omomp-lang](#omomp-lang)；changelog 条目原样显示。
 - **失败**：不向 OMP 抛异常；启动失败只记 warning、不显示。
