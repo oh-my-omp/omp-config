@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { ExtensionComposerHooks, ExtensionTheme, ExtensionUiHost, ExtensionWidgetContent } from "@oh-my-pi/pi-coding-agent";
+import type {
+	ExtensionComposerHooks,
+	ExtensionTheme,
+	ExtensionUiHost,
+	ExtensionWidgetContent,
+	TerminalInputHandler,
+} from "@oh-my-pi/pi-coding-agent";
 import { Composer } from "@oh-my-pi/pi-coding-agent/ui/composer/index";
 import { createRoot, type KeyEvent, type UiNode as Node, UiNode } from "@oh-my-pi/pi-tui";
 import { bubbleEvent, bubbleKey, pathTo } from "@oh-my-pi/pi-tui/dispatch";
@@ -8,7 +14,7 @@ import type { TspEditorProps, TspPickerProps } from "@oh-my-pi/pi-wire";
 import { bindPolish, type Outcome, type Polisher, WIDGET_KEY } from "../agent/extensions/input-polish/composer.ts";
 import { PREVIEW_ROLE } from "../agent/extensions/input-polish/preview.ts";
 
-const RAW = { ctrlEnter: "\x1b[13;5u", enter: "\r", esc: "\x1b", letter: "x" } as const;
+const RAW = { ctrlEnter: "\x1b[13;5u", enter: "\r", esc: "\x1b", ctrlC: "\x03", letter: "x" } as const;
 
 function key(raw: string): KeyEvent {
 	const event = decodeKey(raw, { kitty: true, backspaceIsCtrl: false });
@@ -33,6 +39,14 @@ function harness() {
 	const sent: string[] = [];
 	const userMessages: string[] = [];
 	const composer = new Composer({ onSubmit: (text) => sent.push(text) });
+	composer.addKeyHandler((event) => {
+		if (event.kind === "release") return false;
+		if (event.id === "escape") return true;
+		if (event.id !== "ctrl+c") return false;
+		composer.setText("");
+		return true;
+	});
+	const interceptors: TerminalInputHandler[] = [];
 	const hooks: ExtensionComposerHooks = {
 		addKeyHandler: (handler) => composer.addKeyHandler((event) => handler(event)),
 		addDecorator: (decorator) => composer.addDecorator(decorator),
@@ -66,6 +80,13 @@ function harness() {
 			},
 			setEditorText: (text) => composer.setText(text),
 			getEditorText: () => composer.text(),
+			onTerminalInput: (handler) => {
+				interceptors.unshift(handler);
+				return () => {
+					const at = interceptors.indexOf(handler);
+					if (at !== -1) interceptors.splice(at, 1);
+				};
+			},
 		},
 		composer: hooks,
 		key: "ctrl+enter",
@@ -77,7 +98,10 @@ function harness() {
 		warn: (message) => warnings.push(message),
 	});
 	const root = composer.node;
-	const press = (raw: string): boolean => bubbleKey(pathTo([root], composer.field), key(raw));
+	const press = (raw: string): boolean => {
+		for (const handler of [...interceptors]) if (handler(raw)?.consume) return true;
+		return bubbleKey(pathTo([root], composer.field), key(raw));
+	};
 	const send = (text: string): void => {
 		bubbleEvent(pathTo([root], composer.field), { type: "send", key: "", text });
 	};
@@ -191,13 +215,28 @@ describe("input-polish on the composer hooks", () => {
 			dispose();
 		}));
 
+	test("Ctrl+C on a ready polish closes it and keeps the original draft", () =>
+		createRoot(async (dispose) => {
+			const h = harness();
+			h.composer.setText("make it better");
+			h.press(RAW.ctrlEnter);
+			await only(h.polishes).finish({ kind: "ready", text: "Make it shine" });
+			expect(h.press(RAW.ctrlC)).toBe(true);
+			expect(h.composer.text()).toBe("make it better");
+			expect(h.widgets.has(WIDGET_KEY)).toBe(false);
+			h.press(RAW.ctrlC);
+			expect(h.composer.text()).toBe("");
+			h.unbind();
+			dispose();
+		}));
+
 	test("Esc on a ready polish keeps the original draft unsent", () =>
 		createRoot(async (dispose) => {
 			const h = harness();
 			h.composer.setText("make it better");
 			h.press(RAW.ctrlEnter);
 			await only(h.polishes).finish({ kind: "ready", text: "Make it shine" });
-			h.press(RAW.esc);
+			expect(h.press(RAW.esc)).toBe(true);
 			expect(h.composer.text()).toBe("make it better");
 			expect(h.sent).toEqual([]);
 			expect(h.widgets.has(WIDGET_KEY)).toBe(false);

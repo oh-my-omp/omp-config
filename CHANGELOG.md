@@ -22,6 +22,7 @@
 - The compact-handoff integration test builds its `session_before_compact` preparation with `recentMessages`, as OMP's compaction preparation always carries it, so the shared copy from oh-my-omp/shared@36a78f2 passes ([#555](https://github.com/oh-my-omp/omp-config/issues/555))
 - `tool-policy-nag`'s `form` and `risk` lanes count and remind on traced foreground `bash` calls again: omp's trace no longer carries expanded argv, so each executed command is read from its source text in the trace's script (`cat "$f"` names the target `$f`, as the text lane does; a `$(…)` inside a command no longer stands in for it), and the masked-failure reminder shows that source text ([#546](https://github.com/oh-my-omp/omp-config/issues/546))
 - A `bash` or `eval` call refused by `delete-guard` now ends with `Rules: help://bash/policy`, and `help://bash` lists the `policy` topic; its two auto-inject rules are gone, since a blocked call never produces a tool result and the rules only fired on successful output that happened to contain `Blocked:` or `delete-guard:` ([#547](https://github.com/oh-my-omp/omp-config/issues/547))
+- `Esc` and `Ctrl+C` close the `input-polish` preview again and keep the original draft; omp's own composer bindings took both keys first, so `Esc` did nothing and `Ctrl+C` cleared the draft while the preview stayed open ([#550](https://github.com/oh-my-omp/omp-config/issues/550))
 
 ## [2.0.0] - 2026-12-05
 
