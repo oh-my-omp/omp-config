@@ -164,12 +164,12 @@ function riskCheck(
 		case "traced": {
 			const masked = inspectMaskedFailure(outcome.trace);
 			if (masked === null) return null;
-			log({ rule: "maskedFailure", steps: masked.map((step) => ({ argv: step.argv, status: step.status })) });
+			log({ rule: "maskedFailure", steps: masked.map((step) => ({ source: step.source, status: step.status })) });
 			if (ctx.hasUI)
 				ctx.ui.notify(
 					tr(
-						`tool-policy-nag risk: ${call.tool}, silent failure in ${masked.map((step) => step.argv[0]).join(", ")}`,
-						`tool-policy-nag 风险：${call.tool} 有静默失败的步骤 ${masked.map((step) => step.argv[0]).join("、")}`,
+						`tool-policy-nag risk: ${call.tool}, silent failure in ${masked.map((step) => step.program).join(", ")}`,
+						`tool-policy-nag 风险：${call.tool} 有静默失败的步骤 ${masked.map((step) => step.program).join("、")}`,
 					),
 					"warning",
 				);
