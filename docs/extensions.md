@@ -235,7 +235,8 @@ Sets the UI language (`en` or `zh`) for person-facing text across local extensio
 
 - Reads the `omomp-lang.language` setting (`omp-config`; manifest default `zh`) at machine scope only — a project override is not read, since the language belongs to the process (changes apply on the next OMP start).
 - At module load, sets `process.env.OMOMP_LANG` unless the launch environment already defines it (`OMOMP_LANG=en omp`).
-- `_shared/i18n.ts` `tr(en, zh)` resolves `OMOMP_LANG` → `omomp-lang.language` (read once per process) → `LC_ALL` / `LC_MESSAGES` / `LANG` (`zh*` = Chinese) → English at each call site, reading the setting directly so deferred extensions that produce text before `omomp-lang` finishes loading still use the configured language.
+- Registers the link scheme `omomp-lang` (no link uses it). OMP's startup deferral binds an extension after the first frame only when it registered nothing the first frame needs, and a link scheme counts, so `omomp-lang` loads with the eager batch on every launch and `OMOMP_LANG` is set before any plugin factory or `session_start` draws text.
+- `_shared/i18n.ts` `tr(en, zh)` resolves `OMOMP_LANG` → `omomp-lang.language` (read once per process) → `LC_ALL` / `LC_MESSAGES` / `LANG` (`zh*` = Chinese) → English at each call site, reading the setting directly so omp-config's own text follows the setting even where `OMOMP_LANG` is not set.
 - `omomp-lang.language` belongs to omp-config; OMP plugins read it as part of the shared language-discovery order. Exporting it as `OMOMP_LANG` also supplies environment-only consumers and child processes. Plugin-owned behavior belongs in the [plugin references](plugins-and-modes.md).
 
 ### omomp-changelog
