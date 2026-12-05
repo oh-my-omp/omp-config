@@ -19,10 +19,12 @@ import { tr } from "../_shared/i18n.ts";
 import { captureFailureText, captureInteractiveMode } from "../_shared/interactive-mode.ts";
 import { applyActiveTools } from "../_shared/omomp-shared/active-tools.ts";
 import { omompTool } from "../_shared/omomp-shared/tool-entry.ts";
+import { type Blocked, renderWtCall, renderWtResult, toolLabel, type WtCard } from "./card.ts";
 import { runSlashCommand } from "./interactive.ts";
 import { type BranchState, renderWtMessage, requestLabel, type WtOutcome, wtContent } from "./message.ts";
 import {
 	CONFIRM_INVALIDATION,
+	checkCard,
 	formatCheck,
 	inspect,
 	locate,
@@ -102,13 +104,13 @@ type State =
 	| { readonly kind: "armed"; readonly request: Request; readonly timer: Timer }
 	| { readonly kind: "running"; readonly request: Request };
 
-type Readiness = { readonly kind: "ready"; readonly mode: InteractiveModeContext } | { readonly kind: "blocked"; readonly reason: string };
+type Readiness = { readonly kind: "ready"; readonly mode: InteractiveModeContext } | { readonly kind: "blocked"; readonly why: Blocked };
 
 type Removal = { readonly kind: "removed" } | { readonly kind: "failed"; readonly error: string | null; readonly exists: boolean };
 
 type Runtime = { readonly pi: ExtensionAPI; state: State };
-type ToolResult = AgentToolResult<undefined>;
-type WithTopics<TTool> = TTool & { docTopics(): Readonly<Record<string, string>> };
+type ToolResult = AgentToolResult<WtCard>;
+type WithTopics<TTool> = TTool & { docTopics(): Readonly<Record<string, string>>; readonly mergeCallAndResult: true };
 
 function unexpected(value: never): never {
 	throw new Error(`Unexpected wt variant: ${String(value)}`);
@@ -116,8 +118,8 @@ function unexpected(value: never): never {
 
 const isEligible = (ctx: ExtensionContext): boolean => ctx.mode === "tui" && ctx.agent.kind === "main";
 
-const text = (value: string): ToolResult => ({ content: [{ type: "text", text: value }] });
-const fail = (value: string): ToolResult => ({ ...text(value), isError: true });
+const text = (value: string, details: WtCard): ToolResult => ({ content: [{ type: "text", text: value }], details });
+const fail = (value: string, details: WtCard): ToolResult => ({ ...text(value, details), isError: true });
 
 function reset(runtime: Runtime, ctx: ExtensionContext): void {
 	if (runtime.state.kind === "armed") ctx.clearTimer(runtime.state.timer);
@@ -254,23 +256,47 @@ async function activate(pi: ExtensionAPI, ctx: ExtensionContext): Promise<void> 
 	await applyActiveTools(pi, [...active, CREATE_TOOL, REMOVE_TOOL]);
 }
 
-function readiness(runtime: Runtime, ctx: ExtensionContext, tool: string): Readiness {
-	const blocked = (reason: string): Readiness => ({ kind: "blocked", reason: `${tool}: ${reason}` });
-	if (!isEligible(ctx)) return blocked("only the main session of the interactive TUI can use this tool.");
-	if (ctx.sessionModes?.getState().vibe.status === "active")
-		return blocked(`the session is in vibe mode, so nothing was queued: exit vibe mode first, then call ${tool} again.`);
-	if (runtime.state.kind !== "idle")
-		return blocked(`${requestLabel(runtime.state.request.kind)} is already queued for the end of this turn; end your turn.`);
+function readiness(runtime: Runtime, ctx: ExtensionContext): Readiness {
+	const blocked = (why: Blocked): Readiness => ({ kind: "blocked", why });
+	if (!isEligible(ctx)) return blocked({ kind: "not-eligible" });
+	if (ctx.sessionModes?.getState().vibe.status === "active") return blocked({ kind: "vibe" });
+	if (runtime.state.kind !== "idle") return blocked({ kind: "already-queued", request: runtime.state.request.kind });
 	const capture = captureInteractiveMode(ctx);
-	if (capture.kind !== "ok") return blocked(captureFailureText(capture));
-	if (capture.mode.collabGuest) return blocked("session moves are host-only during a collab session.");
+	if (capture.kind !== "ok") return blocked({ kind: "host", reason: captureFailureText(capture) });
+	if (capture.mode.collabGuest) return blocked({ kind: "collab-guest" });
 	return { kind: "ready", mode: capture.mode };
 }
+
+function blockedReason(tool: string, why: Blocked): string {
+	switch (why.kind) {
+		case "not-eligible":
+			return `${tool}: only the main session of the interactive TUI can use this tool.`;
+		case "vibe":
+			return `${tool}: the session is in vibe mode, so nothing was queued: exit vibe mode first, then call ${tool} again.`;
+		case "already-queued":
+			return `${tool}: ${requestLabel(why.request)} is already queued for the end of this turn; end your turn.`;
+		case "host":
+			return `${tool}: ${why.reason}`;
+		case "collab-guest":
+			return `${tool}: session moves are host-only during a collab session.`;
+		default:
+			return unexpected(why);
+	}
+}
+
+const refuse = (tool: string, why: Blocked): ToolResult => fail(blockedReason(tool, why), { kind: "blocked", why });
 
 async function currentWorktree(
 	ctx: ExtensionContext,
 	mode: InteractiveModeContext,
-): Promise<{ readonly confirm: string; readonly report: string } | undefined> {
+): Promise<
+	| {
+			readonly confirm: string;
+			readonly report: string;
+			readonly card: Omit<Extract<WtCard, { kind: "in-worktree" }>, "kind" | "mismatch">;
+	  }
+	| undefined
+> {
 	const location = await locate(ctx.sessionManager.getCwd());
 	if (location.kind !== "linked") return undefined;
 	const { repository, worktree, mainDir } = location;
@@ -286,12 +312,17 @@ async function currentWorktree(
 		`Main checkout: ${mainDir}`,
 		`Creating anyway forks a new worktree from this one: a new branch at this HEAD, carrying these ${changed} uncommitted entries; this worktree stays.${cleanSource ? " `worktree.cleanSource` is on, so this worktree is then reset and cleaned: its uncommitted changes survive only in the new one." : ""}`,
 	].join("\n");
-	return { confirm: Bun.hash(`wt\0${worktree}\0${branch}`).toString(16), report };
+	const confirm = Bun.hash(`wt\0${worktree}\0${branch}`).toString(16);
+	return {
+		confirm,
+		report,
+		card: { worktree, branch: branch || null, head, uncommitted: changed, mainDir, cleanSource, confirm },
+	};
 }
 
 async function create(runtime: Runtime, ctx: ExtensionContext, rawParams: unknown): Promise<ToolResult> {
-	const ready = readiness(runtime, ctx, CREATE_TOOL);
-	if (ready.kind === "blocked") return fail(ready.reason);
+	const ready = readiness(runtime, ctx);
+	if (ready.kind === "blocked") return refuse(CREATE_TOOL, ready.why);
 	const params = createParams.parse(rawParams);
 	const branch = params.branch?.trim();
 	const current = await currentWorktree(ctx, ready.mode);
@@ -299,32 +330,40 @@ async function create(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 		const mismatch = params.confirm === undefined ? "" : "The given confirm value does not match this worktree, so nothing was queued.\n";
 		return text(
 			`${mismatch}Nothing was created: this session is already in a linked worktree.\n${current.report}\nUsually keep working here. To create a new worktree from this one anyway, call ${CREATE_TOOL} again with confirm="${current.confirm}".`,
+			{ kind: "in-worktree", mismatch: params.confirm !== undefined, ...current.card },
 		);
 	}
 	runtime.state = { kind: "queued", request: { kind: "create", sessionId: ctx.sessionManager.getSessionId(), branch } };
 	return text(
 		`Queued: a new worktree${branch ? ` on branch \`${branch}\`` : ""} is created once this turn ends. End your turn now without further tool calls; the outcome arrives as the next message.`,
+		{ kind: "queued-create", branch: branch ? branch : null },
 	);
 }
 
 async function remove(runtime: Runtime, ctx: ExtensionContext, rawParams: unknown): Promise<ToolResult> {
-	const ready = readiness(runtime, ctx, REMOVE_TOOL);
-	if (ready.kind === "blocked") return fail(ready.reason);
+	const ready = readiness(runtime, ctx);
+	if (ready.kind === "blocked") return refuse(REMOVE_TOOL, ready.why);
 	const confirm = removeParams.parse(rawParams).confirm?.trim();
 	const result = await inspect(runtime.pi, ctx, ctx.sessionManager.getCwd());
-	if (result.kind === "error") return fail(`${REMOVE_TOOL}: ${result.reason}`);
+	if (result.kind === "error") return fail(`${REMOVE_TOOL}: ${result.reason}`, { kind: "error", error: result.reason });
 	const check = result.check;
 	if (confirm === undefined) {
 		return text(
 			`Check only; nothing changed.\n${formatCheck(check)}\nTo remove, call ${REMOVE_TOOL} again with confirm="${check.confirm}". The value stops matching once the worktree changes.`,
+			{ kind: "check", check: checkCard(check) },
 		);
 	}
 	if (confirm !== check.confirm) {
 		return fail(
 			`${REMOVE_TOOL}: confirm does not match the worktree's current state, so nothing was queued. Either the value is from another state, or the worktree changed since the check: ${CONFIRM_INVALIDATION}. Current state:\n${formatCheck(check)}`,
+			{ kind: "confirm-mismatch", check: checkCard(check) },
 		);
 	}
-	if (check.blockers.length > 0) return fail(`${REMOVE_TOOL}: the worktree is in use; nothing was queued.\n${check.blockers.join("\n")}`);
+	if (check.blockers.length > 0)
+		return fail(`${REMOVE_TOOL}: the worktree is in use; nothing was queued.\n${check.blockers.join("\n")}`, {
+			kind: "in-use",
+			blockers: [...check.blockers],
+		});
 	const { worktree, branch, mainDir } = check;
 	runtime.state = {
 		kind: "queued",
@@ -332,6 +371,7 @@ async function remove(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 	};
 	return text(
 		`Queued removal of \`${worktree}\` (branch \`${branch}\` is kept). End your turn now without further tool calls: once the session is idle it moves to \`${mainDir}\` and the worktree is removed, unless anything in it changed since the check. The outcome arrives as the next message.`,
+		{ kind: "queued-remove", worktree, branch, mainDir },
 	);
 }
 
@@ -368,7 +408,7 @@ async function guardTool(pi: ExtensionAPI, tool: string, run: () => Promise<Tool
 		return await run();
 	} catch (error) {
 		pi.logger.warn(`${tool}: tool failed`, { error: errorText(error) });
-		return fail(`${tool}: ${errorText(error)}`);
+		return fail(`${tool}: ${errorText(error)}`, { kind: "error", error: errorText(error) });
 	}
 }
 
@@ -387,7 +427,7 @@ export default function wtTool(pi: ExtensionAPI): void {
 	pi.on("agent_end", (event, ctx) => guardHook(pi, "agent_end", () => onAgentEnd(runtime, event, ctx)));
 	const createTool = {
 		name: CREATE_TOOL,
-		label: tr("Worktree", "工作树"),
+		label: toolLabel(CREATE_TOOL),
 		description: CREATE_DESCRIPTION,
 		docTopics: () => CREATE_TOPICS,
 		approval: "exec",
@@ -395,10 +435,13 @@ export default function wtTool(pi: ExtensionAPI): void {
 		defaultInactive: true,
 		parameters: createParams,
 		execute: (_toolCallId, rawParams, _signal, _onUpdate, ctx) => guardTool(pi, CREATE_TOOL, () => create(runtime, ctx, rawParams)),
-	} satisfies WithTopics<ToolDefinition<typeof createParams>>;
+		mergeCallAndResult: true,
+		renderCall: (args) => renderWtCall(CREATE_TOOL, args),
+		renderResult: (result, options, _theme, args) => renderWtResult(CREATE_TOOL, result, options, args),
+	} satisfies WithTopics<ToolDefinition<typeof createParams, WtCard>>;
 	const removeTool = {
 		name: REMOVE_TOOL,
-		label: tr("Remove Worktree", "移除工作树"),
+		label: toolLabel(REMOVE_TOOL),
 		description: REMOVE_DESCRIPTION,
 		docTopics: () => REMOVE_TOPICS,
 		approval: "exec",
@@ -406,7 +449,10 @@ export default function wtTool(pi: ExtensionAPI): void {
 		defaultInactive: true,
 		parameters: removeParams,
 		execute: (_toolCallId, rawParams, _signal, _onUpdate, ctx) => guardTool(pi, REMOVE_TOOL, () => remove(runtime, ctx, rawParams)),
-	} satisfies WithTopics<ToolDefinition<typeof removeParams>>;
+		mergeCallAndResult: true,
+		renderCall: (args) => renderWtCall(REMOVE_TOOL, args),
+		renderResult: (result, options, _theme, args) => renderWtResult(REMOVE_TOOL, result, options, args),
+	} satisfies WithTopics<ToolDefinition<typeof removeParams, WtCard>>;
 	pi.registerTool(omompTool(createTool));
 	pi.registerTool(omompTool(removeTool));
 }
