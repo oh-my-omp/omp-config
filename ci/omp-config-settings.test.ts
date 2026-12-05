@@ -344,6 +344,20 @@ describe("settings move", () => {
 		});
 	});
 
+	test("the subagent-usage section drops with a note: its consent belongs to omp-subagent-ng now", () => {
+		const src = repo();
+		const agentDir = temp("omp-settings-agent-");
+		writeTree(agentDir, { "omomp.yml": "subagent-usage:\n  enabled: true\n" });
+		const omp = fakeOmp();
+		const report = applyCli(src, agentDir, omp.env);
+		expect(report.errors).toEqual([]);
+		expect(omp.state().settings).toEqual({});
+		expect(report.notes).toContain(
+			"subagent-usage section dropped: its consent is now the omp-subagent-ng plugin's subagent-usage.enabled; run /subagent-usage on to grant it again",
+		);
+		expect(existsSync(join(agentDir, "omomp.yml"))).toBe(false);
+	});
+
 	test("an old standalone JSON moves and is deleted; an app-managed one is left alone", () => {
 		const src = repo();
 		const agentDir = temp("omp-settings-agent-");
@@ -386,23 +400,113 @@ describe("settings move", () => {
 describe("plugin refresh", () => {
 	const SUBAGENT = "https://github.com/oh-my-omp/omp-subagent-ng#release";
 	const DECLARING = { "agent/PERSONALITY.md": "repo\n", "install-plugins.sh": `plugins=(\n  '${SUBAGENT}'\n)\n` };
+	const SUBAGENT_FILES = Object.fromEntries(
+		[
+			"extensions/fork-task/index.ts",
+			"agents/fork-self.md",
+			...["task-split-check", "isolation-nudge", "task-completion-judge", "task-result-guard", "user-prompt-inject", "subagent-usage"].map(
+				(name) => `extensions/${name}/index.ts`,
+			),
+			...["discuss-divergent", "discuss-steady", "mentor-default", "reviewer", "task-free", "task-high", "task-low", "task-mid"].map(
+				(name) => `agents/${name}.md`,
+			),
+		].map((rel) => [rel, ""]),
+	);
+	const subagentPlugin = (path: string) => ({
+		name: "omp-subagent-ng",
+		version: "0.5.3",
+		enabled: true,
+		path,
+		manifest: { extensions: ["./extensions/fork-task/index.ts"] },
+	});
+
+	test("a ready plugin takes over the subagent extensions and roster: unchanged copies go, changed agents stay with a note", () => {
+		const shippedAgent = (name: string) => `---\nname: ${name}\ndescription: worker\n---\nBody.\n`;
+		const src = source({
+			...DECLARING,
+			"agent/extensions/_shared/package.json": MANIFEST,
+			"agent/agents/task-mid.md": shippedAgent("task:mid"),
+			"agent/agents/task-high.md": shippedAgent("task:high"),
+			"agent/agents/task-free.md": shippedAgent("task:free"),
+			"agent/agents/README.txt": "notes\n",
+			"agent/extensions/user-prompt-inject/PROMPT-INJECT-user-goal.md": "---\ntarget: mentor:default\n---\nGoal.\n",
+		});
+		const agentDir = temp("omp-plugins-agent-");
+		const installed = temp("omp-plugins-subagent-");
+		writeTree(installed, SUBAGENT_FILES);
+		const omp = fakeOmp({ plugins: [subagentPlugin(installed)] });
+		writeTree(omp.env.HOME!, { ".omp/plugins/package.json": JSON.stringify({ dependencies: { "omp-subagent-ng": SUBAGENT } }) });
+		expect(applyRun(src, agentDir, omp.env).report.errors).toEqual([]);
+		expect(readFileSync(join(agentDir, "agents/task-mid.md"), "utf8")).toBe(shippedAgent("task:mid"));
+
+		writeTree(agentDir, {
+			"extensions/task-split-check/index.ts": "old\n",
+			"extensions/user-prompt-inject/index.ts": "old\n",
+			"extensions/user-prompt-inject/PROMPT-INJECT-mine.md": "mine\n",
+			"extensions/_shared/role-chain.ts": "old\n",
+			"agents/task-high.md": "changed\n",
+			"agents/task-free.md": null,
+			"agents/my-agent.md": "mine\n",
+		});
+		writeTree(src, {
+			"agent/agents/task-mid.md": null,
+			"agent/agents/task-high.md": null,
+			"agent/agents/task-free.md": null,
+			"agent/agents/README.txt": null,
+			"agent/extensions/user-prompt-inject/PROMPT-INJECT-user-goal.md": null,
+		});
+		for (const args of [
+			["add", "-A"],
+			["commit", "-q", "-m", "drop"],
+		])
+			expect(spawnSync("git", args, { cwd: src, encoding: "utf8", env: GIT_ENV }).status).toBe(0);
+
+		const { report } = applyRun(src, agentDir, omp.env);
+		expect(report.errors).toEqual([]);
+		for (const rel of [
+			"extensions/task-split-check",
+			"extensions/user-prompt-inject/index.ts",
+			"extensions/user-prompt-inject/PROMPT-INJECT-user-goal.md",
+			"extensions/_shared/role-chain.ts",
+			"agents/task-mid.md",
+			"agents/README.txt",
+		])
+			expect(existsSync(join(agentDir, rel))).toBe(false);
+		expect(readFileSync(join(agentDir, "extensions/user-prompt-inject/PROMPT-INJECT-mine.md"), "utf8")).toBe("mine\n");
+		expect(readFileSync(join(agentDir, "agents/my-agent.md"), "utf8")).toBe("mine\n");
+		expect(readFileSync(join(agentDir, "agents/task-high.md"), "utf8")).toBe("changed\n");
+		const agentNotes = (notes: readonly string[]) => notes.filter((note) => note.includes("omp-subagent-ng") && note.includes("agents/"));
+		expect(agentNotes(report.notes)).toEqual([
+			`${join(agentDir, "agents/task-free.md")} was deleted on this machine; omp-subagent-ng now ships agents/task-free.md, so name that agent in task.disabledAgents to keep it off`,
+			`${join(agentDir, "agents/task-high.md")} kept: it was changed on this machine, and this user-level agent takes the place of the agent omp-subagent-ng ships in agents/task-high.md; delete it to use the plugin's`,
+		]);
+
+		const again = applyRun(src, agentDir, omp.env).report;
+		expect(again.errors).toEqual([]);
+		expect(agentNotes(again.notes)).toEqual([]);
+		expect(readFileSync(join(agentDir, "agents/task-high.md"), "utf8")).toBe("changed\n");
+	});
+
+	test("a plugin release without the subagent extensions switches nothing", () => {
+		const src = repo(DECLARING);
+		const agentDir = temp("omp-plugins-agent-");
+		writeTree(agentDir, { "extensions/task-split-check/index.ts": "old\n", "agents/task-mid.md": "old\n" });
+		const installed = temp("omp-plugins-subagent-");
+		writeTree(installed, { "extensions/fork-task/index.ts": "", "agents/fork-self.md": "" });
+		const omp = fakeOmp({ plugins: [subagentPlugin(installed)] });
+		writeTree(omp.env.HOME!, { ".omp/plugins/package.json": JSON.stringify({ dependencies: { "omp-subagent-ng": SUBAGENT } }) });
+		const { report } = applyRun(src, agentDir, omp.env);
+		expect(report.errors).toEqual([expect.stringContaining("omp-subagent-ng plugin is missing extensions/task-split-check/index.ts")]);
+		expect(readFileSync(join(agentDir, "extensions/task-split-check/index.ts"), "utf8")).toBe("old\n");
+		expect(readFileSync(join(agentDir, "agents/task-mid.md"), "utf8")).toBe("old\n");
+	});
 
 	test("a failed upgrade of a required plugin that stays ready is a plugin error: the files still switch and apply exits 1", () => {
 		const src = repo(DECLARING);
 		const agentDir = temp("omp-plugins-agent-");
 		const installed = temp("omp-plugins-subagent-");
-		writeTree(installed, { "extensions/fork-task/index.ts": "", "agents/fork-self.md": "" });
-		const omp = fakeOmp({
-			plugins: [
-				{
-					name: "omp-subagent-ng",
-					version: "0.5.3",
-					enabled: true,
-					path: installed,
-					manifest: { extensions: ["./extensions/fork-task/index.ts"] },
-				},
-			],
-		});
+		writeTree(installed, SUBAGENT_FILES);
+		const omp = fakeOmp({ plugins: [subagentPlugin(installed)] });
 		writeTree(omp.env.HOME!, { ".omp/plugins/package.json": JSON.stringify({ dependencies: { "omp-subagent-ng": SUBAGENT } }) });
 		const { status, report } = applyRun(src, agentDir, omp.env);
 		expect(report.errors).toEqual([]);

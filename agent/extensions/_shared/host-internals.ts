@@ -2,16 +2,10 @@ import { stripVTControlCharacters } from "node:util";
 import type { InteractiveModeContext } from "@oh-my-pi/pi-coding-agent/modes/types";
 import { isUiNode, type JSXNode } from "@oh-my-pi/pi-tui";
 
-export { agentTranscriptSource } from "@oh-my-pi/pi-coding-agent/modes/agent-hub-runtime";
-export { EventController } from "@oh-my-pi/pi-coding-agent/modes/controllers/event-controller";
-export { SelectorController } from "@oh-my-pi/pi-coding-agent/modes/controllers/selector-controller";
 export { InteractiveMode } from "@oh-my-pi/pi-coding-agent/modes/interactive-mode";
 export type { InteractiveModeContext } from "@oh-my-pi/pi-coding-agent/modes/types";
-export { type ReplayContext, type ReplayTarget, UiHelpers } from "@oh-my-pi/pi-coding-agent/modes/utils/ui-helpers";
 export { isUserInterruptAbort } from "@oh-my-pi/pi-coding-agent/session/messages";
-export { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 export { executeBuiltinSlashCommand } from "@oh-my-pi/pi-coding-agent/slash-commands/builtin-registry";
-export { isTaskToolDetails } from "@oh-my-pi/pi-coding-agent/task/task-details";
 
 export type PresentFactory = Parameters<InteractiveModeContext["present"]>[0];
 

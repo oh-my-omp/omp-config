@@ -4,16 +4,10 @@ import { USER_INTERRUPT_LABEL } from "@oh-my-pi/pi-coding-agent/session/messages
 import { BUILTIN_SLASH_COMMAND_RESERVED_NAMES } from "@oh-my-pi/pi-coding-agent/slash-commands/builtin-registry";
 import { Composer } from "@oh-my-pi/pi-coding-agent/ui/composer/index";
 import {
-	agentTranscriptSource,
-	EventController,
 	executeBuiltinSlashCommand,
 	InteractiveMode,
-	isTaskToolDetails,
 	isUserInterruptAbort,
 	presentedText,
-	SelectorController,
-	SessionManager,
-	UiHelpers,
 } from "../agent/extensions/_shared/host-internals.ts";
 
 function methodsOf(target: object, names: readonly string[]): Record<string, string> {
@@ -40,20 +34,7 @@ describe("host internals omp-config reaches into", () => {
 		expect(["wt", "move"].filter((name) => BUILTIN_SLASH_COMMAND_RESERVED_NAMES.has(name))).toEqual(["wt", "move"]);
 	});
 
-	test("task-result-guard's wrapped prototype methods and transcript source still exist", () => {
-		expect(methodsOf(UiHelpers.prototype, ["renderSessionContext", "renderSessionContextIncrementally", "replaySteps"])).toEqual(
-			allFunctions(["renderSessionContext", "renderSessionContextIncrementally", "replaySteps"]),
-		);
-		expect(methodsOf(SelectorController.prototype, ["showUserMessageSelector", "showCopySelector"])).toEqual(
-			allFunctions(["showUserMessageSelector", "showCopySelector"]),
-		);
-		expect(methodsOf(EventController.prototype, ["handleEvent"])).toEqual(allFunctions(["handleEvent"]));
-		expect(methodsOf(SessionManager.prototype, ["getTree"])).toEqual(allFunctions(["getTree"]));
-		expect(methodsOf(agentTranscriptSource, ["parseEntries"])).toEqual(allFunctions(["parseEntries"]));
-	});
-
-	test("the predicates task-result-guard and harness-restart call still classify host values", () => {
-		expect([isTaskToolDetails({ results: [] }), isTaskToolDetails({ text: "raw" })]).toEqual([true, false]);
+	test("the predicate wt-tool and harness-restart call still classifies host values", () => {
 		expect([
 			isUserInterruptAbort({ errorId: undefined, errorMessage: USER_INTERRUPT_LABEL }),
 			isUserInterruptAbort({ errorId: undefined, errorMessage: "provider timeout" }),

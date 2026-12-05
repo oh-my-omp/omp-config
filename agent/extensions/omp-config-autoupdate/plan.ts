@@ -46,7 +46,7 @@ export interface PlanContext {
 	readonly base: BaseRecord;
 	readonly history: RepoHistory;
 	readonly todoRequired: boolean;
-	readonly forkRequired: boolean;
+	readonly subagentRequired: boolean;
 	readonly freshMachine: boolean;
 	readonly replacementMigration: ReplacementMigration;
 	readonly exclusions: Exclusions;
