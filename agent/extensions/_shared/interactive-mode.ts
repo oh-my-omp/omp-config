@@ -1,9 +1,5 @@
 import type { ExtensionContext } from "@oh-my-pi/pi-coding-agent";
-import { InteractiveMode } from "@oh-my-pi/pi-coding-agent/modes/interactive-mode";
-import type { InteractiveModeContext } from "@oh-my-pi/pi-coding-agent/modes/types";
-
-// Relies on omp internals (InteractiveMode's prototype, the extension UI context forwarding
-// `setToolsExpanded` to it); re-verify in a real TUI after every omp upgrade.
+import { InteractiveMode, type InteractiveModeContext } from "./host-internals.ts";
 
 export type InteractiveModeFailure =
 	| { readonly kind: "missing-setToolsExpanded" }
@@ -11,6 +7,21 @@ export type InteractiveModeFailure =
 	| { readonly kind: "other-session" };
 
 export type InteractiveModeCapture = { readonly kind: "ok"; readonly mode: InteractiveModeContext } | InteractiveModeFailure;
+
+export function captureFailureText(failure: InteractiveModeFailure): string {
+	switch (failure.kind) {
+		case "missing-setToolsExpanded":
+			return "the InteractiveMode setToolsExpanded method is missing (omp internals changed).";
+		case "unreachable":
+			return "the interactive TUI instance is not reachable from this session.";
+		case "other-session":
+			return "the interactive TUI is attached to a different session.";
+		default: {
+			const unreachable: never = failure;
+			throw new Error(`Unexpected capture failure: ${String(unreachable)}`);
+		}
+	}
+}
 
 export function captureInteractiveMode(ctx: ExtensionContext): InteractiveModeCapture {
 	const proto = InteractiveMode.prototype;

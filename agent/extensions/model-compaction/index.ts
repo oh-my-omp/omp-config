@@ -6,6 +6,7 @@ import { cfgCompactionModelThresholds, cfgExtendedContext } from "@oh-my-pi/pi-c
 import { callerSession } from "../_shared/caller-session.ts";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { discoverSpecFiles } from "../_shared/spec-files.ts";
 import { layerRuleFiles } from "./rule-files.ts";
 
@@ -248,8 +249,7 @@ export default function modelCompaction(pi: ExtensionAPI): void {
 		if (en === warned) return;
 		warned = en;
 		if (en === null) return;
-		pi.logger.warn(en);
-		if (ctx.hasUI) ctx.ui.notify(tr(en, zh), "warning");
+		reportNotice(pi, "warning", { line: en }, { kind: "ui", ctx, text: tr(en, zh) });
 	};
 
 	const report = (ctx: ExtensionContext, problems: readonly string[]): void =>

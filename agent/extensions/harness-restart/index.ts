@@ -1,8 +1,8 @@
 import { type AgentEndEvent, type AgentToolResult, type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
-import { isUserInterruptAbort } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { errorText } from "../_shared/errors.ts";
+import { isUserInterruptAbort } from "../_shared/host-internals.ts";
 import { tr } from "../_shared/i18n.ts";
-import { captureInteractiveMode, type InteractiveModeFailure } from "../_shared/interactive-mode.ts";
+import { captureFailureText, captureInteractiveMode } from "../_shared/interactive-mode.ts";
 import { applyActiveTools } from "../_shared/omomp-shared/active-tools.ts";
 import { omompTool } from "../_shared/omomp-shared/tool-entry.ts";
 
@@ -34,21 +34,6 @@ type Runtime = { readonly pi: ExtensionAPI; state: State };
 
 const markerSchema = z.object({ reason: z.string(), at: z.number() });
 const consumedSchema = z.object({ consumed: z.literal(true) });
-
-function captureFailureText(failure: InteractiveModeFailure): string {
-	switch (failure.kind) {
-		case "missing-setToolsExpanded":
-			return "the InteractiveMode setToolsExpanded method is missing (omp internals changed).";
-		case "unreachable":
-			return "the interactive TUI instance is not reachable from this session.";
-		case "other-session":
-			return "the interactive TUI is attached to a different session.";
-		default: {
-			const unreachable: never = failure;
-			throw new Error(`Unexpected capture failure: ${String(unreachable)}`);
-		}
-	}
-}
 
 function pendingMarker(ctx: ExtensionContext): Marker | undefined {
 	let found: Marker | undefined;

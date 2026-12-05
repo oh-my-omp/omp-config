@@ -216,6 +216,7 @@ describe("settings move", () => {
 		expect(state.path).toBe(join(agentDir, "extensions/_shared"));
 		expect(state.settings).toEqual({
 			"lang-nag.instruction": "speak plainly",
+			"input-polish.key": "ctrl+enter",
 			"input-polish.instruction": "tighten it",
 			"tool-policy-nag.form.afterHits": 5,
 			"omp-config-autoupdate.enabled": true,
