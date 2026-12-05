@@ -15,6 +15,7 @@ import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { openJudge } from "../_shared/judge.ts";
 import { defineStatelessNoiseGuard, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { sessionSettings } from "../_shared/settings.ts";
 import { type WatchedCall, watchedCallOf } from "../_shared/tool-calls.ts";
 import { type FormLane, type IntentLane, type Lanes, type LaneWarning, type LoadedLanes, loadLanes } from "./detector-config.ts";
@@ -97,8 +98,7 @@ function restore(nag: Nag, reason: string, ctx: ExtensionContext): void {
 function warnOnce(nag: Nag, ctx: ExtensionContext, warning: LaneWarning): void {
 	if (nag.warned.has(warning.en)) return;
 	nag.warned.add(warning.en);
-	nag.pi.logger.warn(warning.en);
-	if (ctx.hasUI) ctx.ui.notify(tr(warning.en, warning.zh), "warning");
+	reportNotice(nag.pi, "warning", { line: warning.en }, { kind: "ui", ctx, text: tr(warning.en, warning.zh) });
 }
 
 function violationsOf(call: WatchedCall, outcome: ShellOutcome | null, commands: () => readonly SimpleCommand[]): readonly Violation[] {

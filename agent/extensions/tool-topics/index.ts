@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { loadCatalog, type ToolDocs } from "./catalog.ts";
 import { installToolTopicInjection } from "./injection.ts";
 import { indexPrompt, type Rewrite, toolLines } from "./prompt.ts";
@@ -8,18 +9,20 @@ import { publishTopics, type Warn } from "./registry.ts";
 
 const reported = new Set<string>();
 
-function report(pi: ExtensionAPI, ctx: ExtensionContext, tool: string, reason: string): void {
+function reportNativeKept(pi: ExtensionAPI, ctx: ExtensionContext, tool: string, reason: string): void {
 	const key = `${tool}\u0000${reason}`;
 	if (reported.has(key)) return;
 	reported.add(key);
-	pi.logger.warn(`tool-topics: ${tool} keeps its native description: ${reason}`);
-	if (ctx.agent.kind !== "main") return;
-	const notice = tr(
+	const text = tr(
 		`tool-topics: ${tool} keeps its native description (${reason}); update its SURFACE/TOPIC files`,
 		`tool-topics：${tool} 保留原生说明（${reason}）；请更新它的 SURFACE/TOPIC 文件`,
 	);
-	if (ctx.hasUI) ctx.ui.notify(notice, "warning");
-	else process.stderr.write(`${notice}\n`);
+	reportNotice(
+		pi,
+		"warning",
+		{ line: `tool-topics: ${tool} keeps its native description: ${reason}` },
+		ctx.agent.kind === "main" ? { kind: "ui-or-stderr", ctx, text } : { kind: "none" },
+	);
 }
 
 interface Covered {
@@ -49,16 +52,16 @@ function rewritePrompt(pi: ExtensionAPI, ctx: ExtensionContext, systemPrompt: re
 			case "found": {
 				const entry = toolLines(rendered.description, docs);
 				if (entry?.kind === "ok") rewrites.push({ description: rendered.description, lines: entry.lines });
-				else if (entry?.kind === "drift") report(pi, ctx, docs.tool, entry.reason);
+				else if (entry?.kind === "drift") reportNativeKept(pi, ctx, docs.tool, entry.reason);
 				break;
 			}
 			case "catalog":
 				break;
 			case "drift":
-				report(pi, ctx, docs.tool, rendered.reason);
+				reportNativeKept(pi, ctx, docs.tool, rendered.reason);
 				break;
 			case "absent":
-				if (active.includes(docs.tool)) report(pi, ctx, docs.tool, "its description was not found in the rendered prompt");
+				if (active.includes(docs.tool)) reportNativeKept(pi, ctx, docs.tool, "its description was not found in the rendered prompt");
 				break;
 			default: {
 				const unreachable: never = rendered;
@@ -70,7 +73,8 @@ function rewritePrompt(pi: ExtensionAPI, ctx: ExtensionContext, systemPrompt: re
 }
 
 export default function toolTopics(pi: ExtensionAPI): void {
-	const warn: Warn = (message, error) => pi.logger.warn(`tool-topics: ${message}`, { error: errorText(error) });
+	const warn: Warn = (message, error) =>
+		reportNotice(pi, "warning", { line: `tool-topics: ${message}`, context: { error: errorText(error) } }, { kind: "none" });
 	let docsList: ToolDocs[];
 	try {
 		const catalog = loadCatalog(import.meta.dir);

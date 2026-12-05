@@ -1,18 +1,17 @@
 import { readFileSync } from "node:fs";
-import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext } from "@oh-my-pi/pi-coding-agent";
 import { settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { cfgStartupChangelogMode, cfgStartupQuiet } from "@oh-my-pi/pi-coding-agent/modes/settings";
-import { type JSXNode, jsx } from "@oh-my-pi/pi-tui";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { isDated, parseReleases } from "./changelog.ts";
 import { digestOf, type Entry, entriesOf, groupDays, parseView } from "./days.ts";
+import { digestDetails, renderStartMessage, START_MESSAGE_TYPE, type StartDetails, startContent } from "./entry.ts";
 import { readMarker, type Seen, sameMarker, writeMarker } from "./marker.ts";
 import { discoverMembers, type Member } from "./members.ts";
-import { daysMarkdown, headerLine, summaryLines } from "./render.ts";
+import { daysMarkdown } from "./render.ts";
 import { type ChangelogLoad, classify, type Layout, policyOf, settle, type Upgrade } from "./settle.ts";
 
-const WIDGET_KEY = "omomp-changelog";
 const MESSAGE_TYPE = "omomp-changelog";
 
 type StartDisplay = { readonly layout: Layout; readonly upgrades: readonly Upgrade[] };
@@ -27,24 +26,18 @@ function loadChangelog(member: Member): ChangelogLoad {
 	return { kind: "ok", releases: parseReleases(content) };
 }
 
-function widgetBody(layout: Layout, upgrades: readonly Upgrade[]): JSXNode {
+function startDetails({ layout, upgrades }: StartDisplay): StartDetails {
+	const digest = digestDetails(digestOf(upgrades));
 	switch (layout) {
 		case "summary":
-			return jsx("text", { text: summaryLines(digestOf(upgrades)).join("\n"), wrap: "word" });
+			return { layout, digest };
 		case "expanded":
-			return jsx("md", { text: daysMarkdown(groupDays(entriesOf(upgrades))) });
+			return { layout, digest, markdown: daysMarkdown(groupDays(entriesOf(upgrades))) };
 		default: {
 			const exhaustive: never = layout;
 			return exhaustive;
 		}
 	}
-}
-
-function showWidget(ctx: ExtensionContext, { layout, upgrades }: StartDisplay): void {
-	const header = headerLine(digestOf(upgrades));
-	ctx.ui.setWidget(WIDGET_KEY, () =>
-		jsx("col", { children: [jsx("text", { spans: [{ t: header, s: "accent strong" }], wrap: "word" }), widgetBody(layout, upgrades)] }),
-	);
 }
 
 async function settleStart(pi: ExtensionAPI): Promise<StartDisplay | undefined> {
@@ -125,6 +118,7 @@ async function showHistory(pi: ExtensionAPI, ctx: ExtensionCommandContext, args:
 }
 
 export default function omompChangelog(pi: ExtensionAPI): void {
+	pi.registerMessageRenderer(START_MESSAGE_TYPE, renderStartMessage);
 	pi.registerCommand("omomp-changelog", {
 		description: tr(
 			"Changelog of the installed omomp components: /omomp-changelog [full|last [N]] (default: the latest 3 release days)",
@@ -144,27 +138,22 @@ export default function omompChangelog(pi: ExtensionAPI): void {
 		},
 	});
 
-	let shown = false;
-
 	pi.on("session_start", async (_event, ctx) => {
 		try {
 			if (ctx.agent.kind !== "main" || !ctx.hasUI) return;
 			const start = await settleStart(pi);
 			if (start === undefined) return;
-			showWidget(ctx, start);
-			shown = true;
+			const details = startDetails(start);
+			pi.sendMessage({
+				customType: START_MESSAGE_TYPE,
+				content: startContent(details),
+				display: true,
+				details,
+				attribution: "agent",
+				excludeFromContext: true,
+			});
 		} catch (error) {
 			pi.logger.warn("omomp-changelog: start failed", { error: errorText(error) });
-		}
-	});
-
-	pi.on("input", (event, ctx) => {
-		try {
-			if (!shown || event.source === "extension" || event.text.startsWith("/")) return;
-			ctx.ui.setWidget(WIDGET_KEY, undefined);
-			shown = false;
-		} catch (error) {
-			pi.logger.warn("omomp-changelog: removing the widget failed", { error: errorText(error) });
 		}
 	});
 }

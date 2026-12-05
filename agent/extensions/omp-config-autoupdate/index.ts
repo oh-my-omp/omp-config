@@ -6,6 +6,7 @@ import { getAgentDir } from "@oh-my-pi/pi-utils/dirs";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { defineSettings, readSettings, writeSetting } from "../_shared/plugin-settings.ts";
+import { reportNotice } from "../_shared/report.ts";
 import { applyCompactionRules, planCompactionRules, RULES_FILE } from "./compaction-rules.ts";
 import { type Kept, parseManifest } from "./omomp-migration.ts";
 import { migrateProject, planProject } from "./project-migration.ts";
@@ -648,16 +649,13 @@ function handleConflicts(pi: ExtensionAPI, ctx: ExtensionContext, state: Conflic
 	}
 }
 
-const WIDGET_KEY = "omp-config-update";
-const WIDGET_MS = 5_000;
-
 function showUpdates(ctx: ExtensionContext, config: ConfigMove | null, restart: boolean): void {
-	const { theme } = ctx.ui;
-	ctx.ui.setWidget(WIDGET_KEY, [
-		`${theme.fg("accent", tr("omp-config updated", "omp-config 已更新"))}${restart ? theme.fg("muted", tr(" · restart OMP to load", " · 重启 OMP 以加载")) : ""}`,
-		...(config === null ? [] : [`  omp-config  ${config.change}`]),
-	]);
-	ctx.setTimeout(() => ctx.ui.setWidget(WIDGET_KEY, undefined), WIDGET_MS);
+	const parts = [
+		tr("omp-config updated", "omp-config 已更新"),
+		...(config === null ? [] : [`omp-config ${config.change}`]),
+		...(restart ? [tr("restart OMP to load", "重启 OMP 以加载")] : []),
+	];
+	ctx.ui.notify(parts.join(" · "), "info");
 }
 
 const MANIFEST = join(import.meta.dir, "../_shared/package.json");
@@ -765,10 +763,8 @@ function settleProjectCompactionRules(
 export default function ompConfigAutoupdate(pi: ExtensionAPI): void {
 	registerAutoupdateCommand(pi);
 
-	const warn = (ctx: ExtensionContext, en: string, zh: string): void => {
-		if (ctx.hasUI) ctx.ui.notify(tr(en, zh), "warning");
-		pi.logger.warn(en);
-	};
+	const warn = (ctx: ExtensionContext, en: string, zh: string): void =>
+		reportNotice(pi, "warning", { line: en }, { kind: "ui", ctx, text: tr(en, zh) });
 
 	pi.on("session_start", async (_event, ctx) => {
 		try {

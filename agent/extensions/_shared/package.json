@@ -34,7 +34,7 @@
 					"ctrl+enter",
 					"alt+enter"
 				],
-				"default": "ctrl+enter",
+				"default": "alt+enter",
 				"description": "Shortcut that rewrites the input draft (next OMP start)"
 			},
 			"input-polish.instruction": {

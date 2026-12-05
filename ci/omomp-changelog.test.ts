@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
+import type { CustomMessage } from "@oh-my-pi/pi-coding-agent";
+import { resolveChildren, type UiKind, type UiNode } from "@oh-my-pi/pi-tui";
 import { countChanges, nestCategories, parseReleases } from "../agent/extensions/omomp-changelog/changelog.ts";
 import { digestOf, entriesOf, groupDays, parseView } from "../agent/extensions/omomp-changelog/days.ts";
+import {
+	digestDetails,
+	renderStartMessage,
+	START_MESSAGE_TYPE,
+	type StartDetails,
+	startContent,
+} from "../agent/extensions/omomp-changelog/entry.ts";
 import type { Member } from "../agent/extensions/omomp-changelog/members.ts";
 import { daysMarkdown, headerLine, summaryLines } from "../agent/extensions/omomp-changelog/render.ts";
 import { type ChangelogLoad, classify, policyOf, settle, type Upgrade } from "../agent/extensions/omomp-changelog/settle.ts";
@@ -182,6 +191,64 @@ describe("merged days", () => {
 		const markdown = daysMarkdown(days);
 		expect(markdown.indexOf("## 2026-11-12")).toBeLessThan(markdown.indexOf("## 2026-11-11"));
 		expect(markdown).toContain("### fx-a v0.3.0\n\n#### Changed\n\n- c1");
+	});
+
+	const startMessage = (details: unknown): CustomMessage<unknown> => ({
+		role: "custom",
+		customType: START_MESSAGE_TYPE,
+		content: "x",
+		display: true,
+		details,
+		attribution: "agent",
+		excludeFromContext: true,
+		timestamp: 1_700_000_000_000,
+	});
+
+	const nodesIn = (value: unknown): UiNode[] => resolveChildren(value)().flatMap((node) => [node, ...nodesIn(node.children())]);
+	const ofKind = <K extends UiKind>(value: unknown, kind: K): UiNode<K>[] =>
+		nodesIn(value).filter((node): node is UiNode<K> => node.kind === kind);
+
+	const summary: StartDetails = { layout: "summary", digest: digestDetails(digestOf(upgrades)) };
+
+	test("the startup entry is a section headed by the figures, with the breakdown and one list item per component", () => {
+		const [section] = ofKind(renderStartMessage(startMessage(summary), { expanded: false }), "section");
+		expect(section?.props().head).toEqual([{ t: "omomp · 2 components · 1 release day · 3 changes", s: "accent strong" }]);
+		expect(ofKind(section, "text")[0]?.props().spans).toEqual([{ t: "1 added · 2 fixed · Use /omomp-changelog for details" }]);
+		expect(ofKind(section, "item").map((item) => [item.props().label, item.props().detail, item.props().value])).toEqual([
+			["fx-a", "0.1.0 → 0.2.0", "2 changes"],
+			["fx-b", "0.1.0 → 0.1.1", "1 change"],
+		]);
+	});
+
+	test("the expanded entry carries the release days as Markdown under the same head", () => {
+		const markdown = daysMarkdown(groupDays(entriesOf(upgrades)));
+		const expanded: StartDetails = { layout: "expanded", digest: summary.digest, markdown };
+		const [section] = ofKind(renderStartMessage(startMessage(expanded), { expanded: false }), "section");
+		expect(ofKind(section, "md")[0]?.props().text).toBe(markdown);
+		expect(startContent(expanded)).toBe(`omomp · 2 components · 1 release day · 3 changes\n\n${markdown}`);
+	});
+
+	test("the entry's stored text is the summary, and labels follow the omomp language at render time", () => {
+		expect(startContent(summary)).toBe(
+			[
+				"omomp · 2 components · 1 release day · 3 changes",
+				"1 added · 2 fixed · Use /omomp-changelog for details",
+				"fx-a 0.1.0 → 0.2.0  2 changes",
+				"fx-b 0.1.0 → 0.1.1  1 change",
+			].join("\n"),
+		);
+		process.env.OMOMP_LANG = "zh";
+		try {
+			const [section] = ofKind(renderStartMessage(startMessage(summary), { expanded: false }), "section");
+			expect(section?.props().head).toEqual([{ t: "omomp · 2 个组件 · 1 个发布日 · 3 项变更", s: "accent strong" }]);
+			expect(ofKind(section, "item")[0]?.props().value).toBe("2 项变更");
+		} finally {
+			process.env.OMOMP_LANG = "en";
+		}
+	});
+
+	test("an entry whose details do not match keeps the host's default card", () => {
+		expect(renderStartMessage(startMessage({ layout: "summary" }), { expanded: false })).toBeUndefined();
 	});
 });
 

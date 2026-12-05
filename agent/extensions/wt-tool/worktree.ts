@@ -7,6 +7,7 @@ import type { SessionWorktree } from "@oh-my-pi/pi-coding-agent/worktree/backend
 import type { VcsGitRepo } from "@oh-my-pi/pi-natives";
 import * as vcs from "@oh-my-pi/pi-natives/vcs";
 import { errorText } from "../_shared/errors.ts";
+import type { CheckCard, Listed, Verdict } from "./card.ts";
 
 const LIST_LIMIT = 50;
 
@@ -174,11 +175,44 @@ function listing(title: string, items: readonly string[]): string {
 	return [`${title} (${items.length}):`, ...shownItems, ...rest].join("\n");
 }
 
+function lostCount(check: WorktreeCheck): number {
+	return check.staged.length + check.unstaged.length + check.untracked.length + check.ignored.length;
+}
+
+function verdictOf(check: WorktreeCheck): Verdict {
+	if (check.blockers.length > 0) return "blocked";
+	return lostCount(check) > 0 ? "unsafe" : "safe";
+}
+
 function verdict(check: WorktreeCheck): string {
-	if (check.blockers.length > 0) return "BLOCKED: removal would be refused until the blockers below are gone.";
-	const lost = check.staged.length + check.unstaged.length + check.untracked.length + check.ignored.length;
-	if (lost > 0) return `UNSAFE: removal permanently deletes the ${lost} entr${lost === 1 ? "y" : "ies"} listed below.`;
-	return "SAFE: no file in the worktree would be lost.";
+	const lost = lostCount(check);
+	switch (verdictOf(check)) {
+		case "blocked":
+			return "BLOCKED: removal would be refused until the blockers below are gone.";
+		case "unsafe":
+			return `UNSAFE: removal permanently deletes the ${lost} entr${lost === 1 ? "y" : "ies"} listed below.`;
+		case "safe":
+			return "SAFE: no file in the worktree would be lost.";
+	}
+}
+
+const listed = (items: readonly string[]): Listed => ({ total: items.length, shown: items.slice(0, LIST_LIMIT) });
+
+export function checkCard(check: WorktreeCheck): CheckCard {
+	return {
+		worktree: check.worktree,
+		branch: check.branch,
+		mainDir: check.mainDir,
+		verdict: verdictOf(check),
+		lost: lostCount(check),
+		blockers: listed(check.blockers),
+		staged: listed(check.staged),
+		unstaged: listed(check.unstaged),
+		untracked: listed(check.untracked),
+		ignored: listed(check.ignored),
+		unmerged: listed(check.unmerged),
+		confirm: check.confirm,
+	};
 }
 
 export function formatCheck(check: WorktreeCheck): string {
