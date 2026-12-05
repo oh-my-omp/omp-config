@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Updated the shared copy of `compact-handoff.ts` to oh-my-omp/shared@36a78f2.
 - The decision-support fragment reaches the main session only while it holds `task`; a swarm main session, which holds `subagent_swarm` instead, no longer gets instructions to consult discussants and a mentor it cannot start
 - The system prompt template follows omp 19.4.4: inline references (`$$IMG1$$`, `$$MDL1$$`) and `$$SEC<N>$$` secrets replace the old `$$HASH$$` placeholder note, the Tool Commands header applies only to the commands documented under it, the ovnfs checkout guidance covers `land --rebase`/`--markers`, Auto-QA reports omit names, hosts, IDs and secrets, and docs/changelog updates are limited to documented or user-visible behavior without implementation details or work logs
 - The system prompt adds OMP's direct-entry and single-pass-edit rules, reads a project's manifest scripts before editing its code, resolves import and config paths from the file holding them, fixes root causes across every affected caller, runs the tests of a changed function's callers, and leaves unrelated pre-existing failures unfixed; subagents now get the test-writing rules too
@@ -15,6 +16,10 @@
 - The personality drops the Reasoning bullet, Reasoning Format and Succinct Patterns that OMP's default preset removed
 - `wt` and `wt_remove` tool cards now show each result's state and key fields (branch, worktree, main checkout, verdict and per-category counts, confirm value, blockers or the refusal reason) in the omomp language, with a head row in the terminal; the instructions written for the model are no longer shown on the card, and the content the model reads is unchanged ([#540](https://github.com/oh-my-omp/omp-config/issues/540))
 - The omomp What's New after a component update is now a transcript entry kept out of the model's context instead of a widget above the editor; `summary` lists the counts and one row per component, `expanded` the release notes, and `/omomp-changelog` is unchanged ([#540](https://github.com/oh-my-omp/omp-config/issues/540))
+
+### Fixed
+
+- The compact-handoff integration test builds its `session_before_compact` preparation with `recentMessages`, as OMP's compaction preparation always carries it, so the shared copy from oh-my-omp/shared@36a78f2 passes ([#555](https://github.com/oh-my-omp/omp-config/issues/555))
 
 ## [2.0.0] - 2026-12-05
 
