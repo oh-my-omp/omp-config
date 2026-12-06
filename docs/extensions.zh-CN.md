@@ -103,7 +103,7 @@ cwd: /absolute/path/to/leader-checkout
 
 - **游标保存**：每次完成审阅后将游标写入会话条目 `mouriya.omp.watchdog-agent.cursor`，恢复会话或切换分支时从分支重建。
 - **自身提醒**：发送 user 形式的提醒前，先写一条 `mouriya.omp.watchdog-agent.user-note` 条目记录文本与来源文件。该记录只是索引，不代表已送达：重载或切换分支后恢复的封顶计数只统计上次 compaction 之后该文件的 `watchdog` 自定义消息，以及文本与某条记录相同的 `attribution: "agent"` user 消息。审阅时两者都跳过，watchdog 不会审阅自己的提醒。
-- **管理命令**：`/watchdog [list]`、`/watchdog on|off <name> [session|global]`、`/watchdog rm <name>`。`/watchdog add <需求>` 与 `/watchdog edit <name> [改动]` 不直接写文件，而是向当前模型发送一条 `attribution: "agent"` 消息，按 **1. 起草（给出预期行为、设置表、完整文件内容与绝对路径，不写盘）→ 2. 按反馈修改 → 3. 用户确认后写盘** 执行。任何修改 `WATCHDOG-*.md` 的文件系统 `write`/`edit` 工具结果末尾都会附带该文件的识别状态；`out://` 等资源 URI 写入不附带此状态。
+- **管理命令**：`/watchdog [list]`、`/watchdog on|off <name> [session|global]`、`/watchdog rm <name>`。`/watchdog add <需求>` 与 `/watchdog edit <name> [改动]` 不直接写文件，而是向当前模型发送一条 `attribution: "agent"` 消息，按 **1. 起草（给出预期行为、设置表、完整文件内容与绝对路径，不写盘）→ 2. 按反馈修改 → 3. 用户确认后写盘** 执行。任何修改 `WATCHDOG-*.md` 的文件系统 `write`/`edit` 工具结果，以及经 OMP 原生 `details.changes` / `details.toolCommands` 报告改动了 `WATCHDOG-*.md` 的 `bash`/`eval` 工具结果末尾都会附带该文件的识别状态；`out://` 等资源 URI 写入不附带此状态。
 - **范围展示**：`/watchdog list` 和 watchdog 文件写入/编辑的工具结果会展示 target、cwd 模式（省略时界面显示 `不限`、工具结果显示 `any`）、模型正则与注入形式，以及文件是否适用于本会话。`/watchdog add` 和 `/watchdog edit` 的设置参考包含全部筛选键与 `inject`；文件状态说明会指出由 target 或 cwd 限制排除，不再把所有排除都归因于 `target`。
 
 ### turn-judge

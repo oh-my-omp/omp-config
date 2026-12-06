@@ -10,6 +10,7 @@
 
 ### Changed
 
+- `repo-rules` path-scoped rules and `watchdog-agent` file-recognition status now read OMP's native `details.changes` (on `bash` and `eval`) and `details.toolCommands` (on `bash`), so files mutated through shell redirections, shell builtins, mounted tool commands, or eval cells trigger `paths` rules and watchdog status checks alongside direct `read`/`write`/`edit` calls; refreshed `@oh-my-pi/*` dev types in `bun.lock` to 19.4.5
 - Updated the shared copy of `compact-handoff.ts` to oh-my-omp/shared@36a78f2.
 - The decision-support fragment reaches the main session only while it holds `task`; a swarm main session, which holds `subagent_swarm` instead, no longer gets instructions to consult discussants and a mentor it cannot start
 - The system prompt template follows omp 19.4.4: inline references (`$$IMG1$$`, `$$MDL1$$`) and `$$SEC<N>$$` secrets replace the old `$$HASH$$` placeholder note, the Tool Commands header applies only to the commands documented under it, the ovnfs checkout guidance covers `land --rebase`/`--markers`, Auto-QA reports omit names, hosts, IDs and secrets, and docs/changelog updates are limited to documented or user-visible behavior without implementation details or work logs

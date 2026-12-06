@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { type EditToolDetails, type EditToolPerFileResult, type ExtensionAPI, z, type zod } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
+import { changedFilePaths, editDetailsPaths, mutatedToolCommandPaths } from "../_shared/file-changes.ts";
 import {
 	type FilterKeys,
 	type FilterProblem,
@@ -104,25 +105,17 @@ export function discoverWatchdogFiles(cwd: string): string[] {
 	return discoverSpecFiles(WATCHDOG_FILE_PATTERN, import.meta.dir, cwd);
 }
 
-type EditedPaths = Pick<EditToolDetails, "path" | "sourcePath"> & {
-	readonly perFileResults?: readonly Pick<EditToolPerFileResult, "path" | "sourcePath">[];
-};
-
-const editedPathsSchema: zod.ZodLikeSchema<EditedPaths> = z.object({
-	path: z.string().optional(),
-	sourcePath: z.string().optional(),
-	perFileResults: z.array(z.object({ path: z.string(), sourcePath: z.string().optional() })).optional(),
-});
-
-function editedPaths(details: unknown): string[] {
-	const parsed = editedPathsSchema.safeParse(details);
-	if (!parsed.success) return [];
-	const files = [parsed.data, ...(parsed.data.perFileResults ?? [])];
-	return files.flatMap((file) => [file.path, file.sourcePath].filter((path): path is string => path !== undefined));
-}
-
 export function touchedWatchdogFiles(toolName: string, input: Record<string, unknown>, details: unknown, cwd: string): string[] {
-	const raw = toolName === "write" && typeof input.path === "string" ? [input.path] : toolName === "edit" ? editedPaths(details) : [];
+	const raw =
+		toolName === "write" && typeof input.path === "string"
+			? [input.path]
+			: toolName === "edit"
+				? editDetailsPaths(details)
+				: toolName === "bash"
+					? [...changedFilePaths(details), ...mutatedToolCommandPaths(details)]
+					: toolName === "eval"
+						? changedFilePaths(details)
+						: [];
 	const files = new Set<string>();
 	for (const path of raw) {
 		if (/^[a-z][a-z0-9+.-]*:\/\//i.test(path)) continue;

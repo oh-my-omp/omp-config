@@ -27,4 +27,62 @@ describe("watchdog filesystem writes", () => {
 			"/tmp/worktree/.omp/WATCHDOG-Old.md",
 		]);
 	});
+
+	test("bash and eval report watchdog files mutated in native details.changes and toolCommands", () => {
+		const bashDetails = {
+			changes: [
+				{
+					tool: "write",
+					mode: "execute",
+					exitCode: 0,
+					args: { path: "/tmp/worktree/.omp/WATCHDOG-FromBash.md" },
+					inner: { resolvedPath: "/tmp/worktree/.omp/WATCHDOG-FromBash.md" },
+				},
+				{
+					tool: "edit",
+					mode: "execute",
+					exitCode: 0,
+					args: { path: "/tmp/worktree/src/index.ts" },
+					inner: { path: "/tmp/worktree/src/index.ts", diff: "" },
+				},
+			],
+			toolCommands: [
+				{
+					tool: "edit",
+					mode: "execute",
+					exitCode: 0,
+					inner: { path: "/tmp/worktree/WATCHDOG-FromCmd.md", diff: "" },
+				},
+				{
+					tool: "read",
+					mode: "execute",
+					exitCode: 0,
+					inner: { resolvedPath: "/tmp/worktree/WATCHDOG-ReadOnly.md" },
+				},
+				{
+					tool: "write",
+					mode: "execute",
+					exitCode: 1,
+					inner: { resolvedPath: "/tmp/worktree/WATCHDOG-Failed.md" },
+				},
+			],
+		};
+		expect(touchedWatchdogFiles("bash", { command: "echo ..." }, bashDetails, "/tmp/worktree")).toEqual([
+			"/tmp/worktree/.omp/WATCHDOG-FromBash.md",
+			"/tmp/worktree/WATCHDOG-FromCmd.md",
+		]);
+
+		const evalDetails = {
+			changes: [
+				{
+					tool: "write",
+					mode: "execute",
+					exitCode: 0,
+					args: { path: "/tmp/worktree/WATCHDOG-FromEval.md" },
+					inner: { resolvedPath: "/tmp/worktree/WATCHDOG-FromEval.md" },
+				},
+			],
+		};
+		expect(touchedWatchdogFiles("eval", { code: "..." }, evalDetails, "/tmp/worktree")).toEqual(["/tmp/worktree/WATCHDOG-FromEval.md"]);
+	});
 });
