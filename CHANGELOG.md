@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-07
+
 ### Changed
 
 - `repo-rules` path-scoped rules and `watchdog-agent` file-recognition status now read OMP's native `details.changes` (on `bash` and `eval`) and `details.toolCommands` (on `bash`), so files mutated through shell redirections, shell builtins, mounted tool commands, or eval cells trigger `paths` rules and watchdog status checks alongside direct `read`/`write`/`edit` calls; refreshed `@oh-my-pi/*` dev types in `bun.lock` to 19.4.5
