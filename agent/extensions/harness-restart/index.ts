@@ -5,6 +5,7 @@ import { tr } from "../_shared/i18n.ts";
 import { captureFailureText, captureInteractiveMode } from "../_shared/interactive-mode.ts";
 import { applyActiveTools } from "../_shared/omomp-shared/active-tools.ts";
 import { omompTool } from "../_shared/omomp-shared/tool-entry.ts";
+import { suppressTodoReminders, type TodoReminderHold } from "../_shared/todo-reminders.ts";
 
 const TOOL = "harness_restart";
 const MARKER_TYPE = "mouriya.omp.harness-restart.request";
@@ -26,9 +27,9 @@ const params = z.object({
 type Marker = { readonly reason: string; readonly at: number };
 type State =
 	| { readonly kind: "idle" }
-	| { readonly kind: "queued"; readonly marker: Marker }
-	| { readonly kind: "armed"; readonly marker: Marker; readonly timer: Timer }
-	| { readonly kind: "running"; readonly marker: Marker };
+	| { readonly kind: "queued"; readonly marker: Marker; readonly hold: TodoReminderHold | undefined }
+	| { readonly kind: "armed"; readonly marker: Marker; readonly timer: Timer; readonly hold: TodoReminderHold | undefined }
+	| { readonly kind: "running"; readonly marker: Marker; readonly hold: TodoReminderHold | undefined };
 
 type Runtime = { readonly pi: ExtensionAPI; state: State };
 
@@ -85,14 +86,15 @@ async function relaunch(pi: ExtensionAPI, ctx: ExtensionContext, marker: Marker)
 	}
 }
 
-async function execute(runtime: Runtime, ctx: ExtensionContext, marker: Marker): Promise<void> {
-	runtime.state = { kind: "running", marker };
+async function execute(runtime: Runtime, ctx: ExtensionContext, marker: Marker, hold: TodoReminderHold | undefined): Promise<void> {
+	runtime.state = { kind: "running", marker, hold };
 	let failure: string;
 	try {
 		failure = await relaunch(runtime.pi, ctx, marker);
 	} catch (error) {
 		failure = errorText(error);
 	}
+	hold?.release();
 	runtime.state = { kind: "idle" };
 	runtime.pi.logger.warn("harness-restart: queued restart failed", { error: failure });
 	void runtime.pi
@@ -100,26 +102,27 @@ async function execute(runtime: Runtime, ctx: ExtensionContext, marker: Marker):
 		.catch((error: unknown) => runtime.pi.logger.warn("harness-restart: failure notice not delivered", { error: errorText(error) }));
 }
 
-function arm(runtime: Runtime, ctx: ExtensionContext, marker: Marker): void {
+function arm(runtime: Runtime, ctx: ExtensionContext, marker: Marker, hold: TodoReminderHold | undefined): void {
 	const tick = (): void => {
 		if (runtime.state.kind !== "armed" || runtime.state.marker !== marker) return;
 		if (!ctx.isIdle() || ctx.hasPendingMessages()) {
-			runtime.state = { kind: "armed", marker, timer: ctx.setTimeout(tick, IDLE_POLL_MS) };
+			runtime.state = { kind: "armed", marker, timer: ctx.setTimeout(tick, IDLE_POLL_MS), hold };
 			return;
 		}
-		void execute(runtime, ctx, marker);
+		void execute(runtime, ctx, marker, hold);
 	};
-	runtime.state = { kind: "armed", marker, timer: ctx.setTimeout(tick, IDLE_POLL_MS) };
+	runtime.state = { kind: "armed", marker, timer: ctx.setTimeout(tick, IDLE_POLL_MS), hold };
 }
 
 function disarm(runtime: Runtime, ctx: ExtensionContext): void {
 	if (runtime.state.kind !== "armed") return;
 	ctx.clearTimer(runtime.state.timer);
-	runtime.state = { kind: "queued", marker: runtime.state.marker };
+	runtime.state = { kind: "queued", marker: runtime.state.marker, hold: runtime.state.hold };
 }
 
 function reset(runtime: Runtime, ctx: ExtensionContext): void {
 	if (runtime.state.kind === "armed") ctx.clearTimer(runtime.state.timer);
+	if (runtime.state.kind !== "idle") runtime.state.hold?.release();
 	runtime.state = { kind: "idle" };
 }
 
@@ -155,7 +158,7 @@ function blocker(runtime: Runtime, ctx: ExtensionContext): string | undefined {
 function restart(runtime: Runtime, ctx: ExtensionContext, reason: string | undefined): AgentToolResult<undefined> {
 	const blocked = blocker(runtime, ctx);
 	if (blocked !== undefined) return { content: [{ type: "text", text: blocked }], isError: true };
-	runtime.state = { kind: "queued", marker: { reason: reason?.trim() ?? "", at: Date.now() } };
+	runtime.state = { kind: "queued", marker: { reason: reason?.trim() ?? "", at: Date.now() }, hold: suppressTodoReminders(ctx) };
 	return {
 		content: [
 			{
@@ -169,12 +172,13 @@ function restart(runtime: Runtime, ctx: ExtensionContext, reason: string | undef
 function onAgentEnd(runtime: Runtime, event: AgentEndEvent, ctx: ExtensionContext): void {
 	if (runtime.state.kind !== "queued") return;
 	if (event.willContinue && !event.awaitingAsyncWork) return;
-	const marker = runtime.state.marker;
+	const { marker, hold } = runtime.state;
 	const last = event.messages.findLast((message) => message.role === "assistant");
 	if (last?.role !== "assistant" || last.stopReason !== "aborted" || !isUserInterruptAbort(last)) {
-		arm(runtime, ctx, marker);
+		arm(runtime, ctx, marker, hold);
 		return;
 	}
+	hold?.release();
 	runtime.state = { kind: "idle" };
 	ctx.ui.notify(tr("Queued harness restart cancelled: the turn was interrupted.", "已取消排队的 Harness 重启：本轮被中断。"), "info");
 	runtime.pi.sendMessage(

@@ -19,6 +19,7 @@ import { tr } from "../_shared/i18n.ts";
 import { captureFailureText, captureInteractiveMode } from "../_shared/interactive-mode.ts";
 import { applyActiveTools } from "../_shared/omomp-shared/active-tools.ts";
 import { omompTool } from "../_shared/omomp-shared/tool-entry.ts";
+import { suppressTodoReminders, type TodoReminderHold } from "../_shared/todo-reminders.ts";
 import { type Blocked, renderWtCall, renderWtResult, toolLabel, type WtCard } from "./card.ts";
 import { runSlashCommand } from "./interactive.ts";
 import { type BranchState, renderWtMessage, requestLabel, type WtOutcome, wtContent } from "./message.ts";
@@ -100,9 +101,9 @@ type Request =
 
 type State =
 	| { readonly kind: "idle" }
-	| { readonly kind: "queued"; readonly request: Request }
-	| { readonly kind: "armed"; readonly request: Request; readonly timer: Timer }
-	| { readonly kind: "running"; readonly request: Request };
+	| { readonly kind: "queued"; readonly request: Request; readonly hold: TodoReminderHold | undefined }
+	| { readonly kind: "armed"; readonly request: Request; readonly timer: Timer; readonly hold: TodoReminderHold | undefined }
+	| { readonly kind: "running"; readonly request: Request; readonly hold: TodoReminderHold | undefined };
 
 type Readiness = { readonly kind: "ready"; readonly mode: InteractiveModeContext } | { readonly kind: "blocked"; readonly why: Blocked };
 
@@ -123,6 +124,7 @@ const fail = (value: string, details: WtCard): ToolResult => ({ ...text(value, d
 
 function reset(runtime: Runtime, ctx: ExtensionContext): void {
 	if (runtime.state.kind === "armed") ctx.clearTimer(runtime.state.timer);
+	if (runtime.state.kind !== "idle") runtime.state.hold?.release();
 	runtime.state = { kind: "idle" };
 }
 
@@ -202,8 +204,8 @@ async function runRemove(
 	};
 }
 
-async function execute(runtime: Runtime, ctx: ExtensionContext, request: Request): Promise<void> {
-	runtime.state = { kind: "running", request };
+async function execute(runtime: Runtime, ctx: ExtensionContext, request: Request, hold: TodoReminderHold | undefined): Promise<void> {
+	runtime.state = { kind: "running", request, hold };
 	try {
 		if (ctx.sessionManager.getSessionId() !== request.sessionId) return;
 		const capture = captureInteractiveMode(ctx);
@@ -229,24 +231,25 @@ async function execute(runtime: Runtime, ctx: ExtensionContext, request: Request
 		runtime.pi.logger.warn("wt: queued request failed", { error: errorText(error) });
 		report(runtime.pi, { kind: "failed", request: request.kind, error: errorText(error) }, { triggerTurn: true });
 	} finally {
+		hold?.release();
 		if (runtime.state.kind === "running" && runtime.state.request === request) runtime.state = { kind: "idle" };
 	}
 }
 
-function arm(runtime: Runtime, ctx: ExtensionContext, request: Request): void {
+function arm(runtime: Runtime, ctx: ExtensionContext, request: Request, hold: TodoReminderHold | undefined): void {
 	const tick = (): void => {
 		if (runtime.state.kind !== "armed" || runtime.state.request !== request) return;
 		if (!ctx.isIdle() || ctx.hasPendingMessages()) return;
 		ctx.clearTimer(runtime.state.timer);
-		void execute(runtime, ctx, request);
+		void execute(runtime, ctx, request, hold);
 	};
-	runtime.state = { kind: "armed", request, timer: ctx.setInterval(tick, IDLE_POLL_MS) };
+	runtime.state = { kind: "armed", request, timer: ctx.setInterval(tick, IDLE_POLL_MS), hold };
 }
 
 function disarm(runtime: Runtime, ctx: ExtensionContext): void {
 	if (runtime.state.kind !== "armed") return;
 	ctx.clearTimer(runtime.state.timer);
-	runtime.state = { kind: "queued", request: runtime.state.request };
+	runtime.state = { kind: "queued", request: runtime.state.request, hold: runtime.state.hold };
 }
 
 async function activate(pi: ExtensionAPI, ctx: ExtensionContext): Promise<void> {
@@ -333,7 +336,11 @@ async function create(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 			{ kind: "in-worktree", mismatch: params.confirm !== undefined, ...current.card },
 		);
 	}
-	runtime.state = { kind: "queued", request: { kind: "create", sessionId: ctx.sessionManager.getSessionId(), branch } };
+	runtime.state = {
+		kind: "queued",
+		request: { kind: "create", sessionId: ctx.sessionManager.getSessionId(), branch },
+		hold: suppressTodoReminders(ctx),
+	};
 	return text(
 		`Queued: a new worktree${branch ? ` on branch \`${branch}\`` : ""} is created once this turn ends. End your turn now without further tool calls; the outcome arrives as the next message.`,
 		{ kind: "queued-create", branch: branch ? branch : null },
@@ -368,6 +375,7 @@ async function remove(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 	runtime.state = {
 		kind: "queued",
 		request: { kind: "remove", sessionId: ctx.sessionManager.getSessionId(), check: { worktree, branch, mainDir, confirm } },
+		hold: suppressTodoReminders(ctx),
 	};
 	return text(
 		`Queued removal of \`${worktree}\` (branch \`${branch}\` is kept). End your turn now without further tool calls: once the session is idle it moves to \`${mainDir}\` and the worktree is removed, unless anything in it changed since the check. The outcome arrives as the next message.`,
@@ -378,9 +386,10 @@ async function remove(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 function onAgentEnd(runtime: Runtime, event: AgentEndEvent, ctx: ExtensionContext): void {
 	if (runtime.state.kind !== "queued") return;
 	if (event.willContinue === true && event.awaitingAsyncWork !== true) return;
-	const request = runtime.state.request;
+	const { request, hold } = runtime.state;
 	const last = event.messages.findLast((message) => message.role === "assistant");
 	if (last?.role === "assistant" && last.stopReason === "aborted" && isUserInterruptAbort(last)) {
+		hold?.release();
 		runtime.state = { kind: "idle" };
 		ctx.ui.notify(
 			tr(
@@ -392,7 +401,7 @@ function onAgentEnd(runtime: Runtime, event: AgentEndEvent, ctx: ExtensionContex
 		report(runtime.pi, { kind: "cancelled", request: request.kind }, { deliverAs: "nextTurn" });
 		return;
 	}
-	arm(runtime, ctx, request);
+	arm(runtime, ctx, request, hold);
 }
 
 async function guardHook(pi: ExtensionAPI, label: string, handler: () => void | Promise<void>): Promise<void> {
