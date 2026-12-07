@@ -404,7 +404,7 @@ describe("plugin refresh", () => {
 		[
 			"extensions/fork-task/index.ts",
 			"agents/fork-self.md",
-			...["task-split-check", "isolation-nudge", "task-completion-judge", "task-result-guard", "user-prompt-inject", "subagent-usage"].map(
+			...["task-split-check", "isolation-nudge", "task-completion-judge", "user-prompt-inject", "subagent-usage"].map(
 				(name) => `extensions/${name}/index.ts`,
 			),
 			...["discuss-divergent", "discuss-steady", "mentor-default", "reviewer", "task-free", "task-high", "task-low", "task-mid"].map(
@@ -441,6 +441,7 @@ describe("plugin refresh", () => {
 
 		writeTree(agentDir, {
 			"extensions/task-split-check/index.ts": "old\n",
+			"extensions/task-result-guard/index.ts": "old\n",
 			"extensions/user-prompt-inject/index.ts": "old\n",
 			"extensions/user-prompt-inject/PROMPT-INJECT-mine.md": "mine\n",
 			"extensions/_shared/role-chain.ts": "old\n",
@@ -465,6 +466,7 @@ describe("plugin refresh", () => {
 		expect(report.errors).toEqual([]);
 		for (const rel of [
 			"extensions/task-split-check",
+			"extensions/task-result-guard",
 			"extensions/user-prompt-inject/index.ts",
 			"extensions/user-prompt-inject/PROMPT-INJECT-user-goal.md",
 			"extensions/_shared/role-chain.ts",

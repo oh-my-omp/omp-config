@@ -4,7 +4,7 @@
 
 ## Local Extensions Index
 
-Configuration files expose choices users can adapt to their own work. Shipped rules and values are working examples: when loaded and applicable, they govern behavior within their configured scope and can be edited or replaced through the supported configuration interfaces. The sections below describe scope and loading behavior; [update ownership](operations.md#file-ownership-and-sync-rules) describes how later updates retain or merge local edits. The subagent extensions `task-split-check`, `isolation-nudge`, `task-completion-judge`, `task-result-guard`, `user-prompt-inject` and `subagent-usage` ship with the [omp-subagent-ng](https://github.com/oh-my-omp/omp-subagent-ng#readme) plugin and are documented there.
+Configuration files expose choices users can adapt to their own work. Shipped rules and values are working examples: when loaded and applicable, they govern behavior within their configured scope and can be edited or replaced through the supported configuration interfaces. The sections below describe scope and loading behavior; [update ownership](operations.md#file-ownership-and-sync-rules) describes how later updates retain or merge local edits. The subagent extensions `task-split-check`, `isolation-nudge`, `task-completion-judge`, `user-prompt-inject` and `subagent-usage` ship with the [omp-subagent-ng](https://github.com/oh-my-omp/omp-subagent-ng#readme) plugin and are documented there.
 
 | # | Extension | Section | Scope | Light mode | Config (`omp-config` plugin setting or sibling file) | User customization |
 |---|---|---|---|---|---|---|

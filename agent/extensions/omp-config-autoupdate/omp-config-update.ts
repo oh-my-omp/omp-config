@@ -153,10 +153,10 @@ const SUBAGENT_EXTENSIONS: readonly string[] = [
 	"task-split-check",
 	"isolation-nudge",
 	"task-completion-judge",
-	"task-result-guard",
 	"user-prompt-inject",
 	"subagent-usage",
 ];
+const RETIRED_SUBAGENT_EXTENSIONS: readonly string[] = [...SUBAGENT_EXTENSIONS, "task-result-guard"];
 const SUBAGENT_AGENTS: readonly string[] = [
 	"discuss-divergent.md",
 	"discuss-steady.md",
@@ -190,7 +190,7 @@ const SUBAGENT_RETIREMENTS: readonly string[] = [
 	"extensions/fork-task/workspace.ts",
 	"extensions/fork-task.ts",
 	"agents/fork-self.md",
-	...SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}.ts`),
+	...RETIRED_SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}.ts`),
 	"extensions/isolation-nudge/index.ts",
 	"extensions/task-completion-judge/index.ts",
 	"extensions/task-result-guard/index.ts",
@@ -220,7 +220,7 @@ const LEGACY_RETIREMENTS: readonly string[] = ["thinking-translator.json", "exte
 const LEGACY_RETIRED_DIRS: readonly string[] = [
 	"extensions/task-tool-trim",
 	"extensions/fork-task",
-	...SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}`),
+	...RETIRED_SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}`),
 ];
 
 function retired(ctx: Pick<PlanContext, "todoRequired" | "subagentRequired">, leaf: string, ctxRetiring: boolean): boolean {
