@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `omp-config-autoupdate` no longer requires the removed `extensions/task-result-guard/index.ts` file when verifying the installed `omp-subagent-ng` plugin, while continuing to retire any legacy local `extensions/task-result-guard` files left in `~/.omp/agent/`
 - `harness_restart`, `wt`, and `wt_remove` now suppress `todo.reminders` via a ref-counted runtime override while a restart or worktree transition is queued/armed/running, restoring the prior setting on interrupt cancellation, reset, or failure, so unfinished todos no longer trigger a continuation turn that preempts the queued action
 
 ## [2.1.1] - 2026-12-07
