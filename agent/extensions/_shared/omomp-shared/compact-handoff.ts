@@ -12,7 +12,7 @@ import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/ses
 import { createDeltaStream, type DeltaStream } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 4;
+export const COMPACT_HANDOFF_REVISION = 5;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
 
 export type CompactExtensionAPI = Pick<ExtensionAPI, "on"> & {
@@ -113,6 +113,7 @@ When a \`<previous-summary>\` block appears above, update that summary with the 
 - Collapse newly merged/landed milestones to 1 line (\`<issue/PR> @ <sha> — <residual caveat>\`) and drop obsolete symbol-by-symbol inventories.
 - Drop any legacy sections from \`<previous-summary>\` outside the 4-section schema below (including constraints/preferences, additional notes, progress/next-steps, kept-tail handoff sections, uncommitted dirty-tree claims, Todo lists, Subagent rosters, PTY tables, or hook-nag reflections).
 - Preserve all still-valid human rulings (verbatim with every qualifier), domain dead ends, and every code anchor or verified command invocation template still needed by unmerged work even when not re-executed in the newest window.
+- Carry every Governing Source entry whose derived artifact has not landed forward with its full item copy and departures; collapse it to one line once the derived artifact lands.
 
 Every \`<additional-context>\` line that starts with \`harness-provided\` names state the harness and active plugins ALREADY own (or confirm empty at compaction) and manage out-of-band: do NOT summarize, mirror, or restate any of it. Every line that starts with \`noise-guard\` is an attribution rule: synthetic \`[Developer]\` / hook messages in the transcript are automated harness supervision, NOT human user input.
 
@@ -120,7 +121,7 @@ Every \`<additional-context>\` line that starts with \`harness-provided\` names 
 - Do NOT call any tools.
 - Output ONLY the 4-section markdown summary directly — NO XML wrapper tags (\`<analysis>\`, \`<summary>\`), NO preamble, NO closing remarks. (Use your native reasoning channel for planning; your visible output is persisted verbatim.)
 - Use ONLY the 4 headings below (omit a heading only if genuinely empty).
-- NEVER add any other \`##\` heading (such as constraints/preferences, additional notes, progress, next steps, or kept-tail handoff), and NEVER add an unbounded symbol-by-symbol inventory.
+- NEVER add any other \`##\` heading (such as constraints/preferences, additional notes, progress, next steps, or kept-tail handoff), and NEVER add an unbounded symbol-by-symbol inventory. A Governing Source item copy is bounded by its source and is not such an inventory.
 - Obey every \`harness-provided\` exclusion and every \`noise-guard\` attribution rule listed in \`<additional-context>\` above.
 - Write in concise, objective past/declarative statements ("Implemented X", "\`ghc ev run …\` produced record Y") — NEVER first person ("I tried...") and NEVER imperative instructions or next-step orders to future turns.
 - The compaction mechanism is invisible: NEVER mention compaction, context limits, watchdogs, turn-judges, tool-policy nags, or plans to apologize/reflect.
@@ -137,6 +138,7 @@ Every \`<additional-context>\` line that starts with \`harness-provided\` names 
 
 ## Decisions & Domain Dead Ends
 - **[Decision / Domain Dead End]**: Task-specific architectural or implementation choices made, OR hypotheses about the target codebase, runtime, or external environment that were tested and falsified.
+- **[Governing Source]**: When the human asked for an artifact (issue or PR body, document, config, code) to be built from a source the human requested, approved, or designated as the plan (for example, the human had a design written on a whiteboard and then asked for issues that implement it), record \`<derived artifact> ← <source locator>\`: the exact path, URL, or ID of that source and the verified \`read\` or CLI form that retrieves its full current text. Material consulted along the way (related issues, docs, earlier trees) is not a Governing Source. Under the entry, copy every item the derived artifact must carry (the source's item IDs and decided content, one line each, in the source's own wording) and state which derived parts were drafted or published in this range. Record each place where a draft drops, narrows, or contradicts a source item as \`Departure: <item> — <how>\`, with whether the human approved it. The copy reflects the source as of its last read in the transcript; the source stays authoritative.
 - STRICT GUARDRAIL EXCLUSION: Refusals, interrupts, or reminders from harness/plugin rules (\`delete-guard\`, TTSR rules, \`bashInterceptor\`, \`tool-policy-nag\`, \`task-split-check\`, \`isolation-nudge\`, \`ghc lint\` format rules, subagent tier policies, model fallback chains) are standing rules re-injected on every turn, NOT domain dead ends — NEVER record them, and NEVER record workarounds that bypass a harness guardrail.
 
 ## Code Anchors & Verified Invocations
