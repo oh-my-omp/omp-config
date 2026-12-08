@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Documented `CACHE-PREFIX-EXEMPT` system-prompt rewrites in `system-prompt-replace` and `tool-topics`, and added `cache-prefix-exempt-e2e.json` coverage mapping.
+- Updated the shared copies of `compact-handoff.ts`, `context-delta.ts` to oh-my-omp/shared@4fdd5fc.
+
 ## [2.1.3] - 2026-12-08
 
 ### Changed

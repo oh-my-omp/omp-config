@@ -101,6 +101,7 @@ export default function toolTopics(pi: ExtensionAPI): void {
 		if (event.reason === "revive") return;
 		try {
 			const systemPrompt = rewritePrompt(pi, ctx, event.systemPrompt, covered);
+			// CACHE-PREFIX-EXEMPT(system-prompt): rewrites host tool descriptions from the active tool set, so the prompt changes only with the tool set
 			return systemPrompt === undefined ? undefined : { systemPrompt };
 		} catch (error) {
 			warn("cannot rewrite tool descriptions", error);

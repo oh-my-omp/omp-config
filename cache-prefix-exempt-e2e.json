@@ -1,0 +1,18 @@
+{
+	"covers": [
+		{
+			"file": "agent/extensions-last/system-prompt-replace/index.ts",
+			"rule": "system-prompt",
+			"reason": "applies the REPLACE-SYSTEM rule files to the host prompt, giving the same blocks every turn until a rule file changes",
+			"sharedSuite": "test/harness-exempt-e2e.test.ts",
+			"case": "omp-config system-prompt-replace: a matched rule file rewrites the base prompt identically on every turn"
+		},
+		{
+			"file": "agent/extensions/tool-topics/index.ts",
+			"rule": "system-prompt",
+			"reason": "rewrites host tool descriptions from the active tool set, so the prompt changes only with the tool set",
+			"sharedSuite": "test/harness-exempt-e2e.test.ts",
+			"case": "omp-config tool-topics: rewritten tool descriptions stay byte-identical across turns"
+		}
+	]
+}
