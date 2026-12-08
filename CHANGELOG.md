@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-08
+
 ### Fixed
 
 - `omp-config-autoupdate` no longer requires the removed `extensions/task-result-guard/index.ts` file when verifying the installed `omp-subagent-ng` plugin, while continuing to retire any legacy local `extensions/task-result-guard` files left in `~/.omp/agent/`
