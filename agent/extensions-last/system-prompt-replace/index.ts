@@ -405,6 +405,7 @@ export default function systemPromptReplace(pi: ExtensionAPI): void {
 			const retraction = deltas.atPrompt(ctx, { kind: "none" });
 			if (edits.length === 0) return retraction;
 			edited = blocks;
+			// CACHE-PREFIX-EXEMPT(system-prompt): applies the REPLACE-SYSTEM rule files to the host prompt, giving the same blocks every turn until a rule file changes
 			return { systemPrompt: [...blocks], ...retraction };
 		} catch (error) {
 			pi.logger.warn("system-prompt-replace: cannot deliver edits", { error: errorText(error) });

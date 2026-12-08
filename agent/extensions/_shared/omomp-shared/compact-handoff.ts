@@ -9,11 +9,13 @@ import type {
 	SessionCompactingResult,
 } from "@oh-my-pi/pi-coding-agent";
 import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/session/messages";
-import { createDeltaStream, type DeltaStream } from "./context-delta.ts";
+import { createDeltaStream, type DeltaStream, SHARED_CARRIER_TYPE } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 5;
+export const COMPACT_HANDOFF_REVISION = 6;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
+
+export type CompactHostContext = Pick<ExtensionContext, "cwd" | "sessionManager" | "model" | "agent">;
 
 export type CompactExtensionAPI = Pick<ExtensionAPI, "on"> & {
 	readonly events?: unknown;
@@ -24,7 +26,7 @@ export interface CompactPluginContext {
 	readonly cwd: string;
 	readonly branchEntries: readonly SessionEntry[];
 	readonly messagesToSummarize: readonly AgentMessage[];
-	readonly extensionCtx?: ExtensionContext;
+	readonly extensionCtx?: CompactHostContext;
 	readonly runtimeFlags?: Readonly<Record<string, unknown>>;
 }
 
@@ -589,11 +591,11 @@ export class SharedCompactCoordinator {
 		return stream;
 	}
 
-	handleAutoCompactionStart(ctx: ExtensionContext): void {
+	handleAutoCompactionStart(ctx: CompactHostContext): void {
 		this.enterCompactionBarrier(ctx.sessionManager, undefined, "auto");
 	}
 
-	handleBeforeCompact(event: SessionBeforeCompactEvent, ctx: ExtensionContext): undefined {
+	handleBeforeCompact(event: SessionBeforeCompactEvent, ctx: CompactHostContext): undefined {
 		this.enterCompactionBarrier(ctx.sessionManager, event.signal);
 		const st = this.#getSessionState(ctx.sessionManager);
 		const prev = this.#readPreparedState(st);
@@ -624,7 +626,7 @@ export class SharedCompactCoordinator {
 		return undefined;
 	}
 
-	handleCompacting(event: SessionCompactingEvent, ctx: ExtensionContext): SessionCompactingResult {
+	handleCompacting(event: SessionCompactingEvent, ctx: CompactHostContext): SessionCompactingResult {
 		this.enterCompactionBarrier(ctx.sessionManager);
 		const st = this.#getSessionState(ctx.sessionManager);
 		const ps = this.#readPreparedState(st);
@@ -655,7 +657,7 @@ export class SharedCompactCoordinator {
 		}
 	}
 
-	handleSessionCompact(event: SessionCompactEvent, ctx: ExtensionContext): void {
+	handleSessionCompact(event: SessionCompactEvent, ctx: CompactHostContext): void {
 		const st = this.#getSessionState(ctx.sessionManager);
 		const current = this.#readPostCompactDelivery(st);
 		switch (current.kind) {
@@ -676,17 +678,17 @@ export class SharedCompactCoordinator {
 		this.releaseCompactionBarrier(ctx.sessionManager);
 	}
 
-	handleAutoCompactionEnd(ctx: ExtensionContext): void {
+	handleAutoCompactionEnd(ctx: CompactHostContext): void {
 		this.releaseCompactionBarrier(ctx.sessionManager);
 	}
 
-	handleAgentStart(ctx: ExtensionContext): void {
+	handleAgentStart(ctx: CompactHostContext): void {
 		if (this.store.sessionStates.get(ctx.sessionManager)?.barrier === "manual") {
 			this.releaseCompactionBarrier(ctx.sessionManager);
 		}
 	}
 
-	handleBeforeAgentStart(ctx: ExtensionContext) {
+	handleBeforeAgentStart(ctx: CompactHostContext) {
 		const st = this.store.sessionStates.get(ctx.sessionManager);
 		if (!st) return undefined;
 		const delivery = this.#readPostCompactDelivery(st);
@@ -722,7 +724,7 @@ export class SharedCompactCoordinator {
 		if (deliveredBlocks.length === 0) return undefined;
 		return {
 			message: {
-				customType: "omomp.shared.compact-handoff",
+				customType: SHARED_CARRIER_TYPE,
 				content: deliveredBlocks.join("\n\n"),
 				display: false,
 				attribution: "agent" as const,
