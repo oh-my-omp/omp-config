@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.4] - 2026-12-08
+
 ### Changed
 
 - Documented `CACHE-PREFIX-EXEMPT` system-prompt rewrites in `system-prompt-replace` and `tool-topics`, and added `cache-prefix-exempt-e2e.json` coverage mapping.
