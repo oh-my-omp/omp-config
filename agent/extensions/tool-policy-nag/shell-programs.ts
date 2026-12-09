@@ -391,6 +391,8 @@ const JQ_VALUES = valueOptions({
 
 const JSON_FILE = /\.(?:json|jsonl|ndjson)$/i;
 
+const GLOB_PATTERN = /[*?[]|(?<!\$)\{/;
+
 const analyzeJq: Analyzer = (invocation) => {
 	const parsed = parseArguments(invocation.args, JQ_VALUES);
 	const fromFile = hasOption(parsed.flags, "-f", "--from-file");
@@ -412,7 +414,7 @@ const analyzeJq: Analyzer = (invocation) => {
 		);
 	const source =
 		files.length === 1 ? files[0] : files.length === 0 && invocation.readInputs.length === 1 ? invocation.readInputs[0] : undefined;
-	if (excluded || source === undefined || !JSON_FILE.test(source)) return analysis("other");
+	if (excluded || source === undefined || !JSON_FILE.test(source) || GLOB_PATTERN.test(source)) return analysis("other");
 	return analysis("other", [{ category: "read", target: source }]);
 };
 
