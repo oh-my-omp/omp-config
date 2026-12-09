@@ -276,11 +276,19 @@ export function riskReminder(tool: string, command: string, finding: RiskFinding
 
 const SIGPIPE_STATUS = 141;
 
-export function inspectMaskedFailure(trace: ExecutedTrace): readonly TraceStep[] | null {
+export function inspectMaskedFailure(trace: ExecutedTrace, status: number): readonly TraceStep[] | null {
+	if (status !== 0) return null;
+	const shownThrough = new Map<string, number>();
+	for (const step of trace.steps) {
+		if (!step.output || step.pipeline === null) continue;
+		shownThrough.set(step.pipeline, Math.max(step.stage, shownThrough.get(step.pipeline) ?? step.stage));
+	}
+	const shown = (step: TraceStep): boolean =>
+		step.output || (step.pipeline !== null && (shownThrough.get(step.pipeline) ?? -1) > step.stage);
 	const steps = trace.steps.filter((step) => step.resolved !== "none" && !step.wrapsBody);
 	if (steps.length < 2) return null;
 	const masked = steps.filter((step, index) => {
-		if (step.status === 0 || step.statusUsed || step.output) return false;
+		if (step.status === 0 || step.statusUsed || shown(step)) return false;
 		if (step.status === SIGPIPE_STATUS && !step.lastStage) return false;
 		const next = steps[index + 1]?.source ?? "";
 		return !/\$\{?\?/.test(next);

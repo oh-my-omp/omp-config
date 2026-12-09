@@ -1,1138 +1,5078 @@
 {
-  "maskedGrep": {
-    "command": "cd ../../.. && grep -rn \"SessionEntry\" node_modules/@oh-my-pi/pi-coding-agent/src/index.ts | head -5",
-    "isError": false,
-    "details": {
-      "trace": {
-        "v": 1,
-        "seq": 12,
-        "status": 0,
-        "rootVpid": 1073741824,
-        "t_ns": 977416,
-        "script": "grep -rn \"SessionEntry\" node_modules/@oh-my-pi/pi-coding-agent/src/index.ts | head -5",
-        "units": [
-          {
-            "at": 0,
-            "line": 1,
-            "bytes": 85,
-            "nodes": [
-              {
-                "k": "and_or",
-                "lo": 0,
-                "hi": 85,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 0,
-                "hi": 85,
-                "p": 0,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 0,
-                "hi": 75,
-                "p": 1,
-                "state": "fail",
-                "runs": 1,
-                "st": 1,
-                "fails": 1,
-                "ns": 733334,
-                "at": 69916,
-                "res": "native",
-                "end_ns": 803250,
-                "end_seq": 10
-              },
-              {
-                "k": "word",
-                "lo": 0,
-                "hi": 4,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 5,
-                "hi": 8,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 9,
-                "hi": 23,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 24,
-                "hi": 75,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "simple",
-                "lo": 78,
-                "hi": 85,
-                "p": 1,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 616417,
-                "at": 339833,
-                "res": "native",
-                "end_ns": 956250,
-                "end_seq": 11
-              },
-              {
-                "k": "word",
-                "lo": 78,
-                "hi": 82,
-                "p": 7,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 83,
-                "hi": 85,
-                "p": 7,
-                "state": "skipped"
-              }
-            ],
-            "syntax": "AwAAAAAAABRMZ3JlcC1yblNlc3Npb25FbnRyeW5vZGVfbW9kdWxlcy9Ab2gtbXktcGkvcGktY29kaW5nLWFnZW50L3NyYy9pbmRleC50c2hlYWQtNRUZAAAEABkABAMAGAMABAEEGAQFAwEEGQAHDABZAAAAAwECGAUJDgECGQATMwAYBhgzAQIFAAAABA4MBgIEAgBLAQIZAEYEABkASgIAGAhOBAEEGAlTAgEEBQAAAAIEAgQHTgcBAgMBAFUCDgICAABVAQJBAAAAAgECAAAAAAEC"
-          }
-        ],
-        "history": [
-          {
-            "seq": 1,
-            "t_ns": 0,
-            "event_seq": 200,
-            "vpid": 1073741824,
-            "kind": "RunStart"
-          },
-          {
-            "seq": 3,
-            "t_ns": 63833,
-            "event_seq": 202,
-            "u": 0,
-            "n": 1,
-            "vpid": 1073741824,
-            "kind": "Pipeline"
-          },
-          {
-            "seq": 5,
-            "t_ns": 69916,
-            "event_seq": 204,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 0,
-              "vpid": 1073741845,
-              "seq": 35
-            },
-            "vpid": 1073741845,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 6,
-            "t_ns": 69916,
-            "event_seq": 205,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 0,
-              "vpid": 1073741845,
-              "seq": 35
-            },
-            "vpid": 1073741845,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "native",
-            "redirs": []
-          },
-          {
-            "seq": 8,
-            "t_ns": 339833,
-            "event_seq": 207,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073741846,
-              "seq": 36
-            },
-            "vpid": 1073741846,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 9,
-            "t_ns": 339833,
-            "event_seq": 208,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073741846,
-              "seq": 36
-            },
-            "vpid": 1073741846,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "native",
-            "redirs": []
-          },
-          {
-            "seq": 10,
-            "t_ns": 803250,
-            "event_seq": 209,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 0,
-              "vpid": 1073741845,
-              "seq": 35
-            },
-            "vpid": 1073741845,
-            "kind": "CmdEnd",
-            "status": 1,
-            "dur_ns": 733334,
-            "pipestatus": []
-          },
-          {
-            "seq": 11,
-            "t_ns": 956250,
-            "event_seq": 210,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073741846,
-              "seq": 36
-            },
-            "vpid": 1073741846,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 616417,
-            "pipestatus": []
-          },
-          {
-            "seq": 12,
-            "t_ns": 977416,
-            "event_seq": 211,
-            "vpid": 1073741824,
-            "kind": "RunEnd",
-            "status": 0
-          }
-        ]
-      }
-    }
-  },
-  "listing": {
-    "command": "ls /tmp/pb54/base/src/extension",
-    "isError": false,
-    "details": {
-      "trace": {
-        "v": 1,
-        "seq": 7,
-        "status": 0,
-        "rootVpid": 1073741824,
-        "t_ns": 834584,
-        "script": "ls /tmp/pb54/base/src/extension",
-        "units": [
-          {
-            "at": 0,
-            "line": 1,
-            "bytes": 31,
-            "nodes": [
-              {
-                "k": "and_or",
-                "lo": 0,
-                "hi": 31,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 0,
-                "hi": 31,
-                "p": 0,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 0,
-                "hi": 31,
-                "p": 1,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 806375,
-                "at": 21584,
-                "res": "native",
-                "end_ns": 827959,
-                "end_seq": 6
-              },
-              {
-                "k": "word",
-                "lo": 0,
-                "hi": 2,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 3,
-                "hi": 31,
-                "p": 2,
-                "state": "skipped"
-              }
-            ],
-            "syntax": "AwAAAAAAAAkebHMvdG1wL3BiNTQvYmFzZS9zcmMvZXh0ZW5zaW9uChkAAAIAGQACHAAYAwACAQQYBAMcAQQFAAAAAgQCBAIAHwECAwEAHwECAgAAHwECQQAAAAIBAgAAAAABAg=="
-          }
-        ],
-        "history": [
-          {
-            "seq": 1,
-            "t_ns": 0,
-            "event_seq": 154,
-            "vpid": 1073741824,
-            "kind": "RunStart"
-          },
-          {
-            "seq": 3,
-            "t_ns": 21584,
-            "event_seq": 156,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 21,
-              "vpid": 1073741824,
-              "seq": 28
-            },
-            "vpid": 1073741824,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 4,
-            "t_ns": 21584,
-            "event_seq": 157,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 21,
-              "vpid": 1073741824,
-              "seq": 28
-            },
-            "vpid": 1073741824,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "native",
-            "redirs": []
-          },
-          {
-            "seq": 5,
-            "t_ns": 789375,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 21,
-              "vpid": 1073741824,
-              "seq": 28
-            },
-            "vpid": 1073741824,
-            "kind": "Output",
-            "text": "agents.ts\nclient.ts\neval-prelude.ts\nindex.ts\npane-listener.ts\nparams.ts\ntern-setup.ts\ntopics\ntopics.ts\n",
-            "fd": 1
-          },
-          {
-            "seq": 6,
-            "t_ns": 827959,
-            "event_seq": 158,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 21,
-              "vpid": 1073741824,
-              "seq": 28
-            },
-            "vpid": 1073741824,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 806375,
-            "pipestatus": []
-          },
-          {
-            "seq": 7,
-            "t_ns": 834584,
-            "event_seq": 159,
-            "vpid": 1073741824,
-            "kind": "RunEnd",
-            "status": 0
-          }
-        ]
-      }
-    }
-  },
-  "write": {
-    "command": "cat agent://ReviewDiff402/explanation > /tmp/omp402-ev/review-diff-2.md",
-    "isError": false,
-    "details": {
-      "trace": {
-        "v": 1,
-        "seq": 6,
-        "status": 0,
-        "rootVpid": 1073741824,
-        "t_ns": 7576375,
-        "script": "cat agent://ReviewDiff402/explanation > /tmp/omp402-ev/review-diff-2.md",
-        "units": [
-          {
-            "at": 0,
-            "line": 1,
-            "bytes": 71,
-            "nodes": [
-              {
-                "k": "and_or",
-                "lo": 0,
-                "hi": 71,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 0,
-                "hi": 71,
-                "p": 0,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 0,
-                "hi": 71,
-                "p": 1,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 7457000,
-                "at": 48042,
-                "res": "native",
-                "end_ns": 7505042,
-                "end_seq": 5
-              },
-              {
-                "k": "word",
-                "lo": 0,
-                "hi": 3,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 4,
-                "hi": 37,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 40,
-                "hi": 71,
-                "p": 2,
-                "state": "skipped"
-              }
-            ],
-            "syntax": "AwAAAAAAAAxDY2F0YWdlbnQ6Ly9SZXZpZXdEaWZmNDAyL2V4cGxhbmF0aW9uL3RtcC9vbXA0MDItZXYvcmV2aWV3LWRpZmYtMi5tZA0ZAAADABkAAyEAGAMAAwEEGAQEIQEEGQAkHwAYBSgfAQLWACYhAf////8PAQIFAAAAAgoIBAIARwICBAMBAEcBAgIAAEcBAkEAAAACAQIAAAAAAQI="
-          }
-        ],
-        "history": [
-          {
-            "seq": 1,
-            "t_ns": 0,
-            "event_seq": 870,
-            "vpid": 1073741824,
-            "kind": "RunStart"
-          },
-          {
-            "seq": 3,
-            "t_ns": 48042,
-            "event_seq": 872,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 95,
-              "vpid": 1073741824,
-              "seq": 134
-            },
-            "vpid": 1073741824,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 4,
-            "t_ns": 603083,
-            "event_seq": 873,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 95,
-              "vpid": 1073741824,
-              "seq": 134
-            },
-            "vpid": 1073741824,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "native",
-            "redirs": []
-          },
-          {
-            "seq": 5,
-            "t_ns": 7505042,
-            "event_seq": 874,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 95,
-              "vpid": 1073741824,
-              "seq": 134
-            },
-            "vpid": 1073741824,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 7457000,
-            "pipestatus": []
-          },
-          {
-            "seq": 6,
-            "t_ns": 7576375,
-            "event_seq": 875,
-            "vpid": 1073741824,
-            "kind": "RunEnd",
-            "status": 0
-          }
-        ]
-      }
-    }
-  },
-  "readFile": {
-    "command": "cat notes1.txt",
-    "isError": false,
-    "details": {
-      "trace": {
-        "v": 1,
-        "seq": 7,
-        "status": 0,
-        "rootVpid": 1073741824,
-        "t_ns": 11676273,
-        "script": "cat notes1.txt",
-        "units": [
-          {
-            "at": 0,
-            "line": 1,
-            "bytes": 14,
-            "nodes": [
-              {
-                "k": "and_or",
-                "lo": 0,
-                "hi": 14,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 0,
-                "hi": 14,
-                "p": 0,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 0,
-                "hi": 14,
-                "p": 1,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 11596939,
-                "at": 42501,
-                "res": "native",
-                "end_ns": 11639440,
-                "end_seq": 6
-              },
-              {
-                "k": "word",
-                "lo": 0,
-                "hi": 3,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 4,
-                "hi": 14,
-                "p": 2,
-                "state": "skipped"
-              }
-            ],
-            "syntax": "AwAAAAAAAAkNY2F0bm90ZXMxLnR4dAoZAAADABkAAwoAGAMAAwEEGAQECgEEBQAAAAIEAgQCAA4BAgMBAA4BAgIAAA4BAkEAAAACAQIAAAAAAQI="
-          }
-        ],
-        "history": [
-          {
-            "seq": 1,
-            "t_ns": 0,
-            "event_seq": 0,
-            "vpid": 1073741824,
-            "kind": "RunStart"
-          },
-          {
-            "seq": 3,
-            "t_ns": 42501,
-            "event_seq": 2,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 3,
-              "vpid": 1073741824,
-              "seq": 66
-            },
-            "vpid": 1073741824,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 4,
-            "t_ns": 42501,
-            "event_seq": 3,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 3,
-              "vpid": 1073741824,
-              "seq": 66
-            },
-            "vpid": 1073741824,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "native",
-            "redirs": []
-          },
-          {
-            "seq": 5,
-            "t_ns": 7426666,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 3,
-              "vpid": 1073741824,
-              "seq": 66
-            },
-            "vpid": 1073741824,
-            "kind": "Output",
-            "text": "line 1-1\nline 1-2\nline 1-3\nline 1-4\nline 1-5\nline 1-6\nline 1-7\nline 1-8\nline 1-9\nline 1-10\nline 1-11\nline 1-12\nline 1-13\nline 1-14\nline 1-15\nline 1-16\nline 1-17\nline 1-18\nline 1-19\nline 1-20\nline 1-21\nline 1-22\nline 1-23\nline 1-24\nline 1-25\nline 1-26\nline 1-27\nline 1-28\nline 1-29\nline 1-30\nline 1-31\nline 1-32\nline 1-33\nline 1-34\nline 1-35\nline 1-36\nline 1-37\nline 1-38\nline 1-39\nline 1-40\n",
-            "fd": 1
-          },
-          {
-            "seq": 6,
-            "t_ns": 11639440,
-            "event_seq": 4,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 3,
-              "vpid": 1073741824,
-              "seq": 66
-            },
-            "vpid": 1073741824,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 11596939,
-            "pipestatus": []
-          },
-          {
-            "seq": 7,
-            "t_ns": 11676273,
-            "event_seq": 5,
-            "vpid": 1073741824,
-            "kind": "RunEnd",
-            "status": 0
-          }
-        ]
-      }
-    }
-  },
-  "echoCapture": {
-    "command": "echo $(cat notes1.txt)",
-    "isError": false,
-    "details": {
-      "trace": {
-        "v": 1,
-        "seq": 12,
-        "status": 0,
-        "rootVpid": 1073741824,
-        "t_ns": 275416,
-        "script": "echo $(cat notes1.txt)",
-        "units": [
-          {
-            "at": 0,
-            "line": 1,
-            "bytes": 22,
-            "nodes": [
-              {
-                "k": "and_or",
-                "lo": 0,
-                "hi": 22,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 0,
-                "hi": 22,
-                "p": 0,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 0,
-                "hi": 22,
-                "p": 1,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 242708,
-                "at": 29333,
-                "res": "intrinsic",
-                "end_ns": 272041,
-                "end_seq": 11
-              },
-              {
-                "k": "word",
-                "lo": 0,
-                "hi": 4,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 5,
-                "hi": 22,
-                "p": 2,
-                "state": "ok"
-              },
-              {
-                "k": "and_or",
-                "lo": 7,
-                "hi": 21,
-                "p": 4,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 7,
-                "hi": 21,
-                "p": 5,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 7,
-                "hi": 21,
-                "p": 6,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 184500,
-                "at": 53250,
-                "res": "native",
-                "end_ns": 237750,
-                "end_seq": 8
-              },
-              {
-                "k": "word",
-                "lo": 7,
-                "hi": 10,
-                "p": 7,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 11,
-                "hi": 21,
-                "p": 7,
-                "state": "skipped"
-              }
-            ],
-            "syntax": "AwAAAAAAABQfZWNob2NhdG5vdGVzMS50eHRjYXQgbm90ZXMxLnR4dBUZAAAEABkABAMAGQAHCgAYCAcDAQQYCQsKAQQFAAAAAgQCBAcHDgECAwYHDgECAgUHDgECQQAAAAMBAgAAAAABAhwAEQ4AWQAAAAcCBAIYAwAEARoYBAURAQQFAAAAAgQCBAIAFgECAwEAFgECAgAAFgECQQAAAAIBAgAAAAABAg=="
-          }
-        ],
-        "history": [
-          {
-            "seq": 1,
-            "t_ns": 0,
-            "event_seq": 6087,
-            "vpid": 1073741824,
-            "kind": "RunStart"
-          },
-          {
-            "seq": 3,
-            "t_ns": 29333,
-            "event_seq": 6089,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 449,
-              "vpid": 1073741824,
-              "seq": 1074
-            },
-            "vpid": 1073741824,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 6,
-            "t_ns": 53250,
-            "event_seq": 6092,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073742433,
-              "seq": 1075
-            },
-            "vpid": 1073742433,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 7,
-            "t_ns": 53250,
-            "event_seq": 6093,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073742433,
-              "seq": 1075
-            },
-            "vpid": 1073742433,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "native",
-            "redirs": []
-          },
-          {
-            "seq": 8,
-            "t_ns": 237750,
-            "event_seq": 6094,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073742433,
-              "seq": 1075
-            },
-            "vpid": 1073742433,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 184500,
-            "pipestatus": []
-          },
-          {
-            "seq": 9,
-            "t_ns": 262125,
-            "event_seq": 6095,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 449,
-              "vpid": 1073741824,
-              "seq": 1074
-            },
-            "vpid": 1073741824,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "intrinsic",
-            "redirs": []
-          },
-          {
-            "seq": 10,
-            "t_ns": 270958,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 449,
-              "vpid": 1073741824,
-              "seq": 1074
-            },
-            "vpid": 1073741824,
-            "kind": "Output",
-            "text": "alpha beta\n",
-            "fd": 1
-          },
-          {
-            "seq": 11,
-            "t_ns": 272041,
-            "event_seq": 6096,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 449,
-              "vpid": 1073741824,
-              "seq": 1074
-            },
-            "vpid": 1073741824,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 242708,
-            "pipestatus": []
-          },
-          {
-            "seq": 12,
-            "t_ns": 275416,
-            "event_seq": 6097,
-            "vpid": 1073741824,
-            "kind": "RunEnd",
-            "status": 0
-          }
-        ]
-      }
-    }
-  },
-  "catOfSubstitution": {
-    "command": "cat $(echo notes1.txt)",
-    "isError": false,
-    "details": {
-      "trace": {
-        "v": 1,
-        "seq": 12,
-        "status": 0,
-        "rootVpid": 1073741824,
-        "t_ns": 174875,
-        "script": "cat $(echo notes1.txt)",
-        "units": [
-          {
-            "at": 0,
-            "line": 1,
-            "bytes": 22,
-            "nodes": [
-              {
-                "k": "and_or",
-                "lo": 0,
-                "hi": 22,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 0,
-                "hi": 22,
-                "p": 0,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 0,
-                "hi": 22,
-                "p": 1,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 156750,
-                "at": 14334,
-                "res": "native",
-                "end_ns": 171084,
-                "end_seq": 11
-              },
-              {
-                "k": "word",
-                "lo": 0,
-                "hi": 3,
-                "p": 2,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 4,
-                "hi": 22,
-                "p": 2,
-                "state": "ok"
-              },
-              {
-                "k": "and_or",
-                "lo": 6,
-                "hi": 21,
-                "p": 4,
-                "state": "ok"
-              },
-              {
-                "k": "pipeline",
-                "lo": 6,
-                "hi": 21,
-                "p": 5,
-                "state": "ok"
-              },
-              {
-                "k": "simple",
-                "lo": 6,
-                "hi": 21,
-                "p": 6,
-                "state": "ok",
-                "runs": 1,
-                "st": 0,
-                "ns": 5625,
-                "at": 20500,
-                "res": "intrinsic",
-                "end_ns": 26125,
-                "end_seq": 8
-              },
-              {
-                "k": "word",
-                "lo": 6,
-                "hi": 10,
-                "p": 7,
-                "state": "skipped"
-              },
-              {
-                "k": "word",
-                "lo": 11,
-                "hi": 21,
-                "p": 7,
-                "state": "skipped"
-              }
-            ],
-            "syntax": "AwAAAAAAABQgY2F0ZWNob25vdGVzMS50eHRlY2hvIG5vdGVzMS50eHQVGQAAAwAZAAMEABkABwoAGAgGBAEEGAkLCgEEBQAAAAIEAgQHBg8BAgMGBg8BAgIFBg8BAkEAAAADAQIAAAAAAQIcABEPAFkAAAAHAgQCGAMAAwEaGAQEEgEEBQAAAAIEAgQCABYBAgMBABYBAgIAABYBAkEAAAACAQIAAAAAAQI="
-          }
-        ],
-        "history": [
-          {
-            "seq": 1,
-            "t_ns": 0,
-            "event_seq": 1,
-            "vpid": 1073741824,
-            "kind": "RunStart"
-          },
-          {
-            "seq": 3,
-            "t_ns": 14334,
-            "event_seq": 3,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 1,
-              "vpid": 1073741824,
-              "seq": 1
-            },
-            "vpid": 1073741824,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 6,
-            "t_ns": 20500,
-            "event_seq": 6,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073742433,
-              "seq": 2
-            },
-            "vpid": 1073742433,
-            "kind": "CmdStart"
-          },
-          {
-            "seq": 7,
-            "t_ns": 20500,
-            "event_seq": 7,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073742433,
-              "seq": 2
-            },
-            "vpid": 1073742433,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "intrinsic",
-            "redirs": []
-          },
-          {
-            "seq": 8,
-            "t_ns": 26125,
-            "event_seq": 8,
-            "u": 0,
-            "n": 7,
-            "command": {
-              "run": 0,
-              "vpid": 1073742433,
-              "seq": 2
-            },
-            "vpid": 1073742433,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 5625,
-            "pipestatus": []
-          },
-          {
-            "seq": 9,
-            "t_ns": 43167,
-            "event_seq": 9,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 1,
-              "vpid": 1073741824,
-              "seq": 1
-            },
-            "vpid": 1073741824,
-            "kind": "CmdExpanded",
-            "argv": [],
-            "assigns": [],
-            "resolved": "native",
-            "redirs": []
-          },
-          {
-            "seq": 10,
-            "t_ns": 137875,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 1,
-              "vpid": 1073741824,
-              "seq": 1
-            },
-            "vpid": 1073741824,
-            "kind": "Output",
-            "text": "alpha\nbeta\n",
-            "fd": 1
-          },
-          {
-            "seq": 11,
-            "t_ns": 171084,
-            "event_seq": 10,
-            "u": 0,
-            "n": 2,
-            "command": {
-              "run": 1,
-              "vpid": 1073741824,
-              "seq": 1
-            },
-            "vpid": 1073741824,
-            "kind": "CmdEnd",
-            "status": 0,
-            "dur_ns": 156750,
-            "pipestatus": []
-          },
-          {
-            "seq": 12,
-            "t_ns": 174875,
-            "event_seq": 11,
-            "vpid": 1073741824,
-            "kind": "RunEnd",
-            "status": 0
-          }
-        ]
-      }
-    }
-  }
+	"maskedGrep": {
+		"command": "cd ../../.. && grep -rn \"SessionEntry\" node_modules/@oh-my-pi/pi-coding-agent/src/index.ts | head -5",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 12,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 977416,
+				"script": "grep -rn \"SessionEntry\" node_modules/@oh-my-pi/pi-coding-agent/src/index.ts | head -5",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 85,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 85,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 85,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 75,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 1,
+								"fails": 1,
+								"ns": 733334,
+								"at": 69916,
+								"res": "native",
+								"end_ns": 803250,
+								"end_seq": 10
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 8,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 9,
+								"hi": 23,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 24,
+								"hi": 75,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "simple",
+								"lo": 78,
+								"hi": 85,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 616417,
+								"at": 339833,
+								"res": "native",
+								"end_ns": 956250,
+								"end_seq": 11
+							},
+							{
+								"k": "word",
+								"lo": 78,
+								"hi": 82,
+								"p": 7,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 83,
+								"hi": 85,
+								"p": 7,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAABRMZ3JlcC1yblNlc3Npb25FbnRyeW5vZGVfbW9kdWxlcy9Ab2gtbXktcGkvcGktY29kaW5nLWFnZW50L3NyYy9pbmRleC50c2hlYWQtNRUZAAAEABkABAMAGAMABAEEGAQFAwEEGQAHDABZAAAAAwECGAUJDgECGQATMwAYBhgzAQIFAAAABA4MBgIEAgBLAQIZAEYEABkASgIAGAhOBAEEGAlTAgEEBQAAAAIEAgQHTgcBAgMBAFUCDgICAABVAQJBAAAAAgECAAAAAAEC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 200,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 63833,
+						"event_seq": 202,
+						"u": 0,
+						"n": 1,
+						"vpid": 1073741824,
+						"kind": "Pipeline"
+					},
+					{
+						"seq": 5,
+						"t_ns": 69916,
+						"event_seq": 204,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741845,
+							"seq": 35
+						},
+						"vpid": 1073741845,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 6,
+						"t_ns": 69916,
+						"event_seq": 205,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741845,
+							"seq": 35
+						},
+						"vpid": 1073741845,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 8,
+						"t_ns": 339833,
+						"event_seq": 207,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073741846,
+							"seq": 36
+						},
+						"vpid": 1073741846,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 9,
+						"t_ns": 339833,
+						"event_seq": 208,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073741846,
+							"seq": 36
+						},
+						"vpid": 1073741846,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 10,
+						"t_ns": 803250,
+						"event_seq": 209,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741845,
+							"seq": 35
+						},
+						"vpid": 1073741845,
+						"kind": "CmdEnd",
+						"status": 1,
+						"dur_ns": 733334,
+						"pipestatus": []
+					},
+					{
+						"seq": 11,
+						"t_ns": 956250,
+						"event_seq": 210,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073741846,
+							"seq": 36
+						},
+						"vpid": 1073741846,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 616417,
+						"pipestatus": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 977416,
+						"event_seq": 211,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"listing": {
+		"command": "ls /tmp/pb54/base/src/extension",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 7,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 834584,
+				"script": "ls /tmp/pb54/base/src/extension",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 31,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 31,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 31,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 31,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 806375,
+								"at": 21584,
+								"res": "native",
+								"end_ns": 827959,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 2,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 3,
+								"hi": 31,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkebHMvdG1wL3BiNTQvYmFzZS9zcmMvZXh0ZW5zaW9uChkAAAIAGQACHAAYAwACAQQYBAMcAQQFAAAAAgQCBAIAHwECAwEAHwECAgAAHwECQQAAAAIBAgAAAAABAg=="
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 154,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 21584,
+						"event_seq": 156,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 21,
+							"vpid": 1073741824,
+							"seq": 28
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 21584,
+						"event_seq": 157,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 21,
+							"vpid": 1073741824,
+							"seq": 28
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 789375,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 21,
+							"vpid": 1073741824,
+							"seq": 28
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "agents.ts\nclient.ts\neval-prelude.ts\nindex.ts\npane-listener.ts\nparams.ts\ntern-setup.ts\ntopics\ntopics.ts\n",
+						"fd": 1
+					},
+					{
+						"seq": 6,
+						"t_ns": 827959,
+						"event_seq": 158,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 21,
+							"vpid": 1073741824,
+							"seq": 28
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 806375,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 834584,
+						"event_seq": 159,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"write": {
+		"command": "cat agent://ReviewDiff402/explanation > /tmp/omp402-ev/review-diff-2.md",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 6,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 7576375,
+				"script": "cat agent://ReviewDiff402/explanation > /tmp/omp402-ev/review-diff-2.md",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 71,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 71,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 71,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 71,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 7457000,
+								"at": 48042,
+								"res": "native",
+								"end_ns": 7505042,
+								"end_seq": 5
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 4,
+								"hi": 37,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 40,
+								"hi": 71,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAxDY2F0YWdlbnQ6Ly9SZXZpZXdEaWZmNDAyL2V4cGxhbmF0aW9uL3RtcC9vbXA0MDItZXYvcmV2aWV3LWRpZmYtMi5tZA0ZAAADABkAAyEAGAMAAwEEGAQEIQEEGQAkHwAYBSgfAQLWACYhAf////8PAQIFAAAAAgoIBAIARwICBAMBAEcBAgIAAEcBAkEAAAACAQIAAAAAAQI="
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 870,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 48042,
+						"event_seq": 872,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 95,
+							"vpid": 1073741824,
+							"seq": 134
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 603083,
+						"event_seq": 873,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 95,
+							"vpid": 1073741824,
+							"seq": 134
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 7505042,
+						"event_seq": 874,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 95,
+							"vpid": 1073741824,
+							"seq": 134
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 7457000,
+						"pipestatus": []
+					},
+					{
+						"seq": 6,
+						"t_ns": 7576375,
+						"event_seq": 875,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"readFile": {
+		"command": "cat notes1.txt",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 7,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 11676273,
+				"script": "cat notes1.txt",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 14,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 14,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 14,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 14,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 11596939,
+								"at": 42501,
+								"res": "native",
+								"end_ns": 11639440,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 4,
+								"hi": 14,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkNY2F0bm90ZXMxLnR4dAoZAAADABkAAwoAGAMAAwEEGAQECgEEBQAAAAIEAgQCAA4BAgMBAA4BAgIAAA4BAkEAAAACAQIAAAAAAQI="
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 0,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 42501,
+						"event_seq": 2,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 66
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 42501,
+						"event_seq": 3,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 66
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 7426666,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 66
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "line 1-1\nline 1-2\nline 1-3\nline 1-4\nline 1-5\nline 1-6\nline 1-7\nline 1-8\nline 1-9\nline 1-10\nline 1-11\nline 1-12\nline 1-13\nline 1-14\nline 1-15\nline 1-16\nline 1-17\nline 1-18\nline 1-19\nline 1-20\nline 1-21\nline 1-22\nline 1-23\nline 1-24\nline 1-25\nline 1-26\nline 1-27\nline 1-28\nline 1-29\nline 1-30\nline 1-31\nline 1-32\nline 1-33\nline 1-34\nline 1-35\nline 1-36\nline 1-37\nline 1-38\nline 1-39\nline 1-40\n",
+						"fd": 1
+					},
+					{
+						"seq": 6,
+						"t_ns": 11639440,
+						"event_seq": 4,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 66
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 11596939,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 11676273,
+						"event_seq": 5,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"echoCapture": {
+		"command": "echo $(cat notes1.txt)",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 12,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 275416,
+				"script": "echo $(cat notes1.txt)",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 22,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 22,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 22,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 22,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 242708,
+								"at": 29333,
+								"res": "intrinsic",
+								"end_ns": 272041,
+								"end_seq": 11
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 22,
+								"p": 2,
+								"state": "ok"
+							},
+							{
+								"k": "and_or",
+								"lo": 7,
+								"hi": 21,
+								"p": 4,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 7,
+								"hi": 21,
+								"p": 5,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 7,
+								"hi": 21,
+								"p": 6,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 184500,
+								"at": 53250,
+								"res": "native",
+								"end_ns": 237750,
+								"end_seq": 8
+							},
+							{
+								"k": "word",
+								"lo": 7,
+								"hi": 10,
+								"p": 7,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 11,
+								"hi": 21,
+								"p": 7,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAABQfZWNob2NhdG5vdGVzMS50eHRjYXQgbm90ZXMxLnR4dBUZAAAEABkABAMAGQAHCgAYCAcDAQQYCQsKAQQFAAAAAgQCBAcHDgECAwYHDgECAgUHDgECQQAAAAMBAgAAAAABAhwAEQ4AWQAAAAcCBAIYAwAEARoYBAURAQQFAAAAAgQCBAIAFgECAwEAFgECAgAAFgECQQAAAAIBAgAAAAABAg=="
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 6087,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 29333,
+						"event_seq": 6089,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 449,
+							"vpid": 1073741824,
+							"seq": 1074
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 6,
+						"t_ns": 53250,
+						"event_seq": 6092,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073742433,
+							"seq": 1075
+						},
+						"vpid": 1073742433,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 7,
+						"t_ns": 53250,
+						"event_seq": 6093,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073742433,
+							"seq": 1075
+						},
+						"vpid": 1073742433,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 8,
+						"t_ns": 237750,
+						"event_seq": 6094,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073742433,
+							"seq": 1075
+						},
+						"vpid": 1073742433,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 184500,
+						"pipestatus": []
+					},
+					{
+						"seq": 9,
+						"t_ns": 262125,
+						"event_seq": 6095,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 449,
+							"vpid": 1073741824,
+							"seq": 1074
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 10,
+						"t_ns": 270958,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 449,
+							"vpid": 1073741824,
+							"seq": 1074
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "alpha beta\n",
+						"fd": 1
+					},
+					{
+						"seq": 11,
+						"t_ns": 272041,
+						"event_seq": 6096,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 449,
+							"vpid": 1073741824,
+							"seq": 1074
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 242708,
+						"pipestatus": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 275416,
+						"event_seq": 6097,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"catOfSubstitution": {
+		"command": "cat $(echo notes1.txt)",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 12,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 174875,
+				"script": "cat $(echo notes1.txt)",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 22,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 22,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 22,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 22,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 156750,
+								"at": 14334,
+								"res": "native",
+								"end_ns": 171084,
+								"end_seq": 11
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 4,
+								"hi": 22,
+								"p": 2,
+								"state": "ok"
+							},
+							{
+								"k": "and_or",
+								"lo": 6,
+								"hi": 21,
+								"p": 4,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 6,
+								"hi": 21,
+								"p": 5,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 6,
+								"hi": 21,
+								"p": 6,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 5625,
+								"at": 20500,
+								"res": "intrinsic",
+								"end_ns": 26125,
+								"end_seq": 8
+							},
+							{
+								"k": "word",
+								"lo": 6,
+								"hi": 10,
+								"p": 7,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 11,
+								"hi": 21,
+								"p": 7,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAABQgY2F0ZWNob25vdGVzMS50eHRlY2hvIG5vdGVzMS50eHQVGQAAAwAZAAMEABkABwoAGAgGBAEEGAkLCgEEBQAAAAIEAgQHBg8BAgMGBg8BAgIFBg8BAkEAAAADAQIAAAAAAQIcABEPAFkAAAAHAgQCGAMAAwEaGAQEEgEEBQAAAAIEAgQCABYBAgMBABYBAgIAABYBAkEAAAACAQIAAAAAAQI="
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 14334,
+						"event_seq": 3,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 6,
+						"t_ns": 20500,
+						"event_seq": 6,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073742433,
+							"seq": 2
+						},
+						"vpid": 1073742433,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 7,
+						"t_ns": 20500,
+						"event_seq": 7,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073742433,
+							"seq": 2
+						},
+						"vpid": 1073742433,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 8,
+						"t_ns": 26125,
+						"event_seq": 8,
+						"u": 0,
+						"n": 7,
+						"command": {
+							"run": 0,
+							"vpid": 1073742433,
+							"seq": 2
+						},
+						"vpid": 1073742433,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 5625,
+						"pipestatus": []
+					},
+					{
+						"seq": 9,
+						"t_ns": 43167,
+						"event_seq": 9,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 10,
+						"t_ns": 137875,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "alpha\nbeta\n",
+						"fd": 1
+					},
+					{
+						"seq": 11,
+						"t_ns": 171084,
+						"event_seq": 10,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 156750,
+						"pipestatus": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 174875,
+						"event_seq": 11,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"maskedPipeShown": {
+		"command": "mkdir -p /tmp/omomp-fix-run/fx && cd /tmp/omomp-fix-run/fx && echo start; git status 2>&1 | head -n 3; echo done",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 53,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 5825833,
+				"script": "mkdir -p /tmp/omomp-fix-run/fx && cd /tmp/omomp-fix-run/fx && echo start; git status 2>&1 | head -n 3; echo done",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 30,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 0,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 0,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "brace",
+								"lo": 0,
+								"hi": 0,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 355083,
+								"at": 38583,
+								"end_ns": 393666,
+								"end_seq": 7
+							},
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 30,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 30,
+								"p": 3,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 30,
+								"p": 4,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 351333,
+								"at": 38583,
+								"res": "native",
+								"end_ns": 389916,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 5,
+								"p": 5,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 6,
+								"hi": 8,
+								"p": 5,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 9,
+								"hi": 30,
+								"p": 5,
+								"state": "skipped"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 0,
+								"p": 5,
+								"state": "ok",
+								"taken": true
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 0,
+								"p": 9,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 5250,
+								"at": 393666,
+								"res": "intrinsic",
+								"end_ns": 398916,
+								"end_seq": 11
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 0,
+								"p": 10,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAABUdbWtkaXItcC90bXAvb21vbXAtZml4LXJ1bi9meDoWGQAABQAZAAUCABgGAgUBBBgHCAIBBBkABxUAGAgLFQECBQAAAAMIBgIEBQIeAQIDBAIeAQICAwIeAQJBAAAAAgECAAAAAAECRAIAIgEBAgMBACIBAhkAHAEAGAsmAQECBQAAAAECBAomAQECQwkmAQEBAgIAACcCDAJBAAAAAgECAAAAAAEC",
+						"projection": 2
+					},
+					{
+						"at": 34,
+						"line": 1,
+						"bytes": 24,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 0,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 0,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "brace",
+								"lo": 0,
+								"hi": 0,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 20666,
+								"at": 528250,
+								"end_ns": 548916,
+								"end_seq": 19
+							},
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 24,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 24,
+								"p": 3,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 24,
+								"p": 4,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 19583,
+								"at": 528250,
+								"res": "intrinsic",
+								"end_ns": 547833,
+								"end_seq": 18
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 2,
+								"p": 5,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 3,
+								"hi": 24,
+								"p": 5,
+								"state": "skipped"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 0,
+								"p": 5,
+								"state": "ok",
+								"taken": true
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 0,
+								"p": 8,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 1875,
+								"at": 548916,
+								"res": "intrinsic",
+								"end_ns": 550791,
+								"end_seq": 23
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 0,
+								"p": 9,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAABMYY2QvdG1wL29tb21wLWZpeC1ydW4vZng6FBkAAAIAGQACFQAYBgICAQQYBwUVAQQFAAAAAgQCBAUCGAECAwQCGAECAgMCGAECQQAAAAIBAgAAAAABAkQCABwBAQIDAQAcAQIZABcBABgKIAEBAgUAAAABAgQJIAEBAkMIIAEBAQICAAAhAgwCQQAAAAIBAgAAAAABAg==",
+						"projection": 2
+					},
+					{
+						"at": 62,
+						"line": 1,
+						"bytes": 10,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 10,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 10,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 10,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 12417,
+								"at": 653708,
+								"res": "intrinsic",
+								"end_ns": 666125,
+								"end_seq": 30
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 10,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkJZWNob3N0YXJ0ChkAAAQAGQAEBQAYAwAEAQQYBAUFAQQFAAAAAgQCBAIACgECAwEACgECAgAACgECQQAAAAIBAgAAAAABAg=="
+					},
+					{
+						"at": 74,
+						"line": 1,
+						"bytes": 27,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 27,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 27,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 15,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 128,
+								"fails": 1,
+								"ns": 4838750,
+								"at": 754250,
+								"res": "external",
+								"pid": 98647,
+								"end_ns": 5593000,
+								"end_seq": 43
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 4,
+								"hi": 10,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 14,
+								"hi": 15,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "simple",
+								"lo": 18,
+								"hi": 27,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 4453458,
+								"at": 1200375,
+								"res": "native",
+								"end_ns": 5653833,
+								"end_seq": 44
+							},
+							{
+								"k": "word",
+								"lo": 18,
+								"hi": 22,
+								"p": 6,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 23,
+								"hi": 25,
+								"p": 6,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 26,
+								"hi": 27,
+								"p": 6,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAABYTZ2l0c3RhdHVzMjExaGVhZC1uMxcZAAADABkAAwYAGAMAAwEEGAQEBgEEGQAJAQAZAAoBABkACwEAGAUOAQEC1gALBAYCAQIFAAAAAg4MBAIADwICBBkADAQAGQAQAgAYBxIEAQQYCBcCAQQZABIBABgJGgEBAgUAAAADCAYCBAYSCQECAwEAGwISAgIAABsBAkEAAAACAQIAAAAAAQI="
+					},
+					{
+						"at": 103,
+						"line": 1,
+						"bytes": 9,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 9,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 9,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 9,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 11625,
+								"at": 5813000,
+								"res": "intrinsic",
+								"end_ns": 5824625,
+								"end_seq": 51
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 9,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkIZWNob2RvbmUKGQAABAAZAAQEABgDAAQBBBgEBQQBBAUAAAACBAIEAgAJAQIDAQAJAQICAAAJAQJBAAAAAgECAAAAAAEC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 984,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 38583,
+						"event_seq": 986,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 38583,
+						"event_seq": 987,
+						"segment": 0,
+						"u": 0,
+						"n": 5,
+						"command": {
+							"run": 36,
+							"vpid": 1073741824,
+							"seq": 186
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 5,
+						"t_ns": 38583,
+						"event_seq": 988,
+						"segment": 0,
+						"u": 0,
+						"n": 5,
+						"command": {
+							"run": 36,
+							"vpid": 1073741824,
+							"seq": 186
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 6,
+						"t_ns": 389916,
+						"event_seq": 989,
+						"segment": 0,
+						"u": 0,
+						"n": 5,
+						"command": {
+							"run": 36,
+							"vpid": 1073741824,
+							"seq": 186
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 351333,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 393666,
+						"event_seq": 990,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 355083,
+						"pipestatus": []
+					},
+					{
+						"seq": 8,
+						"t_ns": 394083,
+						"event_seq": 991,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "Branch",
+						"construct": "and",
+						"taken": true,
+						"status": 0
+					},
+					{
+						"seq": 9,
+						"t_ns": 393666,
+						"event_seq": 992,
+						"segment": 0,
+						"command": {
+							"run": 36,
+							"vpid": 1073741824,
+							"seq": 187
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 10,
+						"t_ns": 393666,
+						"event_seq": 993,
+						"segment": 0,
+						"command": {
+							"run": 36,
+							"vpid": 1073741824,
+							"seq": 187
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 11,
+						"t_ns": 398916,
+						"event_seq": 994,
+						"segment": 0,
+						"command": {
+							"run": 36,
+							"vpid": 1073741824,
+							"seq": 187
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 5250,
+						"pipestatus": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 402125,
+						"event_seq": 995,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 13,
+						"t_ns": 514125,
+						"event_seq": 996,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 15,
+						"t_ns": 528250,
+						"event_seq": 998,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 16,
+						"t_ns": 528250,
+						"event_seq": 999,
+						"segment": 1,
+						"u": 1,
+						"n": 5,
+						"command": {
+							"run": 37,
+							"vpid": 1073741824,
+							"seq": 188
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 17,
+						"t_ns": 528250,
+						"event_seq": 1000,
+						"segment": 1,
+						"u": 1,
+						"n": 5,
+						"command": {
+							"run": 37,
+							"vpid": 1073741824,
+							"seq": 188
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 18,
+						"t_ns": 547833,
+						"event_seq": 1001,
+						"segment": 1,
+						"u": 1,
+						"n": 5,
+						"command": {
+							"run": 37,
+							"vpid": 1073741824,
+							"seq": 188
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 19583,
+						"pipestatus": []
+					},
+					{
+						"seq": 19,
+						"t_ns": 548916,
+						"event_seq": 1002,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 20666,
+						"pipestatus": []
+					},
+					{
+						"seq": 20,
+						"t_ns": 549250,
+						"event_seq": 1003,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "Branch",
+						"construct": "and",
+						"taken": true,
+						"status": 0
+					},
+					{
+						"seq": 21,
+						"t_ns": 548916,
+						"event_seq": 1004,
+						"segment": 1,
+						"command": {
+							"run": 37,
+							"vpid": 1073741824,
+							"seq": 189
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 22,
+						"t_ns": 548916,
+						"event_seq": 1005,
+						"segment": 1,
+						"command": {
+							"run": 37,
+							"vpid": 1073741824,
+							"seq": 189
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 23,
+						"t_ns": 550791,
+						"event_seq": 1006,
+						"segment": 1,
+						"command": {
+							"run": 37,
+							"vpid": 1073741824,
+							"seq": 189
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 1875,
+						"pipestatus": []
+					},
+					{
+						"seq": 24,
+						"t_ns": 551791,
+						"event_seq": 1007,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 25,
+						"t_ns": 642250,
+						"event_seq": 1008,
+						"segment": 2,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 27,
+						"t_ns": 653708,
+						"event_seq": 1010,
+						"segment": 2,
+						"u": 2,
+						"n": 2,
+						"command": {
+							"run": 38,
+							"vpid": 1073741824,
+							"seq": 190
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 28,
+						"t_ns": 653708,
+						"event_seq": 1011,
+						"segment": 2,
+						"u": 2,
+						"n": 2,
+						"command": {
+							"run": 38,
+							"vpid": 1073741824,
+							"seq": 190
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 29,
+						"t_ns": 664916,
+						"segment": 2,
+						"u": 2,
+						"n": 2,
+						"command": {
+							"run": 38,
+							"vpid": 1073741824,
+							"seq": 190
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "start\n",
+						"fd": 1
+					},
+					{
+						"seq": 30,
+						"t_ns": 666125,
+						"event_seq": 1012,
+						"segment": 2,
+						"u": 2,
+						"n": 2,
+						"command": {
+							"run": 38,
+							"vpid": 1073741824,
+							"seq": 190
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 12417,
+						"pipestatus": []
+					},
+					{
+						"seq": 31,
+						"t_ns": 667291,
+						"event_seq": 1013,
+						"segment": 2,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 32,
+						"t_ns": 735000,
+						"event_seq": 1014,
+						"segment": 3,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 34,
+						"t_ns": 751375,
+						"event_seq": 1016,
+						"segment": 3,
+						"u": 3,
+						"n": 1,
+						"vpid": 1073741824,
+						"kind": "Pipeline"
+					},
+					{
+						"seq": 36,
+						"t_ns": 754250,
+						"event_seq": 1018,
+						"segment": 3,
+						"u": 3,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741878,
+							"seq": 191
+						},
+						"vpid": 1073741878,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 37,
+						"t_ns": 767125,
+						"event_seq": 1019,
+						"segment": 3,
+						"u": 3,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741878,
+							"seq": 191
+						},
+						"vpid": 1073741878,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "external",
+						"redirs": []
+					},
+					{
+						"seq": 38,
+						"t_ns": 1190875,
+						"event_seq": 1020,
+						"segment": 3,
+						"u": 3,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741878,
+							"seq": 191
+						},
+						"vpid": 1073741878,
+						"kind": "Spawn",
+						"pid": 98647,
+						"argv": [
+							"git",
+							"status"
+						]
+					},
+					{
+						"seq": 40,
+						"t_ns": 1200375,
+						"event_seq": 1022,
+						"segment": 3,
+						"u": 3,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741879,
+							"seq": 192
+						},
+						"vpid": 1073741879,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 41,
+						"t_ns": 1200375,
+						"event_seq": 1023,
+						"segment": 3,
+						"u": 3,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741879,
+							"seq": 192
+						},
+						"vpid": 1073741879,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 42,
+						"t_ns": 5242166,
+						"segment": 3,
+						"u": 3,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741879,
+							"seq": 192
+						},
+						"vpid": 1073741879,
+						"kind": "Output",
+						"text": "fatal: not a git repository (or any of the parent directories): .git\n",
+						"fd": 1
+					},
+					{
+						"seq": 43,
+						"t_ns": 5593000,
+						"event_seq": 1024,
+						"segment": 3,
+						"u": 3,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741878,
+							"seq": 191
+						},
+						"vpid": 1073741878,
+						"kind": "CmdEnd",
+						"status": 128,
+						"dur_ns": 4838750,
+						"pipestatus": []
+					},
+					{
+						"seq": 44,
+						"t_ns": 5653833,
+						"event_seq": 1025,
+						"segment": 3,
+						"u": 3,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741879,
+							"seq": 192
+						},
+						"vpid": 1073741879,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 4453458,
+						"pipestatus": []
+					},
+					{
+						"seq": 45,
+						"t_ns": 5660083,
+						"event_seq": 1026,
+						"segment": 3,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 46,
+						"t_ns": 5799791,
+						"event_seq": 1027,
+						"segment": 4,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 48,
+						"t_ns": 5813000,
+						"event_seq": 1029,
+						"segment": 4,
+						"u": 4,
+						"n": 2,
+						"command": {
+							"run": 40,
+							"vpid": 1073741824,
+							"seq": 193
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 49,
+						"t_ns": 5813000,
+						"event_seq": 1030,
+						"segment": 4,
+						"u": 4,
+						"n": 2,
+						"command": {
+							"run": 40,
+							"vpid": 1073741824,
+							"seq": 193
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 50,
+						"t_ns": 5824166,
+						"segment": 4,
+						"u": 4,
+						"n": 2,
+						"command": {
+							"run": 40,
+							"vpid": 1073741824,
+							"seq": 193
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "done\n",
+						"fd": 1
+					},
+					{
+						"seq": 51,
+						"t_ns": 5824625,
+						"event_seq": 1031,
+						"segment": 4,
+						"u": 4,
+						"n": 2,
+						"command": {
+							"run": 40,
+							"vpid": 1073741824,
+							"seq": 193
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 11625,
+						"pipestatus": []
+					},
+					{
+						"seq": 52,
+						"t_ns": 5825833,
+						"event_seq": 1032,
+						"segment": 4,
+						"logicalEnd": true,
+						"logicalStatus": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"maskedPipeIntoFunction": {
+		"command": "cd /tmp/omomp-fix-run/fx && f() { grep -v noise; }; echo start; git status 2>&1 | f; echo done",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 30,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 6123167,
+				"script": "f() { grep -v noise; }; echo start; git status 2>&1 | f; echo done",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 66,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 22,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 22,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "func_def",
+								"lo": 0,
+								"hi": 22,
+								"p": 1,
+								"state": "ok"
+							},
+							{
+								"k": "brace",
+								"lo": 4,
+								"hi": 22,
+								"p": 2,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 5148375,
+								"at": 940083,
+								"end_ns": 6088458,
+								"end_seq": 23
+							},
+							{
+								"k": "and_or",
+								"lo": 6,
+								"hi": 19,
+								"p": 3,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 6,
+								"hi": 19,
+								"p": 4,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 6,
+								"hi": 19,
+								"p": 5,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 5145459,
+								"at": 940083,
+								"res": "native",
+								"end_ns": 6085542,
+								"end_seq": 22
+							},
+							{
+								"k": "word",
+								"lo": 6,
+								"hi": 10,
+								"p": 6,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 11,
+								"hi": 13,
+								"p": 6,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 14,
+								"hi": 19,
+								"p": 6,
+								"state": "skipped"
+							},
+							{
+								"k": "and_or",
+								"lo": 24,
+								"hi": 34,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 24,
+								"hi": 34,
+								"p": 10,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 24,
+								"hi": 34,
+								"p": 11,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 18375,
+								"at": 68292,
+								"res": "intrinsic",
+								"end_ns": 86667,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 24,
+								"hi": 28,
+								"p": 12,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 29,
+								"hi": 34,
+								"p": 12,
+								"state": "skipped"
+							},
+							{
+								"k": "and_or",
+								"lo": 36,
+								"hi": 55,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 36,
+								"hi": 55,
+								"p": 15,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 36,
+								"hi": 51,
+								"p": 16,
+								"state": "fail",
+								"runs": 1,
+								"st": 128,
+								"fails": 1,
+								"ns": 5898958,
+								"at": 111917,
+								"res": "external",
+								"pid": 98709,
+								"end_ns": 6010875,
+								"end_seq": 21
+							},
+							{
+								"k": "word",
+								"lo": 36,
+								"hi": 39,
+								"p": 17,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 40,
+								"hi": 46,
+								"p": 17,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 50,
+								"hi": 51,
+								"p": 17,
+								"state": "skipped"
+							},
+							{
+								"k": "simple",
+								"lo": 54,
+								"hi": 55,
+								"p": 16,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 5471292,
+								"at": 626333,
+								"res": "function",
+								"end_ns": 6097625,
+								"end_seq": 25
+							},
+							{
+								"k": "word",
+								"lo": 54,
+								"hi": 55,
+								"p": 21,
+								"state": "skipped"
+							},
+							{
+								"k": "and_or",
+								"lo": 57,
+								"hi": 66,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 57,
+								"hi": 66,
+								"p": 23,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 57,
+								"hi": 66,
+								"p": 24,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 16125,
+								"at": 6103875,
+								"res": "intrinsic",
+								"end_ns": 6120000,
+								"end_seq": 29
+							},
+							{
+								"k": "word",
+								"lo": 57,
+								"hi": 61,
+								"p": 25,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 62,
+								"hi": 66,
+								"p": 25,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAADgrZmdyZXAtdm5vaXNlZmVjaG9zdGFydGdpdHN0YXR1czIxMWZlY2hvZG9uZTkZAAABABkAAQQAGQAFAgAYBwYEAQQYCAsCAQQZAAcFABgJDgUBAgUAAAADCAYCBAYGDQECAwUGDQECAgQGDQECAQAAAAECAAAAAAECRAMEEgEBAhwADAEADQAAAAIEAkQCABYLAQIDAQAWAQICAAAWAQIBAAAAAQIZAA0EABkAEQUAGA0YBAEEGA4dBQEEBQAAAAIEAgQMGAoBAgMLGAoBAgIKGAoBAgEAAAABAhkAFgMAGQAZBgAYEiQDAQQYEygGAQQZAB8BABkAIAEAGQAhAQAYFDIBAQLWAC8EBgIBAgUAAAACDgwEESQPAgIEGQAiAQAYFjYBAQIFAAAAAQIEFTYBAQIDECQTAgoCAg8kEwECAQAAAAECGQAjBAAZACcEABgaOQQBBBgbPgQBBAUAAAACBAIEGTkJAQIDGDkJAQICFzkJAQJBAAAAAgECAAAAAARKOBQC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 68292,
+						"event_seq": 3,
+						"u": 0,
+						"n": 12,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 68292,
+						"event_seq": 4,
+						"u": 0,
+						"n": 12,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 85583,
+						"u": 0,
+						"n": 12,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "start\n",
+						"fd": 1
+					},
+					{
+						"seq": 6,
+						"t_ns": 86667,
+						"event_seq": 5,
+						"u": 0,
+						"n": 12,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 18375,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 93833,
+						"event_seq": 6,
+						"u": 0,
+						"n": 16,
+						"vpid": 1073741824,
+						"kind": "Pipeline"
+					},
+					{
+						"seq": 9,
+						"t_ns": 111917,
+						"event_seq": 8,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 0,
+							"vpid": 1073741880,
+							"seq": 2
+						},
+						"vpid": 1073741880,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 10,
+						"t_ns": 119167,
+						"event_seq": 9,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 0,
+							"vpid": 1073741880,
+							"seq": 2
+						},
+						"vpid": 1073741880,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "external",
+						"redirs": []
+					},
+					{
+						"seq": 11,
+						"t_ns": 605667,
+						"event_seq": 10,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 0,
+							"vpid": 1073741880,
+							"seq": 2
+						},
+						"vpid": 1073741880,
+						"kind": "Spawn",
+						"pid": 98709,
+						"argv": [
+							"git",
+							"status"
+						]
+					},
+					{
+						"seq": 13,
+						"t_ns": 626333,
+						"event_seq": 12,
+						"u": 0,
+						"n": 21,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 3
+						},
+						"vpid": 1073741881,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 14,
+						"t_ns": 626333,
+						"event_seq": 13,
+						"u": 0,
+						"n": 21,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 3
+						},
+						"vpid": 1073741881,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "function",
+						"redirs": []
+					},
+					{
+						"seq": 16,
+						"t_ns": 940083,
+						"event_seq": 15,
+						"u": 0,
+						"n": 21,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 3
+						},
+						"vpid": 1073741881,
+						"kind": "FuncEnter",
+						"name": "f",
+						"argv": []
+					},
+					{
+						"seq": 17,
+						"t_ns": 940083,
+						"event_seq": 16,
+						"u": 0,
+						"n": 3,
+						"vpid": 1073741881,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 18,
+						"t_ns": 940083,
+						"event_seq": 17,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 4
+						},
+						"vpid": 1073741881,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 19,
+						"t_ns": 940083,
+						"event_seq": 18,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 4
+						},
+						"vpid": 1073741881,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 20,
+						"t_ns": 5707625,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 4
+						},
+						"vpid": 1073741881,
+						"kind": "Output",
+						"text": "fatal: not a git repository (or any of the parent directories): .git\n",
+						"fd": 1
+					},
+					{
+						"seq": 21,
+						"t_ns": 6010875,
+						"event_seq": 19,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 0,
+							"vpid": 1073741880,
+							"seq": 2
+						},
+						"vpid": 1073741880,
+						"kind": "CmdEnd",
+						"status": 128,
+						"dur_ns": 5898958,
+						"pipestatus": []
+					},
+					{
+						"seq": 22,
+						"t_ns": 6085542,
+						"event_seq": 20,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 4
+						},
+						"vpid": 1073741881,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 5145459,
+						"pipestatus": []
+					},
+					{
+						"seq": 23,
+						"t_ns": 6088458,
+						"event_seq": 21,
+						"u": 0,
+						"n": 3,
+						"vpid": 1073741881,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 5148375,
+						"pipestatus": []
+					},
+					{
+						"seq": 24,
+						"t_ns": 6088458,
+						"event_seq": 22,
+						"u": 0,
+						"n": 21,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 3
+						},
+						"vpid": 1073741881,
+						"kind": "FuncExit",
+						"name": "f",
+						"status": 0
+					},
+					{
+						"seq": 25,
+						"t_ns": 6097625,
+						"event_seq": 23,
+						"u": 0,
+						"n": 21,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 3
+						},
+						"vpid": 1073741881,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 5471292,
+						"pipestatus": []
+					},
+					{
+						"seq": 26,
+						"t_ns": 6103875,
+						"event_seq": 24,
+						"u": 0,
+						"n": 25,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 27,
+						"t_ns": 6103875,
+						"event_seq": 25,
+						"u": 0,
+						"n": 25,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 28,
+						"t_ns": 6119083,
+						"u": 0,
+						"n": 25,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "done\n",
+						"fd": 1
+					},
+					{
+						"seq": 29,
+						"t_ns": 6120000,
+						"event_seq": 26,
+						"u": 0,
+						"n": 25,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 16125,
+						"pipestatus": []
+					},
+					{
+						"seq": 30,
+						"t_ns": 6123167,
+						"event_seq": 27,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"failedLastStep": {
+		"command": "cd /tmp/omomp-fix-run/fx && echo start; git status 2>/dev/null",
+		"isError": true,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 15,
+				"status": 128,
+				"rootVpid": 1073741824,
+				"t_ns": 4862958,
+				"script": "echo start; git status 2>/dev/null",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 10,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 10,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 10,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 10,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 10916,
+								"at": 9250,
+								"res": "intrinsic",
+								"end_ns": 20166,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 10,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkJZWNob3N0YXJ0ChkAAAQAGQAEBQAYAwAEAQQYBAUFAQQFAAAAAgQCBAIACgECAwEACgECAgAACgECQQAAAAIBAgAAAAABAg=="
+					},
+					{
+						"at": 12,
+						"line": 1,
+						"bytes": 22,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 22,
+								"state": "fail"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 22,
+								"p": 0,
+								"state": "fail"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 22,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 128,
+								"fails": 1,
+								"ns": 4763417,
+								"at": 90666,
+								"res": "external",
+								"pid": 98707,
+								"end_ns": 4854083,
+								"end_seq": 13
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 4,
+								"hi": 10,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 13,
+								"hi": 22,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAA0TZ2l0c3RhdHVzMi9kZXYvbnVsbA4ZAAADABkAAwYAGAMAAwEEGAQEBgEEGQAJAQAZAAoJABgFDQkBAtYACwsBAgECBQAAAAIMCgQCABYCAgQDAQAWAQICAAAWAQJBAAAAAgECAAAAAAEC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 1,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 9250,
+						"event_seq": 3,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 9250,
+						"event_seq": 4,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 19500,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "start\n",
+						"fd": 1
+					},
+					{
+						"seq": 6,
+						"t_ns": 20166,
+						"event_seq": 5,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 10916,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 21708,
+						"event_seq": 6,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 8,
+						"t_ns": 84875,
+						"event_seq": 7,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 10,
+						"t_ns": 90666,
+						"event_seq": 9,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 11,
+						"t_ns": 138541,
+						"event_seq": 10,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "external",
+						"redirs": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 447666,
+						"event_seq": 11,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "Spawn",
+						"pid": 98707,
+						"argv": [
+							"git",
+							"status"
+						]
+					},
+					{
+						"seq": 13,
+						"t_ns": 4854083,
+						"event_seq": 12,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 128,
+						"dur_ns": 4763417,
+						"pipestatus": []
+					},
+					{
+						"seq": 14,
+						"t_ns": 4862958,
+						"event_seq": 13,
+						"segment": 1,
+						"logicalEnd": true,
+						"logicalStatus": 128,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 128
+					}
+				]
+			}
+		}
+	},
+	"maskedMiddleStep": {
+		"command": "cd /tmp/omomp-fix-run/fx && git status 2>/dev/null; echo done",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 15,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 4739333,
+				"script": "git status 2>/dev/null; echo done",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 22,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 22,
+								"state": "fail"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 22,
+								"p": 0,
+								"state": "fail"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 22,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 128,
+								"fails": 1,
+								"ns": 4485042,
+								"at": 6083,
+								"res": "external",
+								"pid": 98708,
+								"end_ns": 4491125,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 4,
+								"hi": 10,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 13,
+								"hi": 22,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAA0TZ2l0c3RhdHVzMi9kZXYvbnVsbA4ZAAADABkAAwYAGAMAAwEEGAQEBgEEGQAJAQAZAAoJABgFDQkBAtYACwsBAgECBQAAAAIMCgQCABYCAgQDAQAWAQICAAAWAQJBAAAAAgECAAAAAAEC"
+					},
+					{
+						"at": 24,
+						"line": 1,
+						"bytes": 9,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 9,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 9,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 9,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 15959,
+								"at": 4721333,
+								"res": "intrinsic",
+								"end_ns": 4737292,
+								"end_seq": 13
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 9,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkIZWNob2RvbmUKGQAABAAZAAQEABgDAAQBBBgEBQQBBAUAAAACBAIEAgAJAQIDAQAJAQICAAAJAQJBAAAAAgECAAAAAAEC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 1,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 6083,
+						"event_seq": 3,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 43083,
+						"event_seq": 4,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "external",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 273000,
+						"event_seq": 5,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "Spawn",
+						"pid": 98708,
+						"argv": [
+							"git",
+							"status"
+						]
+					},
+					{
+						"seq": 6,
+						"t_ns": 4491125,
+						"event_seq": 6,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 1,
+							"vpid": 1073741824,
+							"seq": 1
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 128,
+						"dur_ns": 4485042,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 4496417,
+						"event_seq": 7,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 128
+					},
+					{
+						"seq": 8,
+						"t_ns": 4689042,
+						"event_seq": 8,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 10,
+						"t_ns": 4721333,
+						"event_seq": 10,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 11,
+						"t_ns": 4721333,
+						"event_seq": 11,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 4736500,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "done\n",
+						"fd": 1
+					},
+					{
+						"seq": 13,
+						"t_ns": 4737292,
+						"event_seq": 12,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 2,
+							"vpid": 1073741824,
+							"seq": 2
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 15959,
+						"pipestatus": []
+					},
+					{
+						"seq": 14,
+						"t_ns": 4739333,
+						"event_seq": 13,
+						"segment": 1,
+						"logicalEnd": true,
+						"logicalStatus": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"sigpipeUpstream": {
+		"command": "cd /tmp/omomp-fix-run/fx && yes | head -n 1; echo done",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 21,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 716625,
+				"script": "yes | head -n 1; echo done",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 15,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 15,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 15,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 3,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 141,
+								"fails": 1,
+								"ns": 534084,
+								"at": 52166,
+								"res": "native",
+								"end_ns": 586250,
+								"end_seq": 12
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "simple",
+								"lo": 6,
+								"hi": 15,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 160708,
+								"at": 350458,
+								"res": "native",
+								"end_ns": 511166,
+								"end_seq": 11
+							},
+							{
+								"k": "word",
+								"lo": 6,
+								"hi": 10,
+								"p": 4,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 11,
+								"hi": 13,
+								"p": 4,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 14,
+								"hi": 15,
+								"p": 4,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAA8KeWVzaGVhZC1uMRAZAAADABgDAAMBAgUAAAABAgQCAAMBAhkAAwQAGQAHAgAYBQYEAQQYBgsCAQQZAAkBABgHDgEBAgUAAAADCAYCBAQGCQECAwEADwISAgIAAA8BAkEAAAACAQIAAAAAAQI="
+					},
+					{
+						"at": 17,
+						"line": 1,
+						"bytes": 9,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 9,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 9,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 9,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 6416,
+								"at": 709250,
+								"res": "intrinsic",
+								"end_ns": 715666,
+								"end_seq": 19
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 9,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkIZWNob2RvbmUKGQAABAAZAAQEABgDAAQBBBgEBQQBBAUAAAACBAIEAgAJAQIDAQAJAQICAAAJAQJBAAAAAgECAAAAAAEC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 1033,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 47750,
+						"event_seq": 1035,
+						"segment": 0,
+						"u": 0,
+						"n": 1,
+						"vpid": 1073741824,
+						"kind": "Pipeline"
+					},
+					{
+						"seq": 5,
+						"t_ns": 52166,
+						"event_seq": 1037,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741880,
+							"seq": 194
+						},
+						"vpid": 1073741880,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 6,
+						"t_ns": 52166,
+						"event_seq": 1038,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741880,
+							"seq": 194
+						},
+						"vpid": 1073741880,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 8,
+						"t_ns": 350458,
+						"event_seq": 1040,
+						"segment": 0,
+						"u": 0,
+						"n": 4,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 195
+						},
+						"vpid": 1073741881,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 9,
+						"t_ns": 350458,
+						"event_seq": 1041,
+						"segment": 0,
+						"u": 0,
+						"n": 4,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 195
+						},
+						"vpid": 1073741881,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 10,
+						"t_ns": 487708,
+						"segment": 0,
+						"u": 0,
+						"n": 4,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 195
+						},
+						"vpid": 1073741881,
+						"kind": "Output",
+						"text": "y\n",
+						"fd": 1
+					},
+					{
+						"seq": 11,
+						"t_ns": 511166,
+						"event_seq": 1042,
+						"segment": 0,
+						"u": 0,
+						"n": 4,
+						"command": {
+							"run": 0,
+							"vpid": 1073741881,
+							"seq": 195
+						},
+						"vpid": 1073741881,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 160708,
+						"pipestatus": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 586250,
+						"event_seq": 1043,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741880,
+							"seq": 194
+						},
+						"vpid": 1073741880,
+						"kind": "CmdEnd",
+						"status": 141,
+						"dur_ns": 534084,
+						"pipestatus": []
+					},
+					{
+						"seq": 13,
+						"t_ns": 595291,
+						"event_seq": 1044,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 14,
+						"t_ns": 704875,
+						"event_seq": 1045,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 16,
+						"t_ns": 709250,
+						"event_seq": 1047,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 42,
+							"vpid": 1073741824,
+							"seq": 196
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 17,
+						"t_ns": 709250,
+						"event_seq": 1048,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 42,
+							"vpid": 1073741824,
+							"seq": 196
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 18,
+						"t_ns": 715375,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 42,
+							"vpid": 1073741824,
+							"seq": 196
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "done\n",
+						"fd": 1
+					},
+					{
+						"seq": 19,
+						"t_ns": 715666,
+						"event_seq": 1049,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 42,
+							"vpid": 1073741824,
+							"seq": 196
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 6416,
+						"pipestatus": []
+					},
+					{
+						"seq": 20,
+						"t_ns": 716625,
+						"event_seq": 1050,
+						"segment": 1,
+						"logicalEnd": true,
+						"logicalStatus": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"failedCallMiddleStep": {
+		"command": "cd /tmp/omomp-fix-run/fx && git status 2>/dev/null; echo done; false",
+		"isError": true,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 21,
+				"status": 1,
+				"rootVpid": 1073741824,
+				"t_ns": 6711458,
+				"script": "git status 2>/dev/null; echo done; false",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 22,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 22,
+								"state": "fail"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 22,
+								"p": 0,
+								"state": "fail"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 22,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 128,
+								"fails": 1,
+								"ns": 5896708,
+								"at": 50125,
+								"res": "external",
+								"pid": 99921,
+								"end_ns": 5946833,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 4,
+								"hi": 10,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 13,
+								"hi": 22,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAA0TZ2l0c3RhdHVzMi9kZXYvbnVsbA4ZAAADABkAAwYAGAMAAwEEGAQEBgEEGQAJAQAZAAoJABgFDQkBAtYACwsBAgECBQAAAAIMCgQCABYCAgQDAQAWAQICAAAWAQJBAAAAAgECAAAAAAEC"
+					},
+					{
+						"at": 24,
+						"line": 1,
+						"bytes": 9,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 9,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 9,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 9,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 27833,
+								"at": 6279625,
+								"res": "intrinsic",
+								"end_ns": 6307458,
+								"end_seq": 13
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 9,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkIZWNob2RvbmUKGQAABAAZAAQEABgDAAQBBBgEBQQBBAUAAAACBAIEAgAJAQIDAQAJAQICAAAJAQJBAAAAAgECAAAAAAEC"
+					},
+					{
+						"at": 35,
+						"line": 1,
+						"bytes": 5,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 5,
+								"state": "fail"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 5,
+								"p": 0,
+								"state": "fail"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 5,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 1,
+								"fails": 1,
+								"ns": 9458,
+								"at": 6699083,
+								"res": "intrinsic",
+								"end_ns": 6708541,
+								"end_seq": 19
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 5,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAcFZmFsc2UIGQAABQAYAwAFAQIFAAAAAQIEAgAFAQIDAQAFAQICAAAFAQJBAAAAAgECAAAAAAEC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 1101,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 50125,
+						"event_seq": 1103,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 47,
+							"vpid": 1073741824,
+							"seq": 205
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 217291,
+						"event_seq": 1104,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 47,
+							"vpid": 1073741824,
+							"seq": 205
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "external",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 998541,
+						"event_seq": 1105,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 47,
+							"vpid": 1073741824,
+							"seq": 205
+						},
+						"vpid": 1073741824,
+						"kind": "Spawn",
+						"pid": 99921,
+						"argv": [
+							"git",
+							"status"
+						]
+					},
+					{
+						"seq": 6,
+						"t_ns": 5946833,
+						"event_seq": 1106,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 47,
+							"vpid": 1073741824,
+							"seq": 205
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 128,
+						"dur_ns": 5896708,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 5966250,
+						"event_seq": 1107,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 128
+					},
+					{
+						"seq": 8,
+						"t_ns": 6253083,
+						"event_seq": 1108,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 10,
+						"t_ns": 6279625,
+						"event_seq": 1110,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 48,
+							"vpid": 1073741824,
+							"seq": 206
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 11,
+						"t_ns": 6279625,
+						"event_seq": 1111,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 48,
+							"vpid": 1073741824,
+							"seq": 206
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 6306041,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 48,
+							"vpid": 1073741824,
+							"seq": 206
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "done\n",
+						"fd": 1
+					},
+					{
+						"seq": 13,
+						"t_ns": 6307458,
+						"event_seq": 1112,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 48,
+							"vpid": 1073741824,
+							"seq": 206
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 27833,
+						"pipestatus": []
+					},
+					{
+						"seq": 14,
+						"t_ns": 6310916,
+						"event_seq": 1113,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 15,
+						"t_ns": 6670708,
+						"event_seq": 1114,
+						"segment": 2,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 17,
+						"t_ns": 6699083,
+						"event_seq": 1116,
+						"segment": 2,
+						"u": 2,
+						"n": 2,
+						"command": {
+							"run": 49,
+							"vpid": 1073741824,
+							"seq": 207
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 18,
+						"t_ns": 6699083,
+						"event_seq": 1117,
+						"segment": 2,
+						"u": 2,
+						"n": 2,
+						"command": {
+							"run": 49,
+							"vpid": 1073741824,
+							"seq": 207
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 19,
+						"t_ns": 6708541,
+						"event_seq": 1118,
+						"segment": 2,
+						"u": 2,
+						"n": 2,
+						"command": {
+							"run": 49,
+							"vpid": 1073741824,
+							"seq": 207
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 1,
+						"dur_ns": 9458,
+						"pipestatus": []
+					},
+					{
+						"seq": 20,
+						"t_ns": 6711458,
+						"event_seq": 1119,
+						"segment": 2,
+						"logicalEnd": true,
+						"logicalStatus": 1,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 1
+					}
+				]
+			}
+		}
+	},
+	"sigpipeUpstreamSilent": {
+		"command": "yes | head -n 1 >/dev/null; echo done",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 20,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 21561292,
+				"script": "yes | head -n 1 >/dev/null; echo done",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 26,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 26,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 26,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 3,
+								"p": 1,
+								"state": "fail",
+								"runs": 1,
+								"st": 141,
+								"fails": 1,
+								"ns": 18957417,
+								"at": 689333,
+								"argv": [
+									"yes"
+								],
+								"res": "native",
+								"end_ns": 19646750,
+								"end_seq": 11
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 3,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "simple",
+								"lo": 6,
+								"hi": 26,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 10065334,
+								"at": 9195458,
+								"argv": [
+									"head",
+									"-n",
+									"1"
+								],
+								"res": "native",
+								"end_ns": 19260792,
+								"end_seq": 10
+							},
+							{
+								"k": "word",
+								"lo": 6,
+								"hi": 10,
+								"p": 4,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 11,
+								"hi": 13,
+								"p": 4,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 14,
+								"hi": 15,
+								"p": 4,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 17,
+								"hi": 26,
+								"p": 4,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAABITeWVzaGVhZC1uMS9kZXYvbnVsbBMZAAADABgDAAMBAgUAAAABAgQCAAMBAhkAAwQAGQAHAgAYBQYEAQQYBgsCAQQZAAkBABgHDgEBAhkACgkAGAgRCQEC1gAQCgH/////DwECBQAAAAMODAgEBAYUAgIEAwEAGgIYAgIAABoBAkEAAAACAQIAAAAAAQI="
+					},
+					{
+						"at": 28,
+						"line": 1,
+						"bytes": 9,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 9,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 9,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 0,
+								"hi": 9,
+								"p": 1,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 776208,
+								"at": 20777250,
+								"argv": [
+									"echo",
+									"done"
+								],
+								"res": "intrinsic",
+								"end_ns": 21553458,
+								"end_seq": 18
+							},
+							{
+								"k": "word",
+								"lo": 0,
+								"hi": 4,
+								"p": 2,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 5,
+								"hi": 9,
+								"p": 2,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAAAkIZWNob2RvbmUKGQAABAAZAAQEABgDAAQBBBgEBQQBBAUAAAACBAIEAgAJAQIDAQAJAQICAAAJAQJBAAAAAgECAAAAAAEC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 0,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 672083,
+						"event_seq": 2,
+						"segment": 0,
+						"u": 0,
+						"n": 1,
+						"vpid": 1073741824,
+						"kind": "Pipeline"
+					},
+					{
+						"seq": 5,
+						"t_ns": 689333,
+						"event_seq": 4,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741825,
+							"seq": 2
+						},
+						"vpid": 1073741825,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 6,
+						"t_ns": 689333,
+						"event_seq": 5,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741825,
+							"seq": 2
+						},
+						"vpid": 1073741825,
+						"kind": "CmdExpanded",
+						"argv": [
+							"yes"
+						],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 8,
+						"t_ns": 9195458,
+						"event_seq": 7,
+						"segment": 0,
+						"u": 0,
+						"n": 4,
+						"command": {
+							"run": 0,
+							"vpid": 1073741826,
+							"seq": 3
+						},
+						"vpid": 1073741826,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 9,
+						"t_ns": 12092625,
+						"event_seq": 8,
+						"segment": 0,
+						"u": 0,
+						"n": 4,
+						"command": {
+							"run": 0,
+							"vpid": 1073741826,
+							"seq": 3
+						},
+						"vpid": 1073741826,
+						"kind": "CmdExpanded",
+						"argv": [
+							"head",
+							"-n",
+							"1"
+						],
+						"assigns": [],
+						"resolved": "native",
+						"redirs": []
+					},
+					{
+						"seq": 10,
+						"t_ns": 19260792,
+						"event_seq": 9,
+						"segment": 0,
+						"u": 0,
+						"n": 4,
+						"command": {
+							"run": 0,
+							"vpid": 1073741826,
+							"seq": 3
+						},
+						"vpid": 1073741826,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 10065334,
+						"pipestatus": []
+					},
+					{
+						"seq": 11,
+						"t_ns": 19646750,
+						"event_seq": 10,
+						"segment": 0,
+						"u": 0,
+						"n": 2,
+						"command": {
+							"run": 0,
+							"vpid": 1073741825,
+							"seq": 2
+						},
+						"vpid": 1073741825,
+						"kind": "CmdEnd",
+						"status": 141,
+						"dur_ns": 18957417,
+						"pipestatus": []
+					},
+					{
+						"seq": 12,
+						"t_ns": 19662708,
+						"event_seq": 11,
+						"segment": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					},
+					{
+						"seq": 13,
+						"t_ns": 20715750,
+						"event_seq": 12,
+						"segment": 1,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 15,
+						"t_ns": 20777250,
+						"event_seq": 14,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 4
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 16,
+						"t_ns": 20777250,
+						"event_seq": 15,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 4
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [
+							"echo",
+							"done"
+						],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 17,
+						"t_ns": 21319208,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 4
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "done\n",
+						"fd": 1
+					},
+					{
+						"seq": 18,
+						"t_ns": 21553458,
+						"event_seq": 16,
+						"segment": 1,
+						"u": 1,
+						"n": 2,
+						"command": {
+							"run": 3,
+							"vpid": 1073741824,
+							"seq": 4
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 776208,
+						"pipestatus": []
+					},
+					{
+						"seq": 19,
+						"t_ns": 21561292,
+						"event_seq": 17,
+						"segment": 1,
+						"logicalEnd": true,
+						"logicalStatus": 0,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	},
+	"maskedBeforeDefinedFunc": {
+		"command": "f() { echo done; }; git status 2>/dev/null; f",
+		"isError": false,
+		"details": {
+			"trace": {
+				"v": 1,
+				"seq": 19,
+				"status": 0,
+				"rootVpid": 1073741824,
+				"t_ns": 10732958,
+				"script": "f() { echo done; }; git status 2>/dev/null; f",
+				"units": [
+					{
+						"at": 0,
+						"line": 1,
+						"bytes": 45,
+						"nodes": [
+							{
+								"k": "and_or",
+								"lo": 0,
+								"hi": 18,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 0,
+								"hi": 18,
+								"p": 0,
+								"state": "ok"
+							},
+							{
+								"k": "func_def",
+								"lo": 0,
+								"hi": 18,
+								"p": 1,
+								"state": "ok"
+							},
+							{
+								"k": "brace",
+								"lo": 4,
+								"hi": 18,
+								"p": 2,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 24500,
+								"at": 10692208,
+								"end_ns": 10716708,
+								"end_seq": 16
+							},
+							{
+								"k": "and_or",
+								"lo": 6,
+								"hi": 15,
+								"p": 3,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 6,
+								"hi": 15,
+								"p": 4,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 6,
+								"hi": 15,
+								"p": 5,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 23209,
+								"at": 10692208,
+								"argv": [
+									"echo",
+									"done"
+								],
+								"res": "intrinsic",
+								"end_ns": 10715417,
+								"end_seq": 15
+							},
+							{
+								"k": "word",
+								"lo": 6,
+								"hi": 10,
+								"p": 6,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 11,
+								"hi": 15,
+								"p": 6,
+								"state": "skipped"
+							},
+							{
+								"k": "and_or",
+								"lo": 20,
+								"hi": 42,
+								"state": "fail"
+							},
+							{
+								"k": "pipeline",
+								"lo": 20,
+								"hi": 42,
+								"p": 9,
+								"state": "fail"
+							},
+							{
+								"k": "simple",
+								"lo": 20,
+								"hi": 42,
+								"p": 10,
+								"state": "fail",
+								"runs": 1,
+								"st": 128,
+								"fails": 1,
+								"ns": 9569042,
+								"at": 315833,
+								"argv": [
+									"git",
+									"status"
+								],
+								"res": "external",
+								"pid": 26534,
+								"end_ns": 9884875,
+								"end_seq": 6
+							},
+							{
+								"k": "word",
+								"lo": 20,
+								"hi": 23,
+								"p": 11,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 24,
+								"hi": 30,
+								"p": 11,
+								"state": "skipped"
+							},
+							{
+								"k": "word",
+								"lo": 33,
+								"hi": 42,
+								"p": 11,
+								"state": "skipped"
+							},
+							{
+								"k": "and_or",
+								"lo": 44,
+								"hi": 45,
+								"state": "ok"
+							},
+							{
+								"k": "pipeline",
+								"lo": 44,
+								"hi": 45,
+								"p": 15,
+								"state": "ok"
+							},
+							{
+								"k": "simple",
+								"lo": 44,
+								"hi": 45,
+								"p": 16,
+								"state": "ok",
+								"runs": 1,
+								"st": 0,
+								"ns": 845042,
+								"at": 9884875,
+								"argv": [
+									"f"
+								],
+								"res": "function",
+								"end_ns": 10729917,
+								"end_seq": 18
+							},
+							{
+								"k": "word",
+								"lo": 44,
+								"hi": 45,
+								"p": 17,
+								"state": "skipped"
+							}
+						],
+						"syntax": "AwAAAAAAACYeZmVjaG9kb25lZmdpdHN0YXR1czIvZGV2L251bGxmJxkAAAEAGQABBAAZAAUEABgHBgQBBBgICwQBBAUAAAACBAIEBgYJAQIDBQYJAQICBAYJAQIBAAAAAQIAAAAAAQJEAwQOAQECHAAJAQANAAAAAgQCRAIAEgsBAgMBABIBAgIAABIBAgEAAAABAhkACgMAGQANBgAYDBQDAQQYDRgGAQQZABMBABkAFAkAGA4hCQEC1gAfCwECAQIFAAAAAgwKBAsUFgICBAMKFBYBAgIJFBYBAgEAAAABAhkAHQEAGBIsAQECBQAAAAECBBEsAQECAxAsAQECAg8sAQECQQAAAAIBAgAAAAADKhAC"
+					}
+				],
+				"history": [
+					{
+						"seq": 1,
+						"t_ns": 0,
+						"event_seq": 18,
+						"vpid": 1073741824,
+						"kind": "RunStart"
+					},
+					{
+						"seq": 3,
+						"t_ns": 315833,
+						"event_seq": 20,
+						"u": 0,
+						"n": 11,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 4,
+						"t_ns": 556792,
+						"event_seq": 21,
+						"u": 0,
+						"n": 11,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [
+							"git",
+							"status"
+						],
+						"assigns": [],
+						"resolved": "external",
+						"redirs": []
+					},
+					{
+						"seq": 5,
+						"t_ns": 1561083,
+						"event_seq": 22,
+						"u": 0,
+						"n": 11,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "Spawn",
+						"pid": 26534,
+						"argv": [
+							"git",
+							"status"
+						]
+					},
+					{
+						"seq": 6,
+						"t_ns": 9884875,
+						"event_seq": 23,
+						"u": 0,
+						"n": 11,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 5
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 128,
+						"dur_ns": 9569042,
+						"pipestatus": []
+					},
+					{
+						"seq": 7,
+						"t_ns": 9884875,
+						"event_seq": 24,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 6
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 8,
+						"t_ns": 9884875,
+						"event_seq": 25,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 6
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [
+							"f"
+						],
+						"assigns": [],
+						"resolved": "function",
+						"redirs": []
+					},
+					{
+						"seq": 10,
+						"t_ns": 10692208,
+						"event_seq": 27,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 6
+						},
+						"vpid": 1073741824,
+						"kind": "FuncEnter",
+						"name": "f",
+						"argv": []
+					},
+					{
+						"seq": 11,
+						"t_ns": 10692208,
+						"event_seq": 28,
+						"u": 0,
+						"n": 3,
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 12,
+						"t_ns": 10692208,
+						"event_seq": 29,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 7
+						},
+						"vpid": 1073741824,
+						"kind": "CmdStart"
+					},
+					{
+						"seq": 13,
+						"t_ns": 10692208,
+						"event_seq": 30,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 7
+						},
+						"vpid": 1073741824,
+						"kind": "CmdExpanded",
+						"argv": [
+							"echo",
+							"done"
+						],
+						"assigns": [],
+						"resolved": "intrinsic",
+						"redirs": []
+					},
+					{
+						"seq": 14,
+						"t_ns": 10714250,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 7
+						},
+						"vpid": 1073741824,
+						"kind": "Output",
+						"text": "done\n",
+						"fd": 1
+					},
+					{
+						"seq": 15,
+						"t_ns": 10715417,
+						"event_seq": 31,
+						"u": 0,
+						"n": 6,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 7
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 23209,
+						"pipestatus": []
+					},
+					{
+						"seq": 16,
+						"t_ns": 10716708,
+						"event_seq": 32,
+						"u": 0,
+						"n": 3,
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 24500,
+						"pipestatus": []
+					},
+					{
+						"seq": 17,
+						"t_ns": 10716708,
+						"event_seq": 33,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 6
+						},
+						"vpid": 1073741824,
+						"kind": "FuncExit",
+						"name": "f",
+						"status": 0
+					},
+					{
+						"seq": 18,
+						"t_ns": 10729917,
+						"event_seq": 34,
+						"u": 0,
+						"n": 17,
+						"command": {
+							"run": 4,
+							"vpid": 1073741824,
+							"seq": 6
+						},
+						"vpid": 1073741824,
+						"kind": "CmdEnd",
+						"status": 0,
+						"dur_ns": 845042,
+						"pipestatus": []
+					},
+					{
+						"seq": 19,
+						"t_ns": 10732958,
+						"event_seq": 35,
+						"vpid": 1073741824,
+						"kind": "RunEnd",
+						"status": 0
+					}
+				]
+			}
+		}
+	}
 }
