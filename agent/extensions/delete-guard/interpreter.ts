@@ -145,17 +145,22 @@ const PERL: Spec = {
 	operand: "file",
 	option(word) {
 		if (word.startsWith("--")) return VERSION_HELP_LONG.has(word) ? QUERY : UNKNOWN;
+		let step: Step = FLAG;
 		for (let j = 1; j < word.length; j++) {
 			const letter = word.charAt(j);
 			if (letter === "e" || letter === "E" || letter === "M") {
 				return { kind: "code", attached: attachedRest(word, j), ends: false };
 			}
 			if (letter === "m" || letter === "I") return { kind: "value", attached: attachedRest(word, j) };
-			if ("ixFDC".includes(letter)) return FLAG;
-			if ("vhV".includes(letter)) return QUERY;
+			if (letter === "V" && word.charAt(j + 1) === ":") return QUERY;
+			if ("ixFDC".includes(letter)) return step;
+			if ("vhV".includes(letter)) {
+				step = QUERY;
+				continue;
+			}
 			if (letter === "l" || letter === "0") while (j + 1 < word.length && /\d/.test(word.charAt(j + 1))) j++;
 		}
-		return FLAG;
+		return step;
 	},
 };
 

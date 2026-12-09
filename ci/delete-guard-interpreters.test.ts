@@ -145,6 +145,10 @@ describe("interpreter version and help queries", () => {
 		`python3 -V -c 'import os; os.remove("x")'`,
 		`python3 -Vc 'import os; os.remove("x")'`,
 		`perl -V -e 'unlink "x"'`,
+		`perl -Ve 'unlink "x"'`,
+		`perl -Ve'unlink "x"'`,
+		`perl -VE 'unlink "x"'`,
+		`perl -VM'strict;unlink("x")' -e1`,
 		`ruby -v -e 'File.delete("x")'`,
 		`ruby -ve 'File.delete("x")'`,
 	])("still judges the inline code next to a query flag in %s", (command) => {
