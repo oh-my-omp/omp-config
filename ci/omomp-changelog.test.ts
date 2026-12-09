@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { CustomMessage } from "@oh-my-pi/pi-coding-agent";
 import { resolveChildren, type UiKind, type UiNode } from "@oh-my-pi/pi-tui";
 import { countChanges, nestCategories, parseReleases } from "../agent/extensions/omomp-changelog/changelog.ts";
@@ -14,7 +14,16 @@ import type { Member } from "../agent/extensions/omomp-changelog/members.ts";
 import { daysMarkdown, headerLine, summaryLines } from "../agent/extensions/omomp-changelog/render.ts";
 import { type ChangelogLoad, classify, policyOf, settle, type Upgrade } from "../agent/extensions/omomp-changelog/settle.ts";
 
-process.env.OMOMP_LANG = "en";
+const LANGUAGE_BEFORE = process.env.OMOMP_LANG;
+
+beforeAll(() => {
+	process.env.OMOMP_LANG = "en";
+});
+
+afterAll(() => {
+	if (LANGUAGE_BEFORE === undefined) delete process.env.OMOMP_LANG;
+	else process.env.OMOMP_LANG = LANGUAGE_BEFORE;
+});
 
 const member = (name: string, version: string): Member => ({ name, version, changelogPath: `/x/${name}/CHANGELOG.md` });
 
