@@ -36,8 +36,6 @@ const FS_DOC_FILES: readonly string[] = [
 
 const SHIPPED_PARAM_RULES: Readonly<Record<string, { readonly tool: string; readonly parameter: string; readonly pattern: string }>> = {
 	"read-ssh": { tool: "read", parameter: "path", pattern: "^ssh://" },
-	"eval-ssh-cat": { tool: "eval", parameter: "code", pattern: "\\bssh\\b[^\\n;|&]*\\bcat\\b" },
-	"bash-ssh-cat": { tool: "bash", parameter: "command", pattern: "\\bssh\\b[^\\n;|&]*\\bcat\\b" },
 	"read-archives": {
 		tool: "read",
 		parameter: "path",
