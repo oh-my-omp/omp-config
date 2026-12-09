@@ -174,6 +174,16 @@ export async function recheck(
 	return { kind: "ok", check: current.check };
 }
 
+export async function inMemorySessionsIn(worktree: string): Promise<string[]> {
+	const ids: string[] = [];
+	for (const ref of AgentRegistry.global().list()) {
+		if (ref.kind !== "sub" || ref.sessionFile !== null || ref.status !== "running") continue;
+		const cwd = ref.session?.sessionManager.getCwd();
+		if (cwd === undefined || isWithin(await realpathOr(cwd), worktree)) ids.push(ref.id);
+	}
+	return ids;
+}
+
 function listing(title: string, items: readonly string[]): string {
 	if (items.length === 0) return `${title}: none`;
 	const shownItems = items.slice(0, LIST_LIMIT).map((item) => `  ${item}`);
