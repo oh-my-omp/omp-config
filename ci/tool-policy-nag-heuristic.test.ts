@@ -101,6 +101,36 @@ describe("risk lane", () => {
 		expect(inspectRisk(scanShell(line).commands, line, LIMITS)).toBeNull();
 	});
 
+	test("loop control builtins such as continue are not external programs", () => {
+		const line = [
+			"mkdir -p /tmp/upg && for ws in network openbao apps db trading infra nas cf-ingress openbao-config; do",
+			"  make init-$ws > /tmp/upg/$ws.init.log 2>&1; ie=$?",
+			'  if [ $ie -ne 0 ]; then echo "$ws init FAILED exit=$ie"; continue; fi',
+			"  _shared/scripts/tofu-sops.py $ws plan -detailed-exitcode -out=/tmp/upg/$ws.tfplan > /tmp/upg/$ws.plan.log 2>&1; pe=$?",
+			'  echo "$ws init=0 plan_exit=$pe"',
+			"done",
+		].join("\n");
+		expect(inspectRisk(scanShell(line).commands, line, LIMITS)).toBeNull();
+	});
+
+	test("declaration, trap, wait, eval and exec builtins never count among the external programs", () => {
+		const line =
+			"local n=0; readonly r=1; declare -a xs; typeset t=2; let n+=1; trap 'echo bye' EXIT; shift; make build; wait; " +
+			'eval "echo $n"; exec 3>&1; for i in 1 2; do git status; break; done; return 0; _shared/scripts/tofu-sops.py infra plan';
+		expect(inspectRisk(scanShell(line).commands, line, LIMITS)?.programs).toEqual(["make", "git", "tofu-sops.py"]);
+	});
+
+	test("three real programs with a write are still flagged when a builtin sits among them", () => {
+		const line =
+			"for ws in a b; do make init-$ws; continue; done; _shared/scripts/tofu-sops.py infra plan; curl -fsS -o /tmp/x.json https://example.com; echo done";
+		expect(inspectRisk(scanShell(line).commands, line, LIMITS)).toEqual({
+			commands: 7,
+			chars: line.length,
+			programs: ["make", "tofu-sops.py", "curl"],
+			writes: ["curl", "make"],
+		});
+	});
+
 	test("a pipeline stage that failed without output and without a test is a masked failure", () => {
 		const masked = inspectMaskedFailure(traced("maskedGrep"));
 		expect(masked?.map((step) => [step.program, step.status])).toEqual([["grep", 1]]);
