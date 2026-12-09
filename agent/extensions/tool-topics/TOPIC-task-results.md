@@ -11,7 +11,7 @@ inject:
     onError: true
   - id: task-results-truncated
     tool: task
-    resultPattern: '(?:truncated|agent://|failed to register)'
+    resultPattern: '(?:truncated|<preview full-output="agent://|failed to register|Failed to (?:schedule \d+ spawns?|start background task jobs?))'
 ---
 # Reading and handling task results
 
