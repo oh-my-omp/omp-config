@@ -49,7 +49,13 @@ function formatOutcome(outcome: Outcome): string {
 	}
 }
 
-async function runDelete(platform: Platform, rawParams: unknown, cwd: string, askPermanent: AskPermanent): Promise<ToolResult> {
+async function runDelete(
+	platform: Platform,
+	rawParams: unknown,
+	cwd: string,
+	askPermanent: AskPermanent,
+	signal: AbortSignal | undefined,
+): Promise<ToolResult> {
 	const parsed = deleteParams.safeParse(rawParams);
 	if (!parsed.success) return text(`${DELETE_TOOL}: invalid parameters: ${parsed.error.message}`, true);
 	const mode = parsed.data.mode ?? "trash";
@@ -94,7 +100,7 @@ async function runDelete(platform: Platform, rawParams: unknown, cwd: string, as
 		default:
 			return absurd(mode);
 	}
-	const outcomes = await runDeletion(platform, mode, validation.targets);
+	const outcomes = await runDeletion(platform, mode, validation.targets, signal);
 	const failed = outcomes.filter((outcome) => outcome.kind === "failed").length;
 	const summary =
 		failed === 0
@@ -142,7 +148,7 @@ export default function deleteGuard(pi: ExtensionAPI): void {
 					return confirmed ? "granted" : "declined";
 				};
 				try {
-					return await runDelete(platform, rawParams, ctx.cwd, askPermanent);
+					return await runDelete(platform, rawParams, ctx.cwd, askPermanent, signal);
 				} catch (error) {
 					pi.logger.warn("delete: tool failed", { error: errorText(error) });
 					return text(`${DELETE_TOOL}: ${errorText(error)}`, true);
