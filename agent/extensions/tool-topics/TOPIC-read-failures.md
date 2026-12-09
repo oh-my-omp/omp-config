@@ -9,6 +9,7 @@ inject:
   - id: read-failures-error
     tool: read
     onError: true
+    resultPattern: '^(?!Failed to execute JSON query:)'
   - id: read-failures-notice
     tool: read
     resultPattern: '(?:\[Cannot read binary (?:file|archive entry)|… \d+ more|truncated|local://\d+\.log)'
