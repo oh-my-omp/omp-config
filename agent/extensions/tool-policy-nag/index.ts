@@ -162,7 +162,7 @@ function riskCheck(
 	const log = (finding: object): void => nag.pi.logger.info("Tool-policy risk", { tool: call.tool, outcome: outcome.kind, ...finding });
 	switch (outcome.kind) {
 		case "traced": {
-			const masked = inspectMaskedFailure(outcome.trace);
+			const masked = inspectMaskedFailure(outcome.trace, outcome.status);
 			if (masked === null) return null;
 			log({ rule: "maskedFailure", steps: masked.map((step) => ({ source: step.source, status: step.status })) });
 			if (ctx.hasUI)
