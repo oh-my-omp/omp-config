@@ -31,10 +31,11 @@
 			"input-polish.key": {
 				"type": "enum",
 				"values": [
+					"alt+s",
 					"ctrl+enter",
 					"alt+enter"
 				],
-				"default": "alt+enter",
+				"default": "alt+s",
 				"description": "Shortcut that rewrites the input draft (next OMP start)"
 			},
 			"input-polish.instruction": {
