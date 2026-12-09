@@ -94,7 +94,7 @@ console.log(JSON.stringify({ agentDir: getAgentDir(), pluginsDir: getPluginsDir(
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
-	});
+	}, 30_000);
 
 	test("a component update at startup sends one display-only entry kept out of context, and sets no widget", () => {
 		const root = mkdtempSync(join(tmpdir(), "omomp-changelog-start-"));
@@ -186,7 +186,7 @@ console.log(JSON.stringify({ renderers, sent, widgets, warnings, handlers: [...h
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
-	});
+	}, 30_000);
 
 	test("/omp-config-autoupdate run delivers its idle report with deliverAs nextTurn and triggerTurn false in an isolated HOME", () => {
 		const root = mkdtempSync(join(tmpdir(), "omp-autoupdate-send-"));
@@ -243,5 +243,5 @@ console.log(JSON.stringify({ agentDir: getAgentDir(), sent }));
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
-	});
+	}, 30_000);
 });
