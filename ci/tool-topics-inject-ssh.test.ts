@@ -1,67 +1,13 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import type { ExtensionAPI, ExtensionContext, ToolResultEventResult } from "@oh-my-pi/pi-coding-agent";
-import { InternalUrlRouter } from "@oh-my-pi/pi-coding-agent/internal-urls";
-import { clearToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
-import toolTopics from "../agent/extensions/tool-topics/index.ts";
+import { describe, expect, test } from "bun:test";
+import { isolateToolTopicsState, loadToolTopics } from "./tool-topics-host.ts";
 
-afterEach(() => {
-	clearToolTopics();
-	InternalUrlRouter.resetForTests();
-});
-
-type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
-
-interface DeliveredEntry {
-	readonly type: "message";
-	readonly id: string;
-	readonly parentId: string | null;
-	readonly message: { readonly role: "developer"; readonly content: readonly { readonly type: "text"; readonly text: string }[] };
-}
+isolateToolTopicsState();
 
 const SSH_TOPIC = "help://read/ssh";
 
 function session(): (toolName: string, input: Record<string, unknown>) => Promise<readonly string[]> {
-	const handlers = new Map<string, Handler[]>();
-	const entries: DeliveredEntry[] = [];
-	// SAFETY: tool-topics calls only on, logger and getAllTools while loading and on tool_result
-	const pi = {
-		on(name: string, fn: Handler) {
-			handlers.set(name, [...(handlers.get(name) ?? []), fn]);
-		},
-		logger: { warn() {}, info() {}, debug() {}, error() {} },
-		getAllTools: () => [],
-	} as unknown as ExtensionAPI;
-	toolTopics(pi);
-	// SAFETY: tool_result injection reads ctx.agent and walks ctx.sessionManager from its leaf
-	const ctx = {
-		cwd: "/work",
-		agent: { kind: "main", id: "Main", name: "main", depth: 0 },
-		sessionManager: {
-			getLeafId: () => entries.at(-1)?.id ?? null,
-			getEntry: (id: string) => entries.find((entry) => entry.id === id),
-		},
-	} as unknown as ExtensionContext;
-	let call = 0;
-	return async (toolName, input) => {
-		call += 1;
-		let delivered: string | undefined;
-		for (const handler of handlers.get("tool_result") ?? []) {
-			const result = (await handler(
-				{ type: "tool_result", toolCallId: `call-${call}`, toolName, input, content: [{ type: "text", text: "ok" }], isError: false },
-				ctx,
-			)) as ToolResultEventResult | undefined;
-			delivered ??= result?.additionalContext;
-		}
-		for (const handler of handlers.get("turn_start") ?? []) await handler({ type: "turn_start" }, ctx);
-		if (delivered === undefined) return [];
-		entries.push({
-			type: "message",
-			id: `entry-${entries.length}`,
-			parentId: entries.at(-1)?.id ?? null,
-			message: { role: "developer", content: [{ type: "text", text: delivered }] },
-		});
-		return [...delivered.matchAll(/<tool-topic-injection [^>]*topic="([^"]+)">/g)].flatMap((match) => match[1] ?? []);
-	};
+	const host = loadToolTopics();
+	return (toolName, input) => host.runTurn({ toolName, input, text: "ok" });
 }
 
 const REMOTE_WRITES: readonly (readonly [string, Record<string, unknown>])[] = [
@@ -108,7 +54,7 @@ describe("tool-topics help://read/ssh injection for ssh with cat", () => {
 			["bash", { command: "ssh target 'cat < /etc/hostname'" }],
 			["eval", { language: "py", code: "sh(\"ssh target 'cat /etc/os-release'\")" }],
 			["read", { path: "ssh://target/etc/hosts" }],
-		] as const) {
+		] satisfies typeof REMOTE_WRITES) {
 			const run = session();
 			expect(await run(tool, input)).toContain(SSH_TOPIC);
 			expect(await run(tool, input)).not.toContain(SSH_TOPIC);

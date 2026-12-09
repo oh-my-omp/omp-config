@@ -1,69 +1,14 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import type { ExtensionAPI, ExtensionContext, ToolResultEvent, ToolResultEventResult } from "@oh-my-pi/pi-coding-agent";
+import { describe, expect, test } from "bun:test";
 import { InternalUrlRouter, type ResolveContext } from "@oh-my-pi/pi-coding-agent/internal-urls";
-import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
-import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
-import { clearToolTopics, getToolTopicInjections, registerToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
+import { getToolTopicInjections, registerToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
 import type { ToolDocs } from "../agent/extensions/tool-topics/catalog.ts";
 import { installToolTopicInjection } from "../agent/extensions/tool-topics/injection.ts";
 import { publishTopics } from "../agent/extensions/tool-topics/registry.ts";
+import { createToolTopicsHost, isolateToolTopicsState, toolSession, withRegisteredSession } from "./tool-topics-host.ts";
 
 const noWarn = (): void => {};
 
-afterEach(() => {
-	clearToolTopics();
-	InternalUrlRouter.resetForTests();
-	for (const ref of AgentRegistry.global().list()) {
-		AgentRegistry.global().unregister(ref.id);
-	}
-});
-
-function fakePi(options?: { readonly sessionId?: string; readonly agentId?: string }) {
-	const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => unknown>();
-	const warnings: { readonly message: string; readonly meta: unknown }[] = [];
-	const pi = {
-		on(name: string, fn: (event: unknown, ctx: ExtensionContext) => unknown) {
-			handlers.set(name, fn);
-		},
-		logger: {
-			warn(message: string, meta?: unknown) {
-				warnings.push({ message, meta });
-			},
-			info() {},
-			debug() {},
-			error() {},
-		},
-	} as unknown as ExtensionAPI;
-	const ctx = {
-		cwd: "/tmp/test",
-		agent: { kind: "main", id: options?.agentId ?? "Main", name: "main", depth: 0 },
-		sessionManager: {
-			getLeafId: () => null,
-			getEntry: () => undefined,
-			...(options?.sessionId !== undefined ? { getSessionId: () => options.sessionId } : {}),
-		},
-	} as unknown as ExtensionContext;
-	return {
-		pi,
-		ctx,
-		warnings,
-		async fireToolResult(event: Partial<ToolResultEvent>): Promise<ToolResultEventResult | undefined> {
-			const fn = handlers.get("tool_result");
-			if (!fn) throw new Error("tool_result handler not registered");
-			return (await fn(
-				{
-					toolCallId: "tc-1",
-					toolName: "bash",
-					input: {},
-					content: [],
-					isError: false,
-					...event,
-				},
-				ctx,
-			)) as ToolResultEventResult | undefined;
-		},
-	};
-}
+isolateToolTopicsState();
 
 describe("tool-topics unified help:// integration and auto-injection", () => {
 	test("wraps native help:// without registering tool://, merging hub topics and native docTopics", async () => {
@@ -101,14 +46,12 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 		expect(router.getHandler("tool")).toBeUndefined();
 		expect(router.getHandler("help")?.promptReference?.()).toBe(nativeReference);
 
-		const nativeSession = {
-			getToolByName(name: string) {
-				if (name === "read") return { docTopics: () => ({ urls: "# Native read URLs", sources: "# Native read sources" }) };
-				if (name === "native_only") return { docTopics: () => ({ guide: "# Native guide" }) };
-				return undefined;
-			},
+		const resolveCtx: ResolveContext = {
+			session: toolSession({
+				read: { urls: "# Native read URLs", sources: "# Native read sources" },
+				native_only: { guide: "# Native guide" },
+			}),
 		};
-		const resolveCtx = { session: nativeSession } as unknown as ResolveContext;
 
 		const index = await router.resolve("help://", resolveCtx);
 		expect(index.content).toContain("## read");
@@ -170,41 +113,23 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 			},
 		]);
 
-		// Local catalog rules stay local; the shared hub only carries external plugin inject rules.
 		expect(getToolTopicInjections().map((doc) => `${doc.tool}/${doc.topic}`)).toEqual(["session_query/sql"]);
 
-		const { pi, fireToolResult } = fakePi();
-		installToolTopicInjection(pi, [
+		const host = createToolTopicsHost();
+		installToolTopicInjection(host.pi, [
 			{ id: "bash-err", tool: "bash", topic: "help://bash/output", match: { onError: true } },
 			{ id: "bash-trunc", tool: "bash", topic: "help://bash/output", match: { resultPattern: "local://\\d+\\.log" } },
 		]);
 
-		// Non-error, non-truncated bash result -> no injection.
-		expect(await fireToolResult({ toolName: "bash", isError: false, content: [{ type: "text", text: "ok" }] })).toBeUndefined();
+		expect(await host.toolResult({ toolName: "bash", isError: false, text: "ok" })).toBeUndefined();
 
-		// Error + truncated bash result -> injected once (not duplicated across both rules).
-		const bashRes = await fireToolResult({
-			toolName: "bash",
-			isError: true,
-			content: [{ type: "text", text: "failed; full log at local://123.log" }],
-		});
+		const bashRes = await host.toolResult({ toolName: "bash", isError: true, text: "failed; full log at local://123.log" });
 		expect(bashRes?.additionalContext).toContain('topic="help://bash/output"');
 		expect(bashRes?.additionalContext).toContain("# Bash output guidance");
 		expect(bashRes?.additionalContext?.match(/<tool-topic-injection /g)?.length).toBe(1);
 
-		// External plugin hub rule: requires both onError and SQLITE match.
-		expect(
-			await fireToolResult({
-				toolName: "session_query",
-				isError: false,
-				content: [{ type: "text", text: "SQLITE ok" }],
-			}),
-		).toBeUndefined();
-		const sqlRes = await fireToolResult({
-			toolName: "session_query",
-			isError: true,
-			content: [{ type: "text", text: "SQLITE_ERROR: near syntax" }],
-		});
+		expect(await host.toolResult({ toolName: "session_query", isError: false, text: "SQLITE ok" })).toBeUndefined();
+		const sqlRes = await host.toolResult({ toolName: "session_query", isError: true, text: "SQLITE_ERROR: near syntax" });
 		expect(sqlRes?.additionalContext).toContain('topic="help://session_query/sql"');
 		expect(sqlRes?.additionalContext).toContain("# Session SQL guidance");
 	});
@@ -232,9 +157,9 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 		publishTopics(ownTopics, () => ["read", "bash"], noWarn);
 		expect(getToolTopicInjections()).toEqual([]);
 
-		const { pi, fireToolResult } = fakePi();
+		const host = createToolTopicsHost();
 		installToolTopicInjection(
-			pi,
+			host.pi,
 			ownTopics.flatMap((docs) =>
 				docs.topics.flatMap((topic) =>
 					topic.inject.map((rule) => ({ id: rule.id, tool: rule.tool, topic: `help://${docs.tool}/${topic.name}`, match: rule.match })),
@@ -242,28 +167,26 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 			),
 		);
 
-		// Cross-tool trigger: bash command matching read/ssh injects help://read/ssh.
-		const bashRes = await fireToolResult({
+		const bashRes = await host.toolResult({
 			toolName: "bash",
 			input: { command: "ssh prod cat /etc/hosts" },
-			content: [{ type: "text", text: "127.0.0.1 localhost" }],
+			text: "127.0.0.1 localhost",
 		});
 		expect(bashRes?.additionalContext).toContain('topic="help://read/ssh"');
 		expect(bashRes?.additionalContext).toContain("# SSH guidance");
 
-		// Repeat cross-tool trigger and same-tool trigger in the same turn are deduplicated.
 		expect(
-			await fireToolResult({
+			await host.toolResult({
 				toolName: "bash",
 				input: { command: "ssh prod cat /etc/resolv.conf" },
-				content: [{ type: "text", text: "nameserver 1.1.1.1" }],
+				text: "nameserver 1.1.1.1",
 			}),
 		).toBeUndefined();
 		expect(
-			await fireToolResult({
+			await host.toolResult({
 				toolName: "read",
 				input: { path: "ssh://prod/etc/hosts" },
-				content: [{ type: "text", text: "127.0.0.1 localhost" }],
+				text: "127.0.0.1 localhost",
 			}),
 		).toBeUndefined();
 	});
@@ -271,44 +194,25 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 	test("resolves native help:// topics with session context and guards missing session without throwing", async () => {
 		publishTopics([], () => ["read"], noWarn);
 
-		// Without a live session in AgentRegistry, native help:// topic is skipped safely (no base.resolve throw).
-		const detached = fakePi({ sessionId: "sess-missing", agentId: "Missing" });
+		const detached = createToolTopicsHost({ sessionId: "sess-missing", agentId: "Missing" });
 		installToolTopicInjection(detached.pi, [{ id: "native-read", tool: "read", topic: "help://read/sources", match: { onError: true } }]);
-		const missingRes = await detached.fireToolResult({
-			toolName: "read",
-			isError: true,
-			content: [{ type: "text", text: "failed" }],
-		});
+		const missingRes = await detached.toolResult({ toolName: "read", isError: true, text: "failed" });
 		expect(missingRes).toBeUndefined();
 		expect(detached.warnings.some((entry) => entry.message === "tool-topic-injection: topic unavailable")).toBe(true);
 		expect(JSON.stringify(detached.warnings)).toContain("requires a tool session");
 
-		// With a live session in AgentRegistry, native help://read/sources resolves cleanly via ResolveContext.session.
-		const liveSession = {
-			sessionManager: { getSessionId: () => "sess-live" },
-			getToolByName(name: string) {
-				if (name === "read") return { docTopics: () => ({ sources: "# Native read sources content" }) };
-				return undefined;
+		await withRegisteredSession(
+			{ id: "ToolTopicsHubLive", sessionId: "sess-live", tools: { read: { sources: "# Native read sources content" } } },
+			async () => {
+				const attached = createToolTopicsHost({ sessionId: "sess-live", agentId: "ToolTopicsHubLive" });
+				installToolTopicInjection(attached.pi, [
+					{ id: "native-read", tool: "read", topic: "help://read/sources", match: { onError: true } },
+				]);
+				const liveRes = await attached.toolResult({ toolName: "read", isError: true, text: "failed" });
+				expect(liveRes?.additionalContext).toContain('topic="help://read/sources"');
+				expect(liveRes?.additionalContext).toContain("# Native read sources content");
+				expect(attached.warnings).toEqual([]);
 			},
-		} as unknown as AgentSessionHandle;
-		AgentRegistry.global().register({
-			id: "Main",
-			displayName: "Main",
-			kind: "main",
-			status: "running",
-			session: liveSession,
-			sessionFile: null,
-		});
-
-		const attached = fakePi({ sessionId: "sess-live", agentId: "Main" });
-		installToolTopicInjection(attached.pi, [{ id: "native-read", tool: "read", topic: "help://read/sources", match: { onError: true } }]);
-		const liveRes = await attached.fireToolResult({
-			toolName: "read",
-			isError: true,
-			content: [{ type: "text", text: "failed" }],
-		});
-		expect(liveRes?.additionalContext).toContain('topic="help://read/sources"');
-		expect(liveRes?.additionalContext).toContain("# Native read sources content");
-		expect(attached.warnings).toEqual([]);
+		);
 	});
 });
