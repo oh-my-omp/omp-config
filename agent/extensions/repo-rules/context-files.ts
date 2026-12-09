@@ -31,11 +31,17 @@ interface Candidate {
 
 type Stamp = { readonly kind: "file"; readonly signature: string } | { readonly kind: "none" };
 
+interface ImportStamp {
+	readonly file: string;
+	readonly stamp: Stamp;
+}
+
 export interface ContextFileSnapshot {
 	readonly scope: ContextFileScope;
 	readonly audience: Audience;
 	readonly candidates: readonly Candidate[];
 	readonly stamps: readonly Stamp[];
+	readonly imports: readonly ImportStamp[];
 	readonly files: readonly DeliveredContextFile[];
 }
 
@@ -61,6 +67,24 @@ async function stampOf(file: string): Promise<Stamp> {
 
 function sameStamp(left: Stamp, right: Stamp | undefined): boolean {
 	return left.kind === "file" ? right?.kind === "file" && right.signature === left.signature : right?.kind === "none";
+}
+
+async function importsUnchanged(imports: readonly ImportStamp[]): Promise<boolean> {
+	const stamps = await Promise.all(imports.map((entry) => stampOf(entry.file)));
+	return stamps.every((stamp, i) => sameStamp(stamp, imports[i]?.stamp));
+}
+
+function importReader(imports: Map<string, Stamp>): (file: string) => Promise<string | null> {
+	return async (file) => {
+		const stamp = await stampOf(file);
+		if (!imports.has(file)) imports.set(file, stamp);
+		if (stamp.kind === "none") return null;
+		try {
+			return await fs.promises.readFile(file, "utf8");
+		} catch {
+			return null;
+		}
+	};
 }
 
 async function readNonEmpty(file: string): Promise<string | null> {
@@ -134,8 +158,11 @@ export async function loadContextFiles(
 ): Promise<ContextFileSnapshot> {
 	const reuse = previous !== undefined && previous.scope === scope && previous.audience === audience;
 	const candidates = reuse ? previous.candidates : candidatesFor(scope, audience);
-	const stamps = await Promise.all(candidates.map((candidate) => stampOf(candidate.file)));
-	if (reuse && stamps.every((stamp, i) => sameStamp(stamp, previous.stamps[i]))) return previous;
+	const [stamps, importsSame] = await Promise.all([
+		Promise.all(candidates.map((candidate) => stampOf(candidate.file))),
+		reuse ? importsUnchanged(previous.imports) : false,
+	]);
+	if (reuse && importsSame && stamps.every((stamp, i) => sameStamp(stamp, previous.stamps[i]))) return previous;
 	const raws = await Promise.all(candidates.map((candidate, i) => (stamps[i]?.kind === "file" ? readNonEmpty(candidate.file) : null)));
 	const bySlot = new Map<number, { readonly candidate: Candidate; readonly raw: string }>();
 	for (const [i, candidate] of candidates.entries()) {
@@ -143,11 +170,13 @@ export async function loadContextFiles(
 		if (raw !== null && raw !== undefined && !bySlot.has(candidate.slot)) bySlot.set(candidate.slot, { candidate, raw });
 	}
 	const ordered = [...bySlot.values()].sort((a, b) => b.candidate.depth - a.candidate.depth);
+	const imports = new Map<string, Stamp>();
+	const readFile = importReader(imports);
 	const files = await Promise.all(
 		ordered.map(async ({ candidate, raw }) => ({
 			displayPath: displayPath(scope, candidate.file),
-			content: await expandAtImports(raw, candidate.file, { home: scope.home }),
+			content: await expandAtImports(raw, candidate.file, { home: scope.home, readFile }),
 		})),
 	);
-	return { scope, audience, candidates, stamps, files };
+	return { scope, audience, candidates, stamps, imports: [...imports].map(([file, stamp]) => ({ file, stamp })), files };
 }
