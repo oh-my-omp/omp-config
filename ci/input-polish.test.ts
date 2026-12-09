@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type {
 	ExtensionComposerHooks,
 	ExtensionTheme,
@@ -6,6 +8,8 @@ import type {
 	ExtensionWidgetContent,
 	TerminalInputHandler,
 } from "@oh-my-pi/pi-coding-agent";
+import { z } from "@oh-my-pi/pi-coding-agent";
+import { ExtensionRunner } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/runner";
 import { Composer } from "@oh-my-pi/pi-coding-agent/ui/composer/index";
 import { createRoot, type KeyEvent, type UiNode as Node, UiNode } from "@oh-my-pi/pi-tui";
 import { bubbleEvent, bubbleKey, pathTo } from "@oh-my-pi/pi-tui/dispatch";
@@ -14,7 +18,31 @@ import type { TspEditorProps, TspPickerProps } from "@oh-my-pi/pi-wire";
 import { bindPolish, type Outcome, type Polisher, WIDGET_KEY } from "../agent/extensions/input-polish/composer.ts";
 import { PREVIEW_ROLE } from "../agent/extensions/input-polish/preview.ts";
 
-const RAW = { ctrlEnter: "\x1b[13;5u", enter: "\r", esc: "\x1b", ctrlC: "\x03", letter: "x" } as const;
+const RAW = {
+	ctrlEnter: "\x1b[13;5u",
+	altS: "\x1bs",
+	kittyAltS: "\x1b[115;3u",
+	enter: "\r",
+	esc: "\x1b",
+	ctrlC: "\x03",
+	letter: "x",
+} as const;
+
+const manifestSchema = z.object({
+	omp: z.object({ settings: z.object({ "input-polish.key": z.object({ default: z.enum(["alt+s", "ctrl+enter", "alt+enter"]) }) }) }),
+});
+
+const DEFAULT_KEY = manifestSchema.parse(
+	JSON.parse(readFileSync(join(import.meta.dir, "../agent/extensions/_shared/package.json"), "utf8")),
+).omp.settings["input-polish.key"].default;
+
+type RunnerArgs = ConstructorParameters<typeof ExtensionRunner>;
+
+function hostConflict(chord: typeof DEFAULT_KEY) {
+	// SAFETY: getShortcutConflict reads only omp's reserved chords, the default in-memory keymap and the extension list passed here
+	const runner = new ExtensionRunner([], {} as RunnerArgs[1], "/tmp", {} as RunnerArgs[3], {} as RunnerArgs[4]);
+	return runner.getShortcutConflict(chord);
+}
 
 function key(raw: string): KeyEvent {
 	const event = decodeKey(raw, { kitty: true, backspaceIsCtrl: false });
@@ -35,7 +63,7 @@ interface PendingPolish {
 	readonly finish: (outcome: Outcome) => Promise<Outcome>;
 }
 
-function harness() {
+function harness(bindKey: string = "ctrl+enter") {
 	const sent: string[] = [];
 	const userMessages: string[] = [];
 	const composer = new Composer({ onSubmit: (text) => sent.push(text) });
@@ -89,7 +117,7 @@ function harness() {
 			},
 		},
 		composer: hooks,
-		key: "ctrl+enter",
+		key: bindKey,
 		prepare: () => {
 			prepared++;
 			return polisher;
@@ -147,6 +175,26 @@ function texts(node: Node): Node[] {
 	if (node.kind === "text") return [node];
 	return node.children().flatMap(texts);
 }
+
+describe("input-polish default shortcut", () => {
+	test("omp neither reserves nor binds the manifest default input-polish.key, unlike alt+enter", () => {
+		expect(hostConflict(DEFAULT_KEY)).toBeUndefined();
+		expect(hostConflict("alt+enter")).toEqual({ kind: "reserved" });
+	});
+
+	test("alt+s, the manifest default, starts a polish from the composer in legacy and kitty encodings", () =>
+		createRoot(async (dispose) => {
+			for (const raw of [RAW.altS, RAW.kittyAltS]) {
+				const h = harness(DEFAULT_KEY);
+				h.composer.setText("make it better");
+				expect(h.press(raw)).toBe(true);
+				expect(only(h.polishes).draft).toBe("make it better");
+				expect(h.picker()?.kind).toBe("picker");
+				h.unbind();
+			}
+			dispose();
+		}));
+});
 
 describe("input-polish on the composer hooks", () => {
 	test("the chord opens a non-modal picker docked by the composer that redraws from the polish signal", () =>

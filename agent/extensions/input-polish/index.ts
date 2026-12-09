@@ -9,7 +9,7 @@ import { modelLabel, type RoleModel, roleModels } from "../_shared/roles.ts";
 import { bindPolish, type Outcome, type Polisher, sortedPlaceholders } from "./composer.ts";
 
 const configSchema = z.object({
-	key: z.enum(["ctrl+enter", "alt+enter"]),
+	key: z.enum(["alt+s", "ctrl+enter", "alt+enter"]),
 	instruction: z.string().min(1),
 });
 
