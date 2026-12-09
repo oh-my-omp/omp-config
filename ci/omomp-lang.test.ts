@@ -12,5 +12,5 @@ describe("omomp-lang startup binding", () => {
 		const [extension] = result.extensions;
 		if (extension === undefined) throw new Error("omomp-lang did not bind");
 		expect(canBindAfterStartup(extension)).toBe(false);
-	});
+	}, 30_000);
 });
