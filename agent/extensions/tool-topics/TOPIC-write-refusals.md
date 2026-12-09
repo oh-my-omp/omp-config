@@ -8,6 +8,8 @@ hiddenFromIndex: true
 inject:
   - id: write-refusals-error
     tool: write
+    parameter: path
+    pattern: '^(?!\s*(?:proc|agent|out|cfg|term|peer)://)'
     onError: true
 ---
 # Why a write was refused

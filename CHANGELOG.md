@@ -11,6 +11,7 @@
 - Fixed task tool surface advertising fork_task guidance, eval tools input, and task/steps inputs regardless of the session's active tools
 - `delete-guard` no longer refuses interpreter version and help queries (such as `node --version`, `bun --version`, `python3 -V`, `perl -v`, `ruby -h`, `deno --help`) as scripts read from stdin; bare interpreters reading stdin and inline deletion code beside such a flag stay blocked
 - `tool-topics` `onError` inject rules no longer fire on tool calls cancelled by a turn abort or interrupt (`Aborted: The operation was aborted.`), so a cancelled `write` or `read` neither injects `help://write/refusals` / `help://read/failures` nor uses up their one delivery per context ([#573](https://github.com/oh-my-omp/omp-config/issues/573))
+- `tool-topics` no longer injects `help://write/refusals` when a `write` to a control URI (`proc://`, `agent://`, `out://`, `cfg://`, `term://`, `peer://`) fails, such as `proc://<id>/kill` on a finished job; file-path write refusals still inject it ([#577](https://github.com/oh-my-omp/omp-config/issues/577))
 
 ## [2.1.5] - 2026-12-09
 
