@@ -2,6 +2,7 @@ import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
 import { ruleAppliesToAgent } from "@oh-my-pi/pi-coding-agent/capability/rule";
 import { cfgTtsr } from "@oh-my-pi/pi-coding-agent/export/ttsr-settings";
+import { resolveLocalRoot } from "@oh-my-pi/pi-coding-agent/internal-urls/local-root";
 import { createContextDelivery } from "../_shared/context-delivery.ts";
 import { errorText } from "../_shared/errors.ts";
 import { defineStatefulHarnessHandoff, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
@@ -201,7 +202,11 @@ function pathScopedContext(
 	claimDeliveries: (ctx: ExtensionContext, markers: readonly string[]) => boolean[],
 ): string | undefined {
 	if (scoped.length === 0) return undefined;
-	const files = touchedFiles(event, ctx.cwd);
+	const localRoot = resolveLocalRoot({
+		getArtifactsDir: () => ctx.sessionManager.getArtifactsDir(),
+		getSessionId: () => ctx.sessionManager.getSessionId(),
+	});
+	const files = touchedFiles(event, ctx.cwd, localRoot);
 	if (files.length === 0) return undefined;
 	const targets = files.map(matchTarget);
 	const matched = scoped.filter((rule) => targets.some((target) => ruleMatches(rule, target)));

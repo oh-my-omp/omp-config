@@ -1,16 +1,18 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
+import { touchedFiles } from "../agent/extensions/repo-rules/touched.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
 const root = mkdtempSync(join(tmpdir(), "rr-local-"));
 const repo = join(root, "repo");
 const home = join(root, "home");
-const sessionLocal = join(home, ".omp/agent/sessions/-repo/2026-12-09T00-00-00-000Z_s1/local");
+const sessionArtifacts = join(home, ".omp/agent/sessions/-repo/2026-12-09T00-00-00-000Z_s1");
+const sessionLocal = join(sessionArtifacts, "local");
 
 mkdirSync(join(repo, ".git"), { recursive: true });
 mkdirSync(join(repo, ".claude/rules"), { recursive: true });
@@ -55,6 +57,8 @@ function startSession(): Session {
 			getEntries: () => [],
 			getLeafId: () => null,
 			getSessionFile: () => undefined,
+			getArtifactsDir: () => sessionArtifacts,
+			getSessionId: () => "s1",
 		},
 		hasUI: false,
 		isIdle: () => true,
@@ -131,6 +135,84 @@ describe("repo-rules path-scoped rules for session-internal local:// URIs", () =
 		expect(context).not.toContain("<path-scoped-rules>");
 	});
 
+	test("bash redirections and eval cells writing into the session's local:// folder inject no rule", async () => {
+		const notes = join(sessionLocal, "notes.md");
+		const redirected = await startSession().afterTool(
+			toolResult(
+				"bash",
+				{ command: "echo x > local://notes.md" },
+				{ changes: [{ tool: "write", mode: "execute", exitCode: 0, args: { path: notes, content: "x" }, inner: { resolvedPath: notes } }] },
+			),
+		);
+		expect(redirected).not.toContain("<path-scoped-rules>");
+		const plan = join(sessionLocal, "plan.md");
+		const evaluated = await startSession().afterTool(
+			toolResult(
+				"eval",
+				{ language: "py", code: "write('local://plan.md', 'y')" },
+				{ changes: [{ tool: "edit", mode: "execute", exitCode: 0, args: { path: plan }, inner: { path: plan, diff: "" } }] },
+			),
+		);
+		expect(evaluated).not.toContain("<path-scoped-rules>");
+	});
+
+	test("symlinked localRoot and bash single-file reads of local:// URIs inject no rule", async () => {
+		mkdirSync(sessionLocal, { recursive: true });
+		const realLocal = realpathSync(sessionLocal);
+		const linkedArtifacts = join(root, "linked-artifacts");
+		symlinkSync(sessionArtifacts, linkedArtifacts);
+		const fileInRealLocal = join(realLocal, "linked.md");
+		writeFileSync(fileInRealLocal, "z");
+		const handlers = new Map<string, Handler[]>();
+		const pi = {
+			events: {},
+			logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
+			on(name: string, handler: Handler) {
+				handlers.set(name, [...(handlers.get(name) ?? []), handler]);
+			},
+			registerCommand: () => {},
+			registerTool: () => {},
+			registerMessageRenderer: () => {},
+			appendEntry: () => {},
+			sendMessage: () => {},
+			sendUserMessage: () => {},
+			getActiveTools: () => [],
+			getAllTools: () => [],
+		} as unknown as ExtensionAPI;
+		repoRules(pi);
+		const ctx = {
+			cwd: repo,
+			agent: { kind: "main", id: "main-1", name: "main" },
+			sessionManager: {
+				getCwd: () => repo,
+				getBranch: () => [],
+				getEntries: () => [],
+				getLeafId: () => null,
+				getSessionFile: () => undefined,
+				getArtifactsDir: () => linkedArtifacts,
+				getSessionId: () => "s1",
+			},
+			hasUI: false,
+			isIdle: () => true,
+			getSystemPrompt: () => [],
+			ui: { notify: () => {}, confirm: async () => false },
+		} as unknown as ExtensionContext;
+		expect(touchedFiles(toolResult("bash", { command: "cat local://linked.md" }, {}), repo, realLocal)).toEqual([]);
+		for (const event of [
+			toolResult("edit", { path: "local://linked.md" }, { path: fileInRealLocal, diff: "" }),
+			toolResult("bash", { command: "cat local://linked.md" }, {}),
+		]) {
+			const results: unknown[] = [];
+			for (const handler of handlers.get("tool_result") ?? []) results.push(await handler(event, ctx));
+			const text = results
+				.map((result) =>
+					typeof result === "object" && result !== null && "additionalContext" in result ? String(result.additionalContext) : "",
+				)
+				.join("\n");
+			expect(text).not.toContain("<path-scoped-rules>");
+		}
+	});
+
 	test("reading a real file under ~/.omp still injects the matching rule", async () => {
 		const config = join(home, ".omp/agent/config.yml");
 		const context = await startSession().afterTool(
@@ -141,7 +223,7 @@ describe("repo-rules path-scoped rules for session-internal local:// URIs", () =
 		expect(context).toContain(`a file this call touched (${config})`);
 	});
 
-	test("writing a real file under ~/.omp, directly or inside bash, still injects the matching rule", async () => {
+	test("writing a real file under ~/.omp, directly, inside bash or by a bash redirection, still injects the matching rule", async () => {
 		const direct = join(home, ".omp/agent/AGENTS.md");
 		const directContext = await startSession().afterTool(toolResult("write", { path: direct, content: "x" }, { resolvedPath: direct }));
 		expect(directContext).toContain(RULE_MARKER);
@@ -158,5 +240,18 @@ describe("repo-rules path-scoped rules for session-internal local:// URIs", () =
 			),
 		);
 		expect(dispatchedContext).toContain(RULE_MARKER);
+		const redirected = join(home, ".omp/agent/notes.md");
+		const redirectedContext = await startSession().afterTool(
+			toolResult(
+				"bash",
+				{ command: `echo x > ${redirected}` },
+				{
+					changes: [
+						{ tool: "write", mode: "execute", exitCode: 0, args: { path: redirected, content: "x" }, inner: { resolvedPath: redirected } },
+					],
+				},
+			),
+		);
+		expect(redirectedContext).toContain(RULE_MARKER);
 	});
 });

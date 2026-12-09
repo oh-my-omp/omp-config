@@ -1,3 +1,4 @@
+import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { type BashToolInput, type ToolResultEvent, type WriteToolInput, z, type zod } from "@oh-my-pi/pi-coding-agent";
@@ -15,7 +16,11 @@ function resultOf<N extends BuiltinToolName>(event: ToolResultEvent, toolName: N
 	return event.toolName === toolName;
 }
 
-export function touchedFiles(event: ToolResultEvent, cwd: string): string[] {
+export function touchedFiles(event: ToolResultEvent, cwd: string, localRoot: string): string[] {
+	return collectedFiles(event, cwd).filter((file) => !isInside(localRoot, file));
+}
+
+function collectedFiles(event: ToolResultEvent, cwd: string): string[] {
 	if (event.isError) return [];
 	if (resultOf(event, "read")) return readFiles(event.details);
 	if (resultOf(event, "write")) {
@@ -28,6 +33,27 @@ export function touchedFiles(event: ToolResultEvent, cwd: string): string[] {
 	if (resultOf(event, "bash")) return bashFiles(event.input, event.details, cwd);
 	if (event.toolName === "eval") return normalizePaths(changedFilePaths(event.details), cwd);
 	return [];
+}
+
+function realpathOr(file: string): string {
+	try {
+		return fs.realpathSync(file);
+	} catch {
+		return file;
+	}
+}
+
+function lexicalInside(dir: string, file: string): boolean {
+	const relative = path.relative(dir, file);
+	return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function isInside(dir: string, file: string): boolean {
+	if (lexicalInside(dir, file)) return true;
+	const realDir = realpathOr(dir);
+	const realFile = realpathOr(file);
+	if (realDir === dir && realFile === file) return false;
+	return lexicalInside(realDir, realFile);
 }
 
 function readFiles(details: BuiltinResult<"read">["details"]): string[] {
@@ -142,7 +168,7 @@ function bashFiles(input: unknown, details: unknown, sessionCwd: string): string
 			const written = parsed.data.command;
 			const hoisted = cwd === undefined ? written : (extractLeadingCdTarget(written)?.rest ?? written);
 			const file = singleFileRead(command ?? hoisted);
-			if (file !== null) collected.push(path.resolve(dir, file));
+			if (file !== null && !isUri(file)) collected.push(path.resolve(dir, file));
 		}
 	}
 	return normalizePaths(collected, sessionCwd);
