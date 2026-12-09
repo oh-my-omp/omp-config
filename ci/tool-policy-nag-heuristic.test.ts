@@ -131,6 +131,55 @@ describe("risk lane", () => {
 		});
 	});
 
+	test("a read-only status sweep whose curl discards its body to /dev/null is not a write", () => {
+		const line = [
+			"ssh -o BatchMode=yes root@db1 'patronictl list'",
+			'for h in bao1 bao2; do echo "$h $(curl -sS -m 15 "http://$h.lan:8200/v1/sys/health" | jq -c \'{version,sealed}\')"; done',
+			"echo \"api: $(curl -sk -m 10 -o /dev/null -w '%{http_code}' https://10.0.0.5:8443/1.0)\"",
+			"git -C repo status -sb",
+		].join("\n");
+		expect(inspectRisk(scanShell(line).commands, line, LIMITS)).toBeNull();
+	});
+
+	test("curl and wget output sent to /dev/null or stdout is not a write", () => {
+		for (const probe of [
+			"curl -s -o /dev/null https://example.com",
+			"curl -s -o - https://example.com",
+			"curl -s -o/dev/null https://example.com",
+			"curl -s --output /dev/null https://example.com",
+			"wget -q -O /dev/null https://example.com",
+			"wget -q -O - https://example.com",
+			"wget -q -O- https://example.com",
+			"wget -o /dev/null -O - https://example.com",
+			"wget -q --output-document=- https://example.com",
+		]) {
+			const line = `ssh host uptime; git status -sb; ${probe} | jq .; echo done`;
+			expect([probe, inspectRisk(scanShell(line).commands, line, LIMITS)]).toEqual([probe, null]);
+		}
+	});
+
+	test("curl and wget that save a file or send data still write", () => {
+		for (const [probe, writer] of [
+			["curl -s -o page.html https://example.com", "curl"],
+			["curl -s --output page.html https://example.com", "curl"],
+			["curl -O https://example.com/a.tgz", "curl"],
+			["curl -T a.txt https://example.com/up", "curl"],
+			["curl --upload-file a.txt https://example.com/up", "curl"],
+			["curl -d x=1 https://example.com", "curl"],
+			["curl --data-binary @a.json https://example.com", "curl"],
+			["curl -X DELETE https://example.com/a", "curl"],
+			["curl -s -o /dev/null -X POST https://example.com/a", "curl"],
+			["wget -O page.html https://example.com", "wget"],
+			["wget -o wget.log https://example.com", "wget"],
+			["wget --post-data x=1 https://example.com", "wget"],
+			["wget --post-file a.json https://example.com", "wget"],
+			["wget --method PUT https://example.com", "wget"],
+		] as const) {
+			const line = `ssh host uptime; git status -sb; ${probe} | jq .; echo done`;
+			expect([probe, inspectRisk(scanShell(line).commands, line, LIMITS)?.writes]).toEqual([probe, [writer]]);
+		}
+	});
+
 	test("a pipeline stage that failed without output and without a test is a masked failure", () => {
 		const masked = inspectMaskedFailure(traced("maskedGrep"));
 		expect(masked?.map((step) => [step.program, step.status])).toEqual([["grep", 1]]);
