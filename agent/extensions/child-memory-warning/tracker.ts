@@ -1,3 +1,5 @@
+import type { Alert, ScanRequest, WorkerReply } from "./protocol.ts";
+
 interface ProcessIdentity {
 	readonly pid: number;
 	readonly startedAt: number;
@@ -27,6 +29,8 @@ interface TrackedProcess {
 	readonly identity: ProcessIdentity;
 	alerted: boolean;
 }
+
+type ScanReply = Extract<WorkerReply, { readonly kind: "scanned" | "unavailable" }>;
 
 interface ProcessIndex {
 	readonly children: ReadonlyMap<number, readonly ProcessRecord[]>;
@@ -64,7 +68,30 @@ export class ProcessTracker {
 		this.#root = root;
 	}
 
-	observe(snapshot: ProcessSnapshot): TrackedProcess[] {
+	scan(source: ProcessSource, request: ScanRequest): ScanReply {
+		const result = source.snapshot();
+		if (result.kind === "unavailable") return { kind: "unavailable", id: request.id, reason: result.reason };
+		// Observe even while alerts are paused: ownership tracking must not skip a scan.
+		const owned = this.#observe(result.snapshot);
+		const alerts: Alert[] = [];
+		if (request.thresholdBytes !== null) {
+			for (const tracked of owned) {
+				if (tracked.alerted) continue;
+				const { pid, startedAt } = tracked.identity;
+				const bytes = source.footprint(pid);
+				if (bytes === null || bytes <= request.thresholdBytes) continue;
+				const command = source.command(pid);
+				// Never alert on a PID that exited or was reused while its memory and argv were read.
+				const current = source.process(pid);
+				if (current === null || current.startedAt !== startedAt) continue;
+				tracked.alerted = true;
+				alerts.push({ pid, parentPid: current.parentPid, bytes, command });
+			}
+		}
+		return { kind: "scanned", id: request.id, alerts };
+	}
+
+	#observe(snapshot: ProcessSnapshot): TrackedProcess[] {
 		this.#prune(snapshot);
 		this.#walk(snapshot, indexProcesses(snapshot.processes));
 		return [...this.#owned.values()].filter((tracked) => liveRecord(snapshot.processes, tracked.identity) !== undefined);

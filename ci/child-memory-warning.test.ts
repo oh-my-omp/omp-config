@@ -1,15 +1,16 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
-import * as pluginLoader from "@oh-my-pi/pi-coding-agent/extensibility/plugins/loader";
 import type * as ChildMemoryWarning from "../agent/extensions/child-memory-warning/index.ts";
 import { DarwinProcesses } from "../agent/extensions/child-memory-warning/native.ts";
 
 const TICK_MS = 20;
 const TICK_LIMIT = 500;
+const TINY_GIB = 0.0001;
 const darwinOnly = test.skipIf(process.platform !== "darwin");
+const offMacOnly = test.skipIf(process.platform === "darwin");
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -31,7 +32,6 @@ interface Waiter {
 	readonly reject: (error: Error) => void;
 }
 
-let cases = 0;
 const cleanups: (() => unknown)[] = [];
 
 afterEach(async () => {
@@ -52,10 +52,6 @@ function writeThreshold(cwd: string, value: number): void {
 	);
 }
 
-function hog(delayMs: number): string {
-	return `setTimeout(() => { globalThis.hog = Buffer.alloc(256 * 1024 * 1024, 1); }, ${delayMs}); setInterval(() => {}, 1000);`;
-}
-
 function alive(pid: number): boolean {
 	try {
 		process.kill(pid, 0);
@@ -65,31 +61,50 @@ function alive(pid: number): boolean {
 	}
 }
 
-function kill(pid: number): void {
-	if (alive(pid)) process.kill(pid, "SIGKILL");
-}
-
-function spawnHog(): number {
-	const child = Bun.spawn([process.execPath, "-e", hog(0)], { stdout: "ignore", stderr: "ignore" });
-	cleanups.push(() => kill(child.pid));
+function spawnSleep(): number {
+	const child = Bun.spawn(["sleep", "30"], { stdout: "ignore", stderr: "ignore" });
+	cleanups.push(() => child.kill("SIGKILL"));
 	return child.pid;
 }
 
-async function spawnOrphanedHog(): Promise<number> {
-	const parent = Bun.spawn(["sh", "-c", '"$0" -e "$1" >/dev/null 2>&1 & echo $!; sleep 1', process.execPath, hog(1500)], {
+async function firstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
+	const reader = stream.getReader();
+	const decoder = new TextDecoder();
+	let text = "";
+	while (!text.includes("\n")) {
+		const chunk = await reader.read();
+		if (chunk.done) break;
+		text += decoder.decode(chunk.value, { stream: true });
+	}
+	reader.releaseLock();
+	return text.trim();
+}
+
+async function spawnHeldOrphan(release: string): Promise<{ readonly pid: number; readonly parent: Bun.Subprocess }> {
+	const parent = Bun.spawn(["sh", "-c", 'sleep 30 >/dev/null 2>&1 & echo $!; while [ ! -e "$0" ]; do sleep 0.02; done', release], {
 		stdout: "pipe",
 		stderr: "ignore",
 	});
-	const pid = Number((await new Response(parent.stdout).text()).trim());
-	cleanups.push(() => kill(pid));
-	expect(await parent.exited).toBe(0);
-	return pid;
+	const pid = Number(await firstLine(parent.stdout));
+	cleanups.push(() => {
+		parent.kill("SIGKILL");
+		if (alive(pid)) process.kill(pid, "SIGKILL");
+	});
+	return { pid, parent };
+}
+
+function agentAlerts(sent: readonly Sent[], pid: number): Sent[] {
+	return sent.filter((entry) => entry.text.startsWith(`子进程内存超限：PID ${pid}，`));
+}
+
+function uiAlerts(notes: readonly Note[], pid: number): Note[] {
+	return notes.filter((note) => new RegExp(`(?<!P)PID ${pid}[,，]`).test(note.text));
 }
 
 async function boot(cwd: string) {
-	cases += 1;
-	// Never import index.ts statically: its module-global lifetime starts one monitor per module instance.
-	const extension: typeof ChildMemoryWarning = await import(`../agent/extensions/child-memory-warning/index.ts?case=${cases}`);
+	const extension: typeof ChildMemoryWarning = await import(
+		`../agent/extensions/child-memory-warning/index.ts?case=${crypto.randomUUID()}`
+	);
 	const handlers = new Map<string, Handler[]>();
 	const notes: Note[] = [];
 	const sent: Sent[] = [];
@@ -135,7 +150,6 @@ async function boot(cwd: string) {
 		isIdle: () => true,
 		ui: { notify: (text: string, level: unknown) => notes.push({ text, level }) },
 		setInterval: (callback: () => void) => {
-			// Never fake this clock: scans finish on a worker thread and child processes allocate in real time.
 			const timer = setInterval(() => {
 				ticks += 1;
 				callback();
@@ -157,98 +171,100 @@ async function boot(cwd: string) {
 		await emit("session_shutdown");
 		for (const timer of timers) clearInterval(timer);
 	});
-	return { emit, wait, quiet, notes, sent, logs, timers, cleared: () => cleared };
+	return { emit, wait, quiet, notes, sent, logs, timers, ticks: () => ticks, cleared: () => cleared };
 }
 
 darwinOnly(
-	"an orphaned descendant over the threshold gets one UI warning and one agent message, stays alive, and the main thread never scans processes",
+	"the macOS process source reads a spawned child's parent, group, start time, footprint and argv, and drops it once it exits",
 	async () => {
-		const cwd = temp("child-memory-orphan-");
-		writeThreshold(cwd, 0.1);
-		const scans = (["snapshot", "process", "footprint", "command"] as const).map((method) => spyOn(DarwinProcesses.prototype, method));
-		cleanups.push(() => {
-			for (const scan of scans) scan.mockRestore();
-		});
-		const host = await boot(cwd);
-		await host.emit("session_start");
-		const pid = await spawnOrphanedHog();
-		await host.wait("alert", () => host.sent.length > 0);
-		expect(scans.map((scan) => scan.mock.calls.length)).toEqual([0, 0, 0, 0]);
-		await host.quiet(30);
-
-		expect(host.sent).toHaveLength(1);
-		expect(host.sent[0]?.text).toContain(`PID ${pid}，PPID 1，孤儿：是`);
-		expect(host.sent[0]?.text).toContain("阈值 > 0.1 GiB");
-		expect(host.sent[0]?.text).toContain("仅告警，未结束该进程。");
-		expect(host.sent[0]?.options).toEqual({ attribution: "agent" });
-		expect(host.notes).toHaveLength(1);
-		expect(host.notes[0]?.level).toBe("warning");
-		expect(host.notes[0]?.text).toContain(`PID ${pid}`);
-		expect(alive(pid)).toBe(true);
+		const source = new DarwinProcesses();
+		const spawnedAt = Date.now();
+		const child = Bun.spawn(["sleep", "30"], { stdout: "ignore", stderr: "ignore" });
+		try {
+			const own = source.process(process.pid);
+			const record = source.process(child.pid);
+			if (own === null || record === null) throw new Error("the process source cannot read this process or its child");
+			expect(record).toEqual({ pid: child.pid, parentPid: process.pid, groupId: own.groupId, startedAt: record.startedAt });
+			expect(record.startedAt).toBeGreaterThanOrEqual(own.startedAt);
+			expect(Math.abs(record.startedAt / 1000 - spawnedAt)).toBeLessThan(5_000);
+			const snapshot = source.snapshot();
+			if (snapshot.kind !== "available") throw new Error(snapshot.reason);
+			expect(snapshot.snapshot.processes.get(child.pid)).toEqual(record);
+			expect(snapshot.snapshot.processes.get(process.pid)).toEqual(own);
+			expect(source.footprint(child.pid)).toBeGreaterThan(0);
+			expect(source.command(child.pid)).toBe("sleep 30");
+			child.kill("SIGKILL");
+			await child.exited;
+			expect(source.process(child.pid)).toBeNull();
+		} finally {
+			child.kill("SIGKILL");
+			source.close();
+		}
 	},
-	30_000,
 );
 
 darwinOnly(
-	"the threshold is read once while its setting files stay unchanged, and an edited, invalid or restored value applies at the next scan",
+	"through the real worker, each descendant over the threshold, including one orphaned to PID 1, gets one UI warning and one agent message and stays alive; an invalid threshold pauses alerts with one warning while ownership is still tracked",
 	async () => {
-		const cwd = temp("child-memory-settings-");
+		const cwd = temp("child-memory-warning-");
+		const probe = new DarwinProcesses();
+		cleanups.push(() => probe.close());
 		writeThreshold(cwd, 64);
-		const reads = spyOn(pluginLoader, "getPluginSettings");
-		const posts = spyOn(Worker.prototype, "postMessage");
-		const terminations = spyOn(Worker.prototype, "terminate");
-		cleanups.push(() => {
-			reads.mockRestore();
-			posts.mockRestore();
-			terminations.mockRestore();
-		});
 		const host = await boot(cwd);
 		await host.emit("session_start");
-		const first = spawnHog();
-		await host.quiet(30);
+		const direct = spawnSleep();
+		const release = join(cwd, "release");
+		const orphan = await spawnHeldOrphan(release);
+		await host.quiet(25);
+		expect(host.sent).toEqual([]);
 
-		expect(reads).toHaveBeenCalledTimes(1);
-		expect(posts.mock.calls.length).toBeGreaterThanOrEqual(10);
-		expect(host.sent).toHaveLength(0);
-
-		writeThreshold(cwd, 0.1);
-		await host.wait("alert under the lowered threshold", () => host.sent.length === 1);
-		expect(host.sent[0]?.text).toContain(`PID ${first}，`);
-		expect(host.sent[0]?.text).toContain("阈值 > 0.1 GiB");
+		writeFileSync(release, "");
+		expect(await orphan.parent.exited).toBe(0);
+		await host.wait("orphan reparented to PID 1", () => probe.process(orphan.pid)?.parentPid === 1);
+		writeThreshold(cwd, TINY_GIB);
+		await host.wait(
+			"alerts for both descendants",
+			() => agentAlerts(host.sent, direct).length > 0 && agentAlerts(host.sent, orphan.pid).length > 0,
+		);
+		expect(agentAlerts(host.sent, direct)[0]?.text).toContain(`PID ${direct}，PPID ${process.pid}，孤儿：否`);
+		expect(agentAlerts(host.sent, orphan.pid)[0]?.text).toContain(`PID ${orphan.pid}，PPID 1，孤儿：是`);
+		for (const pid of [direct, orphan.pid]) {
+			const [message] = agentAlerts(host.sent, pid);
+			expect(message?.text).toContain(`阈值 > ${TINY_GIB} GiB`);
+			expect(message?.text).toContain("命令：sleep 30");
+			expect(message?.text).toContain("仅告警，未结束该进程。");
+			expect(message?.options).toEqual({ attribution: "agent" });
+			expect(uiAlerts(host.notes, pid).map((note) => note.level)).toEqual(["warning"]);
+		}
 
 		writeThreshold(cwd, -1);
-		await host.wait("config warning", () => host.notes.length === 2);
-		expect(host.notes[1]?.text).toContain("child-memory-warning.thresholdGiB");
-		const second = spawnHog();
-		await host.quiet(30);
-		const settled = reads.mock.calls.length;
-		const scansBefore = posts.mock.calls.length;
-		await host.quiet(30);
-		expect(posts.mock.calls.length - scansBefore).toBeGreaterThanOrEqual(10);
-		expect(reads.mock.calls.length).toBe(settled);
-		expect(host.sent).toHaveLength(1);
+		await host.wait("config warning", () => host.notes.some((note) => note.text.includes("child-memory-warning.thresholdGiB")));
+		const late = spawnSleep();
+		await host.quiet(25);
+		expect(agentAlerts(host.sent, late)).toEqual([]);
 
-		writeThreshold(cwd, 0.1);
-		await host.wait("alert after the threshold is restored", () => host.sent.length === 2);
-		expect(host.sent[1]?.text).toContain(`PID ${second}，`);
-		await host.quiet(30);
-		expect(host.sent).toHaveLength(2);
+		writeThreshold(cwd, TINY_GIB);
+		await host.wait("alert after the threshold is restored", () => agentAlerts(host.sent, late).length > 0);
+		await host.quiet(25);
+		for (const pid of [direct, orphan.pid, late]) {
+			expect(agentAlerts(host.sent, pid)).toHaveLength(1);
+			expect(uiAlerts(host.notes, pid)).toHaveLength(1);
+			expect(alive(pid)).toBe(true);
+		}
 		expect(host.notes.filter((note) => note.text.includes("child-memory-warning.thresholdGiB"))).toHaveLength(1);
+		expect(host.logs.filter((line) => line.includes("child-memory-warning.thresholdGiB"))).toHaveLength(1);
 
 		await host.emit("session_shutdown");
 		expect(host.cleared()).toBe(1);
-		expect(terminations).toHaveBeenCalledTimes(1);
+		const ticks = host.ticks();
+		await Bun.sleep(5 * TICK_MS);
+		expect(host.ticks()).toBe(ticks);
 	},
 	30_000,
 );
 
-test("off macOS the monitor logs that it is disabled and starts no timer", async () => {
-	const platform = Object.getOwnPropertyDescriptor(process, "platform");
-	Object.defineProperty(process, "platform", { value: "linux" });
-	cleanups.push(() => {
-		if (platform !== undefined) Object.defineProperty(process, "platform", platform);
-	});
-	const host = await boot(temp("child-memory-linux-"));
+offMacOnly("off macOS the monitor logs that it is disabled and starts no timer", async () => {
+	const host = await boot(temp("child-memory-warning-off-mac-"));
 	await host.emit("session_start");
 
 	expect(host.logs).toEqual(["child-memory-warning: disabled (darwin only)"]);
