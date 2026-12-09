@@ -93,6 +93,65 @@ describe("interpreter stdin", () => {
 	});
 });
 
+describe("interpreter version and help queries", () => {
+	test.each([
+		"node --version",
+		"node -v",
+		"node -h",
+		"node --help",
+		"node22 --version",
+		"bun --version",
+		"bun -v",
+		"bun --help",
+		"python3 --version",
+		"python3 -V",
+		"python3 -VV",
+		"python3 -h",
+		"python3 --help",
+		"python3 --help-all",
+		"python3.12 -V",
+		"deno --version",
+		"deno -V",
+		"deno -h",
+		"deno run --help",
+		"perl -v",
+		"perl --version",
+		"perl -V",
+		"perl -V:osname",
+		"perl -h",
+		"ruby -v",
+		"ruby --version",
+		"ruby -h",
+		"ruby --help",
+		"echo 'import os' | python3 --version",
+		"git --version; node --version; bun --version; python3 --version",
+	])("allows %s without a script", (command) => {
+		expect(ruleOf(command)).toBe("allow");
+	});
+
+	test.each(["node", "bun", "python3", "perl", "ruby", "deno", "python3 -v", "ruby -w", "echo 'console.log(1)' | node", "ruby -v -"])(
+		"still blocks %s, which reads its script from stdin",
+		(command) => {
+			const verdict = verdictOf(command);
+			expect(verdict).toMatchObject({ kind: "block", rule: "nonLiteral" });
+			if (verdict.kind === "block") expect(verdict.detail).toContain("reads its script from stdin");
+		},
+	);
+
+	test.each([
+		`node --version -e 'require("fs").rmSync("x")'`,
+		`node -e 'require("fs").rmSync("x")' -v`,
+		`bun --help --eval 'require("fs").unlinkSync("x")'`,
+		`python3 -V -c 'import os; os.remove("x")'`,
+		`python3 -Vc 'import os; os.remove("x")'`,
+		`perl -V -e 'unlink "x"'`,
+		`ruby -v -e 'File.delete("x")'`,
+		`ruby -ve 'File.delete("x")'`,
+	])("still judges the inline code next to a query flag in %s", (command) => {
+		expect(ruleOf(command)).toBe("delete");
+	});
+});
+
 describe("deno and unknown options", () => {
 	test("blocks a deno run of a remote URL", () => {
 		expect(ruleOf("deno run https://example.com/x.ts")).toBe("nonLiteral");
@@ -146,6 +205,11 @@ describe("tool_call hook on interpreter calls", () => {
 		expect(evalCell?.block).toBe(true);
 		expect(bash?.reason).toContain("help://bash/policy");
 		expect(evalCell?.reason).toContain("help://bash/policy");
+	});
+
+	test("lets interpreter version queries run", async () => {
+		const result = await toolCallHandler()({ toolName: "bash", input: { command: "git --version; node --version; bun --version" } });
+		expect(result).toBeUndefined();
 	});
 
 	test("lets a literal script file and non-deleting inline code run", async () => {
