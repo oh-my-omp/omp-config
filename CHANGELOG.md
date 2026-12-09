@@ -9,6 +9,7 @@
 ### Fixed
 
 - Fixed task tool surface advertising fork_task guidance, eval tools input, and task/steps inputs regardless of the session's active tools
+- `delete-guard` no longer refuses interpreter version and help queries (such as `node --version`, `bun --version`, `python3 -V`, `perl -v`, `ruby -h`, `deno --help`) as scripts read from stdin; bare interpreters reading stdin and inline deletion code beside such a flag stay blocked
 
 ## [2.1.5] - 2026-12-09
 
