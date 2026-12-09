@@ -1,6 +1,6 @@
 // Relies on omp internals (InteractiveMode's prototype and public members,
 // the extension UI context forwarding, `executeBuiltinSlashCommand`, the
-// `/wt` and `/move` TUI handlers, `planWorktreeExit`, `AgentRegistry`);
+// `/wt` and `/move` TUI handlers, `planWorktreeExit`, `AgentRegistry`, `AgentLifecycleManager.park`);
 // re-verify in a real TUI after every omp upgrade.
 import * as fs from "node:fs/promises";
 import {
@@ -29,6 +29,7 @@ import {
 	formatCheck,
 	inspect,
 	locate,
+	parkIdleSubagents,
 	realpathOr,
 	recheck,
 	uncommittedCount,
@@ -72,7 +73,7 @@ const REMOVE_TOPICS: Readonly<Record<string, string>> = {
 	lifecycle: [
 		`# ${REMOVE_TOOL} lifecycle`,
 		"",
-		"- Call it twice. First without `confirm`: a dry run that changes nothing and reports SAFE, UNSAFE or BLOCKED, the staged, unstaged, untracked and ignored entries removal would delete (up to 50 per category, with the total), branch commits not reachable from the main checkout, anything blocking removal, and a `confirm` value.",
+		"- Call it twice. First without `confirm`: a dry run that changes nothing and reports SAFE, UNSAFE or BLOCKED, the staged, unstaged, untracked and ignored entries removal would delete (up to 50 per category, with the total), branch commits not reachable from the main checkout, anything blocking removal (a running subagent or background job), and, unless BLOCKED, a `confirm` value. A finished subagent idling in the worktree does not block: the removal parks it, as its idle timeout would, before the session moves.",
 		`- Read the report and decide. To remove, call again with that \`confirm\` value. It stops matching once ${CONFIRM_INVALIDATION}; then check again.`,
 		"- The confirmed call only queues the removal: end your turn right after it, without further tool calls. Once the session is idle the state is checked again, the session moves to the main checkout with `/move`, the state is checked once more, and the worktree is force-removed; any change or blocker stops it. The outcome arrives as the next message.",
 		"- Interrupting that turn cancels the queued removal and nothing changes.",
@@ -187,6 +188,8 @@ async function runRemove(
 	if (beforeMove.kind === "stop") {
 		return { kind: "removal-stopped", cwd: mode.sessionManager.getCwd(), worktree, reason: beforeMove.why };
 	}
+	const parked = await parkIdleSubagents(worktree);
+	if (parked.length > 0) pi.logger.info("wt_remove: parked idle subagents", { worktree, parked });
 	const output = await runSlashCommand(mode, `/move ${mainDir}`);
 	const cwd = await realpathOr(mode.sessionManager.getCwd());
 	if (cwd !== mainDir) return { kind: "move-failed", mainDir, cwd, worktree, output };
@@ -355,10 +358,11 @@ async function remove(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 	if (result.kind === "error") return fail(`${REMOVE_TOOL}: ${result.reason}`, { kind: "error", error: result.reason });
 	const check = result.check;
 	if (confirm === undefined) {
-		return text(
-			`Check only; nothing changed.\n${formatCheck(check)}\nTo remove, call ${REMOVE_TOOL} again with confirm="${check.confirm}". The value stops matching once the worktree changes.`,
-			{ kind: "check", check: checkCard(check) },
-		);
+		const next =
+			check.blockers.length > 0
+				? `Nothing can be removed while the blockers above remain; call ${REMOVE_TOOL} without confirm again once they are gone.`
+				: `To remove, call ${REMOVE_TOOL} again with confirm="${check.confirm}". The value stops matching once the worktree changes.`;
+		return text(`Check only; nothing changed.\n${formatCheck(check)}\n${next}`, { kind: "check", check: checkCard(check) });
 	}
 	if (confirm !== check.confirm) {
 		return fail(

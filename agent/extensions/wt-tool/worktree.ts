@@ -1,6 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { AgentLifecycleManager } from "@oh-my-pi/pi-coding-agent/registry/agent-lifecycle";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
 import { planWorktreeExit } from "@oh-my-pi/pi-coding-agent/session/session-worktree";
 import type { SessionWorktree } from "@oh-my-pi/pi-coding-agent/worktree/backend";
@@ -93,20 +94,25 @@ async function fingerprint(worktree: SessionWorktree, ignored: readonly string[]
 	return Bun.hash([worktree.path, worktree.branch, approved, ...ignored].join("\0")).toString(16);
 }
 
-async function blockersFor(ctx: ExtensionContext, worktree: string): Promise<string[]> {
+function blockersFor(ctx: ExtensionContext): string[] {
 	const blockers = (ctx.getAsyncJobSnapshot()?.running ?? []).map((job) => `background job ${job.id} still running: ${job.label}`);
 	for (const ref of AgentRegistry.global().list()) {
-		if (ref.kind !== "sub" || ref.sessionFile === null) continue;
-		if (ref.status === "running") {
-			blockers.push(`subagent ${ref.id} is running`);
-			continue;
-		}
-		const cwd = ref.session?.sessionManager.getCwd();
-		if (cwd !== undefined && isWithin(await realpathOr(cwd), worktree)) {
-			blockers.push(`subagent ${ref.id} (${ref.status}) works in this worktree`);
-		}
+		if (ref.kind === "sub" && ref.sessionFile !== null && ref.status === "running") blockers.push(`subagent ${ref.id} is running`);
 	}
 	return blockers;
+}
+
+export async function parkIdleSubagents(worktree: string): Promise<string[]> {
+	const registry = AgentRegistry.global();
+	const parked: string[] = [];
+	for (const ref of registry.list()) {
+		if (ref.kind !== "sub" || ref.status !== "idle") continue;
+		const cwd = ref.session?.sessionManager.getCwd();
+		if (cwd === undefined || !isWithin(await realpathOr(cwd), worktree)) continue;
+		await AgentLifecycleManager.global().park(ref.id);
+		if (registry.get(ref.id)?.status === "parked") parked.push(ref.id);
+	}
+	return parked;
 }
 
 export async function inspect(pi: ExtensionAPI, ctx: ExtensionContext, dir: string): Promise<CheckResult> {
@@ -141,7 +147,7 @@ export async function inspect(pi: ExtensionAPI, ctx: ExtensionContext, dir: stri
 		const ignored = await ignoredEntries(pi, worktree);
 		const after = await fingerprint(record, ignored);
 		if (after !== before) return { kind: "error", reason: `${worktree} changed while it was being checked; check again.` };
-		const blockers = await blockersFor(ctx, worktree);
+		const blockers = blockersFor(ctx);
 		return {
 			kind: "ok",
 			check: { worktree, branch, mainDir, confirm: after, staged, unstaged, untracked, ignored, unmerged, blockers },
@@ -227,6 +233,6 @@ export function formatCheck(check: WorktreeCheck): string {
 		listing("Untracked files (deleted)", check.untracked),
 		listing("Ignored files and directories (deleted)", check.ignored),
 		listing(`Commits on ${check.branch} not reachable from the main checkout's HEAD (kept on the branch)`, check.unmerged),
-		`confirm: ${check.confirm}`,
+		...(verdictOf(check) === "blocked" ? [] : [`confirm: ${check.confirm}`]),
 	].join("\n");
 }

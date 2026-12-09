@@ -167,7 +167,7 @@ function checkBody(check: CheckCard, expanded: boolean): JSXNode[] {
 			numItem(tr("Untracked (deleted)", "未跟踪（删除）"), check.untracked.total),
 			numItem(tr("Ignored (deleted)", "已忽略（删除）"), check.ignored.total),
 			numItem(tr("Commits not on the main checkout (kept)", "不在主检出上的提交（保留）"), check.unmerged.total),
-			textItem(tr("Confirm value", "确认值"), check.confirm),
+			...(check.verdict === "blocked" ? [] : [textItem(tr("Confirm value", "确认值"), check.confirm)]),
 		]),
 		listSection("blockers", tr("Blockers", "阻止项"), check.blockers, true),
 		listSection("staged", tr("Staged changes", "已暂存的改动"), check.staged, expanded),
