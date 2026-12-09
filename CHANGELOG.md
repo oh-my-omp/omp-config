@@ -24,6 +24,7 @@
 - `tool-topics` no longer injects `help://read/ssh` when a `bash` or `eval` call writes a remote file through `ssh` with `cat >`, `cat >>` or `cat <<`, so that topic's one delivery per session is kept for the first remote read ([#582](https://github.com/oh-my-omp/omp-config/issues/582))
 - `tool-topics` injects `help://read/failures` for `truncated` or `local://<id>.log` only when they appear in a bracketed notice line of the `read` result, so reading source or `help://` pages whose text mentions them no longer uses up that topic's one delivery per session ([#584](https://github.com/oh-my-omp/omp-config/issues/584))
 - `repo-rules` no longer walks the directory tree and synchronously re-reads `AGENTS.md`/`CLAUDE.md` on every tool result, which blocked the UI event loop; files are read asynchronously and re-read only when an asynchronous `stat` shows they changed, the `cwd` changed or the audience changed ([#571](https://github.com/oh-my-omp/omp-config/issues/571))
+- `delete-guard` no longer refuses interpreter calls whose literal inline script is followed by data arguments from expansions (such as `perl -0pi -e '…' "$D/file"`, `node -e '…' "$X"`); expansions before the script, inline code from an expansion, and deleting inline code stay blocked ([#567](https://github.com/oh-my-omp/omp-config/issues/567))
 
 ## [2.1.5] - 2026-12-09
 
