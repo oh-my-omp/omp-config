@@ -823,27 +823,21 @@ describe("legacy system replacement rule files", () => {
 	const ruleRel = "extensions-last/system-prompt-replace/REPLACE-SYSTEM-default.yml";
 	const repoRuleRel = `agent/${ruleRel}`;
 	const repoRoot = join(import.meta.dir, "..");
-	const beforeMigration = spawnSync("git", ["show", "6a5def29c905e046c2325ed9540ae5580d918627:agent/omomp.yml"], {
-		cwd: repoRoot,
-		encoding: "utf8",
-	});
-	if (beforeMigration.status !== 0) throw new Error(beforeMigration.stderr);
-	const originalRoot: unknown = Bun.YAML.parse(beforeMigration.stdout);
+	const fixture = (name: string): string => readFileSync(join(import.meta.dir, "fixtures/legacy-system-replacements", name), "utf8");
+	const beforeMigration = fixture("omomp-6a5def29.yml");
+	const originalRoot: unknown = Bun.YAML.parse(beforeMigration);
 	if (!isMapping(originalRoot) || !isMapping(originalRoot["system-prompt-replace"])) throw new Error("missing legacy fixture");
 	const section = originalRoot["system-prompt-replace"];
 	if (!Array.isArray(section.replacements)) throw new Error("missing replacement fixtures");
 	const originalRules: unknown[] = section.replacements;
-	const modelEra = spawnSync("git", ["show", "8df685b:agent/omomp.yml"], { cwd: repoRoot, encoding: "utf8" });
-	if (modelEra.status !== 0) throw new Error(modelEra.stderr);
-	const modelEraRoot: unknown = Bun.YAML.parse(modelEra.stdout);
+	const modelEra = fixture("omomp-8df685b.yml");
+	const modelEraRoot: unknown = Bun.YAML.parse(modelEra);
 	if (!isMapping(modelEraRoot) || !isMapping(modelEraRoot["system-prompt-replace"])) throw new Error("missing model-era fixture");
 	const modelEraSection = modelEraRoot["system-prompt-replace"];
 	if (!Array.isArray(modelEraSection.replacements)) throw new Error("missing model-era rules");
 	const modelEraRules: unknown[] = modelEraSection.replacements;
 	const shipped = readFileSync(join(repoRoot, repoRuleRel), "utf8");
-	const migrationEra = spawnSync("git", ["show", `2428f5f:${repoRuleRel}`], { cwd: repoRoot, encoding: "utf8" });
-	if (migrationEra.status !== 0) throw new Error(migrationEra.stderr);
-	const migratedRules = migrationEra.stdout;
+	const migratedRules = fixture("REPLACE-SYSTEM-default-2428f5f.yml");
 	const prefix = "# Host formatting stays intact.\nhost-only:\n  exact: 'keep these quotes' # and this comment\n";
 	const suffix = "# Next section comment.\nother-host:\n  enabled: true\n";
 	const oldOmomp = (value: unknown): string => `${prefix}system-prompt-replace:\n  ${JSON.stringify(value)}\n${suffix}`;
@@ -854,7 +848,7 @@ describe("legacy system replacement rule files", () => {
 	};
 	const migrationSource = () => {
 		const src = source();
-		src.commit({ "agent/omomp.yml": beforeMigration.stdout });
+		src.commit({ "agent/omomp.yml": beforeMigration });
 		src.commit({ "agent/omomp.yml": "{}\n", [repoRuleRel]: migratedRules });
 		src.commit({ [repoRuleRel]: shipped });
 		return src;
@@ -967,7 +961,7 @@ describe("legacy system replacement rule files", () => {
 	for (const authority of ["recorded base", "committed history"] as const) {
 		test(`unmodified 8df685b-era section follows ${authority} to the shipped default without conversion and stays idempotent`, async () => {
 			const src = migrationSource();
-			src.commit({ "agent/omomp.yml": modelEra.stdout });
+			src.commit({ "agent/omomp.yml": modelEra });
 			src.commit({ "agent/omomp.yml": "{}\n" });
 			const agentDir =
 				authority === "recorded base" ? migrationHost(modelEraSection, modelEraSection) : temp("omp-replacement-historical-");
@@ -1013,7 +1007,7 @@ describe("legacy system replacement rule files", () => {
 
 	test("recorded base takes precedence over matching committed history", async () => {
 		const src = migrationSource();
-		src.commit({ "agent/omomp.yml": modelEra.stdout });
+		src.commit({ "agent/omomp.yml": modelEra });
 		src.commit({ "agent/omomp.yml": "{}\n" });
 		const agentDir = migrationHost(modelEraSection);
 		const report = await apply(src.dir, agentDir);
