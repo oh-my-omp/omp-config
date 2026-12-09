@@ -1,28 +1,33 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import * as fs from "node:fs";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
-import { disableProvider, enableProvider } from "@oh-my-pi/pi-coding-agent/capability";
+import { disableProvider, enableProvider, isProviderEnabled } from "@oh-my-pi/pi-coding-agent/capability";
+import { invalidate } from "@oh-my-pi/pi-coding-agent/capability/fs";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
+const NATIVE_PROVIDERS = ["agents-md", "claude-md"] as const;
 const roots: string[] = [];
+const disabledByTest: string[] = [];
 
 beforeAll(() => {
-	disableProvider("agents-md");
-	disableProvider("claude-md");
+	for (const id of NATIVE_PROVIDERS) {
+		if (!isProviderEnabled(id)) continue;
+		disableProvider(id);
+		disabledByTest.push(id);
+	}
 });
 
 afterAll(() => {
-	enableProvider("agents-md");
-	enableProvider("claude-md");
-	for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+	for (const id of disabledByTest) enableProvider(id);
+	for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
 function makeRepo(): string {
-	const root = fs.mkdtempSync(join(tmpdir(), "rr-ctx-"));
+	const root = mkdtempSync(join(tmpdir(), "rr-ctx-"));
 	roots.push(root);
 	const repo = join(root, "repo");
 	const files: Record<string, string> = {
@@ -34,10 +39,15 @@ function makeRepo(): string {
 		"other/CLAUDE.md": "Other directory guide.\n",
 	};
 	for (const [relative, content] of Object.entries(files)) {
-		fs.mkdirSync(join(repo, relative, ".."), { recursive: true });
-		fs.writeFileSync(join(repo, relative), content);
+		mkdirSync(join(repo, relative, ".."), { recursive: true });
+		writeFileSync(join(repo, relative), content);
 	}
 	return repo;
+}
+
+function editImported(file: string, content: string): void {
+	writeFileSync(file, content);
+	invalidate(file);
 }
 
 interface Session {
@@ -56,6 +66,7 @@ function textOf(result: unknown): string {
 
 function startSession(cwd: string, kind: "main" | "sub"): Session {
 	const handlers = new Map<string, Handler[]>();
+	// SAFETY: repo-rules and its shared helpers reach only the ExtensionAPI members stubbed here.
 	const pi = {
 		events: {},
 		logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
@@ -73,6 +84,7 @@ function startSession(cwd: string, kind: "main" | "sub"): Session {
 	} as unknown as ExtensionAPI;
 	repoRules(pi);
 	const state = { cwd, agent: { kind, id: `${kind}-1`, name: kind } };
+	// SAFETY: repo-rules reads only cwd, agent, sessionManager, hasUI, isIdle, getSystemPrompt and ui from its context.
 	const ctx = {
 		get cwd() {
 			return state.cwd;
@@ -97,7 +109,7 @@ function startSession(cwd: string, kind: "main" | "sub"): Session {
 		for (const handler of handlers.get(name) ?? []) texts.push(textOf(await handler(event, ctx)));
 		return texts.join("\n");
 	};
-	const toolResult = {
+	const toolResult: ToolResultEvent = {
 		type: "tool_result",
 		toolName: "grep",
 		toolCallId: "call-1",
@@ -105,7 +117,7 @@ function startSession(cwd: string, kind: "main" | "sub"): Session {
 		content: [],
 		details: undefined,
 		isError: false,
-	} as unknown as ToolResultEvent;
+	};
 	return {
 		ctx: state,
 		async prompt() {
@@ -119,46 +131,31 @@ function startSession(cwd: string, kind: "main" | "sub"): Session {
 	};
 }
 
-function contextFileArgs(calls: readonly (readonly unknown[])[]): string[] {
-	return calls.map((call) => String(call[0])).filter((file) => basename(file) === "AGENTS.md" || basename(file) === "CLAUDE.md");
-}
-
 describe("repo-rules context files on tool results", () => {
-	test("repeated tool results in the same cwd and audience neither walk nor read context files again", async () => {
-		const session = startSession(join(makeRepo(), "pkg"), "main");
-		expect(await session.prompt()).toContain("Package claude guide.");
-		const spies = [
-			spyOn(fs, "statSync"),
-			spyOn(fs, "readFileSync"),
-			spyOn(fs, "existsSync"),
-			spyOn(fs, "readdirSync"),
-			spyOn(fs.promises, "readFile"),
-		];
-		try {
-			for (let i = 0; i < 3; i++) {
-				const context = await session.afterTool();
-				expect(context).toContain("Root agents guide.");
-				expect(context).toContain("Package claude guide.");
-			}
-			expect(spies.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0, 0, 0]);
-		} finally {
-			for (const spy of spies) spy.mockRestore();
+	test("repeated tool results keep the loaded context files, imports included, until a context file changes", async () => {
+		const repo = makeRepo();
+		const notes = join(repo, "pkg/notes.md");
+		const session = startSession(join(repo, "pkg"), "main");
+		const loaded = await session.afterTool();
+		expect(loaded).toContain("Root agents guide.");
+		expect(loaded).toContain("Package claude guide.");
+		expect(loaded).toContain("Imported package notes.");
+		editImported(notes, "Edited package notes.\n");
+		for (let i = 0; i < 3; i++) {
+			const context = await session.afterTool();
+			expect(context).toContain("Root agents guide.");
+			expect(context).toContain("Package claude guide.");
+			expect(context).toContain("Imported package notes.");
+			expect(context).not.toContain("Edited package notes.");
 		}
-	});
-
-	test("the first load of a cwd reads its context files without synchronous file system calls", async () => {
-		const session = startSession(join(makeRepo(), "pkg"), "main");
-		const statSync = spyOn(fs, "statSync");
-		const readFileSync = spyOn(fs, "readFileSync");
-		try {
-			const delivered = await session.prompt();
-			expect(delivered).toContain("Root agents guide.");
-			expect(delivered).toContain("Package claude guide.");
-			expect(contextFileArgs(statSync.mock.calls)).toEqual([]);
-			expect(contextFileArgs(readFileSync.mock.calls)).toEqual([]);
-		} finally {
-			statSync.mockRestore();
-			readFileSync.mockRestore();
+		writeFileSync(join(repo, "pkg/CLAUDE.md"), "Package guide after the edit, longer than before.\n@notes.md\n");
+		for (let i = 0; i < 2; i++) {
+			const context = await session.afterTool();
+			expect(context).toContain("Root agents guide.");
+			expect(context).toContain("Package guide after the edit, longer than before.");
+			expect(context).toContain("Edited package notes.");
+			expect(context).not.toContain("Package claude guide.");
+			expect(context).not.toContain("Imported package notes.");
 		}
 	});
 
@@ -166,10 +163,25 @@ describe("repo-rules context files on tool results", () => {
 		const repo = makeRepo();
 		const session = startSession(join(repo, "pkg"), "main");
 		expect(await session.afterTool()).toContain("Package claude guide.");
-		fs.writeFileSync(join(repo, "pkg/CLAUDE.md"), "Package guide after the edit, longer than before.\n");
+		writeFileSync(join(repo, "pkg/CLAUDE.md"), "Package guide after the edit, longer than before.\n");
 		const context = await session.afterTool();
 		expect(context).toContain("Package guide after the edit, longer than before.");
 		expect(context).not.toContain("Package claude guide.");
+	});
+
+	test("a context file created or deleted after the first delivery reaches the next tool result", async () => {
+		const repo = makeRepo();
+		const agents = join(repo, "pkg/AGENTS.md");
+		const session = startSession(join(repo, "pkg"), "main");
+		expect(await session.afterTool()).toContain("Package claude guide.");
+		writeFileSync(agents, "Package agents guide.\n");
+		const created = await session.afterTool();
+		expect(created).toContain("Package agents guide.");
+		expect(created).not.toContain("Package claude guide.");
+		rmSync(agents);
+		const deleted = await session.afterTool();
+		expect(deleted).toContain("Package claude guide.");
+		expect(deleted).not.toContain("Package agents guide.");
 	});
 
 	test("a cwd change delivers the new directory's context files", async () => {

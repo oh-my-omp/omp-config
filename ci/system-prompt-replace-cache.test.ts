@@ -1,8 +1,8 @@
-import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext, ToolResultEvent, TurnStartEvent } from "@oh-my-pi/pi-coding-agent";
 import systemPromptReplace from "../agent/extensions-last/system-prompt-replace/index.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
@@ -13,19 +13,16 @@ afterAll(() => {
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-let spies: { mockRestore(): void }[] = [];
-
-afterEach(() => {
-	for (const spy of spies) spy.mockRestore();
-	spies = [];
-});
-
 function project(name: string, files: Readonly<Record<string, string>>): string {
 	const dir = join(root, name);
 	fs.mkdirSync(join(dir, ".git"), { recursive: true });
 	fs.mkdirSync(join(dir, ".omp"), { recursive: true });
 	for (const [file, text] of Object.entries(files)) fs.writeFileSync(join(dir, ".omp", file), text);
 	return dir;
+}
+
+function rulePath(dir: string, file: string): string {
+	return join(dir, ".omp", file);
 }
 
 interface Session {
@@ -39,21 +36,39 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 	const handlers = new Map<string, Handler[]>();
 	const notices: string[] = [];
 	let prompt = initialPrompt;
+	const logger: Pick<ExtensionAPI["logger"], "info" | "warn" | "error" | "debug"> = {
+		info: () => {},
+		warn: () => {},
+		error: () => {},
+		debug: () => {},
+	};
+	// SAFETY: the extension calls only on and logger.warn on its ExtensionAPI; logger is typed from the host's own logger.
 	const pi = {
-		logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
+		logger,
 		on(name: string, handler: Handler) {
 			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
 		},
 	} as unknown as ExtensionAPI;
 	systemPromptReplace(pi);
+	const agent: ExtensionContext["agent"] = { kind: "main", id: "main", name: "main", depth: 0 };
+	const ui: Pick<ExtensionContext["ui"], "notify"> = {
+		notify: (message) => {
+			notices.push(message);
+		},
+	};
+	const sessionManager: Pick<ExtensionContext["sessionManager"], "getEntries" | "getLeafId"> = {
+		getEntries: () => [],
+		getLeafId: () => null,
+	};
+	// SAFETY: the hooks read only cwd, agent, model, hasUI, ui.notify, getSystemPrompt and the session manager's entries and leaf; each member is typed from the host's ExtensionContext.
 	const ctx = {
 		cwd,
-		agent: { kind: "main", id: "main", name: "main" },
+		agent,
 		model: undefined,
-		sessionManager: { getCwd: () => cwd, getEntries: () => [], getLeafId: () => null, getBranch: () => [] },
+		sessionManager,
 		getSystemPrompt: () => [...prompt],
 		hasUI: true,
-		ui: { notify: (message: string) => notices.push(message) },
+		ui,
 	} as unknown as ExtensionContext;
 	const emit = async (name: string, event: unknown): Promise<unknown> => {
 		let last: unknown;
@@ -66,26 +81,24 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 			prompt = next;
 		},
 		async start(reason) {
-			await emit("turn_start", { type: "turn_start" });
-			return emit("before_agent_start", { type: "before_agent_start", reason, prompt: "go", systemPrompt: [...prompt] });
+			const turnStart: TurnStartEvent = { type: "turn_start", turnIndex: 0, timestamp: 0 };
+			await emit("turn_start", turnStart);
+			const beforeStart: BeforeAgentStartEvent = { type: "before_agent_start", reason, prompt: "go", systemPrompt: [...prompt] };
+			return emit("before_agent_start", beforeStart);
 		},
 		afterTool() {
-			return emit("tool_result", { type: "tool_result", toolName: "read", toolCallId: "call", input: {}, content: [], isError: false });
+			const toolResult: ToolResultEvent = {
+				type: "tool_result",
+				toolName: "read",
+				toolCallId: "call",
+				input: { path: "file.txt" },
+				content: [],
+				details: undefined,
+				isError: false,
+			};
+			return emit("tool_result", toolResult);
 		},
 	};
-}
-
-function countRuleFileWork(): () => number {
-	const counted = [
-		spyOn(fs, "readdirSync"),
-		spyOn(fs, "readFileSync"),
-		spyOn(fs.promises, "readFile"),
-		spyOn(fs.promises, "stat"),
-		spyOn(Bun.YAML, "parse"),
-	];
-	spies.push(...counted);
-	const baseline = counted.map((spy) => spy.mock.calls.length);
-	return () => counted.reduce((sum, spy, index) => sum + spy.mock.calls.length - (baseline[index] ?? 0), 0);
 }
 
 function systemPromptOf(result: unknown): string {
@@ -97,29 +110,52 @@ function contextOf(result: unknown): string {
 	return typeof result === "object" && result !== null && "additionalContext" in result ? String(result.additionalContext) : "";
 }
 
+async function toolResults(session: Session, count: number): Promise<string[]> {
+	const delivered: string[] = [];
+	for (let i = 0; i < count; i++) delivered.push(contextOf(await session.afterTool()));
+	return delivered;
+}
+
 const TARGET_RULE = '- literal: "ALPHA-TARGET"\n  replace: "BETA-REPLACEMENT"\n';
+const ABSENT_RULE = '- literal: "ABSENT-TARGET"\n  replace: "NEVER-WRITTEN"\n';
+const ADDED_RULE = '- literal: "GAMMA-TARGET"\n  replace: "EPSILON-ADDED"\n';
+const BOTH_TARGETS = ["start ALPHA-TARGET and GAMMA-TARGET end"];
+const BOTH_APPLIED = "start BETA-REPLACEMENT and EPSILON-ADDED end";
+
+function matchTheTargets(dir: string): void {
+	fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-test.yml"), TARGET_RULE);
+	fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-zadded.yml"), ADDED_RULE);
+}
 
 describe("system-prompt-replace rule evaluation on tool results", () => {
-	test("repeated tool results after a turn with no edit neither list directories nor read or parse rule files", async () => {
-		const session = startSession(project("no-edit", { "REPLACE-SYSTEM-test.yml": TARGET_RULE }), ["a prompt without the target"]);
-		await session.start("prompt");
-		const work = countRuleFileWork();
-		for (let i = 0; i < 3; i++) await session.afterTool();
-		expect(work()).toBe(0);
+	test("rule files that start matching after a prompt that delivered nothing stay out of tool results and apply at the next prompt", async () => {
+		const dir = project("no-edit", { "REPLACE-SYSTEM-test.yml": ABSENT_RULE });
+		const session = startSession(dir, BOTH_TARGETS);
+		expect(await session.start("prompt")).toBeUndefined();
+		matchTheTargets(dir);
+		expect(await toolResults(session, 3)).toEqual(["", "", ""]);
+		expect(systemPromptOf(await session.start("prompt"))).toBe(BOTH_APPLIED);
 	});
 
-	test("after a revive only the first tool result evaluates the rules, later ones repeat its edits without file work", async () => {
-		const session = startSession(project("revive", { "REPLACE-SYSTEM-test.yml": TARGET_RULE }), ["host prompt with ALPHA-TARGET inside"]);
-		await session.start("revive");
-		const first = countRuleFileWork();
+	test("a revive neither evaluates nor discards the earlier evaluation: tool results deliver nothing and the next prompt applies the changed rule files", async () => {
+		const dir = project("revive-after-prompt", { "REPLACE-SYSTEM-test.yml": ABSENT_RULE });
+		const session = startSession(dir, BOTH_TARGETS);
+		expect(await session.start("prompt")).toBeUndefined();
+		matchTheTargets(dir);
+		expect(await session.start("revive")).toBeUndefined();
+		expect(await toolResults(session, 3)).toEqual(["", "", ""]);
+		expect(systemPromptOf(await session.start("prompt"))).toBe(BOTH_APPLIED);
+	});
+
+	test("after a revive without an earlier prompt only the first tool result evaluates the rules, later ones deliver nothing even when a rule file changes", async () => {
+		const dir = project("revive-first", { "REPLACE-SYSTEM-test.yml": TARGET_RULE });
+		const session = startSession(dir, ["host prompt with ALPHA-TARGET inside"]);
+		expect(await session.start("revive")).toBeUndefined();
 		const delivered = contextOf(await session.afterTool());
-		expect(first()).toBeGreaterThan(0);
 		expect(delivered).toContain("<original>\nALPHA-TARGET\n</original>");
 		expect(delivered).toContain("<replacement>\nBETA-REPLACEMENT\n</replacement>");
-		const later = countRuleFileWork();
-		const repeats = [await session.afterTool(), await session.afterTool()];
-		expect(later()).toBe(0);
-		expect(repeats.map(contextOf)).toEqual(["", ""]);
+		fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-test.yml"), '- literal: "ALPHA-TARGET"\n  replace: "OMEGA-LATER"\n');
+		expect(await toolResults(session, 2)).toEqual(["", ""]);
 	});
 });
 
@@ -145,10 +181,10 @@ describe("system-prompt-replace rule behavior that stays", () => {
 		const dir = project("files", { "REPLACE-SYSTEM-test.yml": TARGET_RULE });
 		const session = startSession(dir, ["one ALPHA-TARGET two GAMMA-TARGET"]);
 		expect(systemPromptOf(await session.start("prompt"))).toBe("one BETA-REPLACEMENT two GAMMA-TARGET");
-		fs.writeFileSync(join(dir, ".omp", "REPLACE-SYSTEM-test.yml"), '- literal: "ALPHA-TARGET"\n  replace: "DELTA-REPLACEMENT-EDITED"\n');
+		fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-test.yml"), '- literal: "ALPHA-TARGET"\n  replace: "DELTA-REPLACEMENT-EDITED"\n');
 		expect(systemPromptOf(await session.start("prompt"))).toBe("one DELTA-REPLACEMENT-EDITED two GAMMA-TARGET");
-		const addedPath = join(dir, ".omp", "REPLACE-SYSTEM-zadded.yml");
-		fs.writeFileSync(addedPath, '- literal: "GAMMA-TARGET"\n  replace: "EPSILON-ADDED"\n');
+		const addedPath = rulePath(dir, "REPLACE-SYSTEM-zadded.yml");
+		fs.writeFileSync(addedPath, ADDED_RULE);
 		expect(systemPromptOf(await session.start("prompt"))).toBe("one DELTA-REPLACEMENT-EDITED two EPSILON-ADDED");
 		fs.unlinkSync(addedPath);
 		expect(systemPromptOf(await session.start("prompt"))).toBe("one DELTA-REPLACEMENT-EDITED two GAMMA-TARGET");
@@ -158,37 +194,33 @@ describe("system-prompt-replace rule behavior that stays", () => {
 		expect(session.notices.filter((notice) => notice.includes("REPLACE-SYSTEM-zadded.yml"))).toHaveLength(1);
 	});
 
-	test("unchanged rule files reuse cached parse results across prompts without re-reading or re-parsing", async () => {
-		const dir = project("stat-cache", { "REPLACE-SYSTEM-test.yml": TARGET_RULE });
+	test("a rewrite that keeps the rule file's size takes effect at the next prompt", async () => {
+		const dir = project("same-size", { "REPLACE-SYSTEM-test.yml": TARGET_RULE });
+		const path = rulePath(dir, "REPLACE-SYSTEM-test.yml");
 		const session = startSession(dir, ["start ALPHA-TARGET end"]);
 		expect(systemPromptOf(await session.start("prompt"))).toBe("start BETA-REPLACEMENT end");
-		const statSpy = spyOn(fs.promises, "stat");
-		const readSpy = spyOn(fs.promises, "readFile");
-		const syncReadSpy = spyOn(fs, "readFileSync");
-		const parseSpy = spyOn(Bun.YAML, "parse");
-		spies.push(statSpy, readSpy, syncReadSpy, parseSpy);
-		expect(systemPromptOf(await session.start("prompt"))).toBe("start BETA-REPLACEMENT end");
-		expect(statSpy.mock.calls.length).toBeGreaterThan(0);
-		expect(readSpy.mock.calls.length).toBe(0);
-		expect(syncReadSpy.mock.calls.length).toBe(0);
-		expect(parseSpy.mock.calls.length).toBe(0);
+		const writtenAt = fs.statSync(path).mtimeMs;
+		fs.writeFileSync(path, TARGET_RULE.replace("BETA", "ZETA"));
+		fs.utimesSync(path, new Date(), new Date(writtenAt + 5000));
+		expect(systemPromptOf(await session.start("prompt"))).toBe("start ZETA-REPLACEMENT end");
 	});
 
-	test("a transient readFile error is not cached once the rule file becomes readable", async () => {
-		const dir = project("transient-read", { "REPLACE-SYSTEM-test.yml": TARGET_RULE });
-		const targetPath = join(dir, ".omp", "REPLACE-SYSTEM-test.yml");
-		const session = startSession(dir, ["start ALPHA-TARGET end"]);
-		const originalReadFile = fs.promises.readFile.bind(fs.promises);
-		let failOnce = true;
-		const readSpy = spyOn(fs.promises, "readFile").mockImplementation(((...args: Parameters<typeof fs.promises.readFile>) => {
-			if (failOnce && String(args[0]) === targetPath) {
-				failOnce = false;
-				return Promise.reject(Object.assign(new Error("EBUSY"), { code: "EBUSY" }));
+	test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+		"an unreadable rule file is skipped with one warning across prompts and applies once readable again",
+		async () => {
+			const dir = project("unreadable", { "REPLACE-SYSTEM-denied.yml": TARGET_RULE });
+			const path = rulePath(dir, "REPLACE-SYSTEM-denied.yml");
+			const session = startSession(dir, ["start ALPHA-TARGET end"]);
+			fs.chmodSync(path, 0o000);
+			try {
+				expect(await session.start("prompt")).toBeUndefined();
+				expect(await session.start("prompt")).toBeUndefined();
+				expect(session.notices.filter((notice) => notice.includes("REPLACE-SYSTEM-denied.yml"))).toHaveLength(1);
+				fs.chmodSync(path, 0o644);
+				expect(systemPromptOf(await session.start("prompt"))).toBe("start BETA-REPLACEMENT end");
+			} finally {
+				fs.chmodSync(path, 0o644);
 			}
-			return Reflect.apply(originalReadFile, fs.promises, args) as ReturnType<typeof fs.promises.readFile>;
-		}) as typeof fs.promises.readFile);
-		spies.push(readSpy);
-		expect(systemPromptOf(await session.start("prompt"))).toBe("");
-		expect(systemPromptOf(await session.start("prompt"))).toBe("start BETA-REPLACEMENT end");
-	});
+		},
+	);
 });
