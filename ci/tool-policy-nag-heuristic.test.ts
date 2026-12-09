@@ -45,6 +45,24 @@ describe("form lane command analysis", () => {
 		expect(violations("if grep -q x f; then echo y; fi")).toEqual([]);
 	});
 
+	test("jq over a glob of files is not a single-file read", () => {
+		for (const line of [
+			"jq -c '{id, kind}' /state/ghc/SSoT/3/*/record.json",
+			"jq '.a' logs/2026-12-0?.json",
+			"jq '.a' shard[12].json",
+			"jq '.a' {old,new}.json",
+			`jq '.a' "\${dir}/{a,b}.json"`,
+		]) {
+			expect([line, violations(line)]).toEqual([line, []]);
+		}
+	});
+
+	test("jq on one literal JSON file still counts as a read", () => {
+		expect(violations("jq '.a' foo.json")).toEqual([{ categories: ["read"], program: "jq", target: "foo.json" }]);
+		expect(violations("jq '.a' < foo.json")).toEqual([{ categories: ["read"], program: "jq", target: "foo.json" }]);
+		expect(violations(`jq '.a' "\${dir}/foo.json"`)).toEqual([{ categories: ["read"], program: "jq", target: `\${dir}/foo.json` }]);
+	});
+
 	test("real programs doing their own job pass", () => {
 		expect(violations("git status --short && bun run check")).toEqual([]);
 		expect(violations("npm test > test.log")).toEqual([]);
