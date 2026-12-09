@@ -305,10 +305,14 @@ function isCancelCause(reason: unknown): reason is CancelCause {
 	return typeof reason === "string" && Object.hasOwn(CANCEL_CAUSES, reason);
 }
 
+const STATUS_LINE = /^\s*STATUS:\s*(done|nothing|failed)\b[\s—:-]*(.*)$/i;
+
 function observerStatus(reply: string): ObserverStatus {
-	const lastLine = reply.trimEnd().split(/\r?\n/).at(-1) ?? "";
-	const match = /^\s*STATUS:\s*(done|nothing|failed)\b[\s—:-]*(.*)$/i.exec(lastLine);
-	if (match === null) return { kind: "missing" };
+	const match = reply
+		.split(/\r?\n/)
+		.map((line) => STATUS_LINE.exec(line))
+		.findLast((found): found is RegExpExecArray => found !== null);
+	if (match === undefined) return { kind: "missing" };
 	return match[1]?.toLowerCase() === "failed" ? { kind: "failed", reason: match[2]?.trim() || "no reason given" } : { kind: "done" };
 }
 
