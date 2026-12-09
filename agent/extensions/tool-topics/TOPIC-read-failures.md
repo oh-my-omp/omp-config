@@ -12,7 +12,7 @@ inject:
     resultPattern: '^(?!Failed to execute JSON query:)'
   - id: read-failures-notice
     tool: read
-    resultPattern: '(?:\[Cannot read binary (?:file|archive entry)|… \d+ more|truncated|local://\d+\.log)'
+    resultPattern: '(?:\[Cannot read binary (?:file|archive entry)|… \d+ more|(?:^|\n)\[[^\n]*(?:truncated|local://\d+\.log)[^\n]*\](?:\n|$))'
 ---
 # Missing paths, binaries and partial results
 
