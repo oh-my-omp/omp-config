@@ -41,10 +41,31 @@ const detailsSchema = z.object({
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-function outputRef(entry: Readonly<Record<string, unknown>>): string | null {
-	if (entry.kind !== "Output") return null;
+function nodeRef(entry: Readonly<Record<string, unknown>>): string | null {
 	const { u, n } = entry;
 	return typeof u === "number" && !Number.isNaN(u) && typeof n === "number" && !Number.isNaN(n) ? `${u}:${n}` : null;
+}
+
+function outputNodes(history: readonly unknown[]): ReadonlySet<string> | null {
+	const outputs = new Set<string>();
+	const calls = new Map<number, string[]>();
+	for (const entry of history) {
+		if (!isRecord(entry) || typeof entry.kind !== "string") return null;
+		const ref = nodeRef(entry);
+		const vpid = typeof entry.vpid === "number" ? entry.vpid : null;
+		if (entry.kind === "FuncEnter") {
+			if (ref === null || vpid === null) continue;
+			const frames = calls.get(vpid);
+			if (frames === undefined) calls.set(vpid, [ref]);
+			else frames.push(ref);
+		} else if (entry.kind === "FuncExit") {
+			if (vpid !== null) calls.get(vpid)?.pop();
+		} else if (entry.kind === "Output") {
+			if (ref !== null) outputs.add(ref);
+			if (vpid !== null) for (const frame of calls.get(vpid) ?? []) outputs.add(frame);
+		}
+	}
+	return outputs;
 }
 
 export type TraceStep = {
@@ -66,7 +87,7 @@ export type TraceStep = {
 export type ExecutedTrace = { readonly script: string; readonly steps: readonly TraceStep[] };
 
 export type ShellOutcome =
-	| { readonly kind: "traced"; readonly trace: ExecutedTrace }
+	| { readonly kind: "traced"; readonly trace: ExecutedTrace; readonly status: number }
 	| { readonly kind: "timedOut"; readonly trace: ExecutedTrace | null }
 	| { readonly kind: "interrupted" }
 	| { readonly kind: "background" }
@@ -165,16 +186,12 @@ function unitSteps(unit: TraceUnit, u: number, bytesOf: (unit: TraceUnit) => Buf
 	return steps;
 }
 
-function executedTrace(raw: unknown): { readonly trace: ExecutedTrace; readonly complete: boolean } | null {
+function executedTrace(raw: unknown): { readonly trace: ExecutedTrace; readonly status: number | null } | null {
 	const parsed = traceSchema.safeParse(raw);
 	if (!parsed.success) return null;
 	const { script, units, history, status, historyTruncated } = parsed.data;
-	const outputs = new Set<string>();
-	for (const entry of history ?? []) {
-		if (!isRecord(entry) || typeof entry.kind !== "string") return null;
-		const ref = outputRef(entry);
-		if (ref !== null) outputs.add(ref);
-	}
+	const outputs = outputNodes(history ?? []);
+	if (outputs === null) return null;
 	let scriptBytes: Buffer | null = null;
 	const bytesOf = (unit: TraceUnit): Buffer => {
 		if (unit.source !== undefined) return Buffer.from(unit.source);
@@ -183,7 +200,7 @@ function executedTrace(raw: unknown): { readonly trace: ExecutedTrace; readonly 
 	};
 	const steps: TraceStep[] = [];
 	for (const [u, unit] of units.entries()) if (unit.callout !== true) steps.push(...unitSteps(unit, u, bytesOf, outputs));
-	return { trace: { script, steps }, complete: status !== undefined && historyTruncated !== true };
+	return { trace: { script, steps }, status: status !== undefined && historyTruncated !== true ? status : null };
 }
 
 export function shellOutcome(details: unknown, isError: boolean): ShellOutcome {
@@ -193,5 +210,5 @@ export function shellOutcome(details: unknown, isError: boolean): ShellOutcome {
 	if (parsed.data.async !== undefined) return { kind: "background" };
 	const read = parsed.data.trace === undefined ? null : executedTrace(parsed.data.trace);
 	if (parsed.data.timedOut === true) return { kind: "timedOut", trace: read?.trace ?? null };
-	return read?.complete ? { kind: "traced", trace: read.trace } : { kind: "untraced" };
+	return read !== null && read.status !== null ? { kind: "traced", trace: read.trace, status: read.status } : { kind: "untraced" };
 }

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { detectCommandViolations, detectEvalViolations, detectTraceViolations } from "../agent/extensions/tool-policy-nag/heuristic.ts";
 import { inspectMaskedFailure, inspectRisk, maskedFailureReminder, riskReminder } from "../agent/extensions/tool-policy-nag/risk.ts";
 import { scanShell } from "../agent/extensions/tool-policy-nag/shell-parser.ts";
-import { type ExecutedTrace, shellOutcome } from "../agent/extensions/tool-policy-nag/trace.ts";
+import { type ExecutedTrace, type ShellOutcome, shellOutcome } from "../agent/extensions/tool-policy-nag/trace.ts";
 import fixtures from "./fixtures/tool-policy-nag-traces.json";
 
 const violations = (line: string) =>
@@ -14,11 +14,18 @@ const violations = (line: string) =>
 
 const LIMITS = { minCommands: 4, minChars: 600, minPrograms: 3 };
 
-const traced = (name: keyof typeof fixtures): ExecutedTrace => {
+const tracedOutcome = (name: keyof typeof fixtures): Extract<ShellOutcome, { kind: "traced" }> => {
 	const { details, isError } = fixtures[name];
 	const outcome = shellOutcome(details, isError);
 	if (outcome.kind !== "traced") throw new Error(`${name} fixture is ${outcome.kind}`);
-	return outcome.trace;
+	return outcome;
+};
+
+const traced = (name: keyof typeof fixtures): ExecutedTrace => tracedOutcome(name).trace;
+
+const maskedSteps = (name: keyof typeof fixtures) => {
+	const { trace, status } = tracedOutcome(name);
+	return inspectMaskedFailure(trace, status)?.map((step) => [step.program, step.status]) ?? null;
 };
 
 describe("form lane command analysis", () => {
@@ -199,12 +206,38 @@ describe("risk lane", () => {
 	});
 
 	test("a pipeline stage that failed without output and without a test is a masked failure", () => {
-		const masked = inspectMaskedFailure(traced("maskedGrep"));
-		expect(masked?.map((step) => [step.program, step.status])).toEqual([["grep", 1]]);
+		expect(maskedSteps("maskedGrep")).toEqual([["grep", 1]]);
+	});
+
+	test("a failed step with no output followed by a step that ends the call with 0 is a masked failure", () => {
+		expect(maskedSteps("maskedMiddleStep")).toEqual([["git", 128]]);
+		expect(maskedSteps("maskedBeforeDefinedFunc")).toEqual([["git", 128]]);
 	});
 
 	test("a clean traced listing has no masked failure", () => {
-		expect(inspectMaskedFailure(traced("listing"))).toBeNull();
+		expect(maskedSteps("listing")).toBeNull();
+	});
+
+	test("a failed pipeline stage whose output reached the result through a later stage is not masked", () => {
+		expect(maskedSteps("maskedPipeShown")).toBeNull();
+	});
+
+	test("a failed pipeline stage piped into a function whose body printed its output is not masked", () => {
+		expect(maskedSteps("maskedPipeIntoFunction")).toBeNull();
+	});
+
+	test("a failure the call's own non-zero exit already shows is not masked", () => {
+		expect(tracedOutcome("failedLastStep").status).toBe(128);
+		expect(maskedSteps("failedLastStep")).toBeNull();
+		expect(tracedOutcome("failedCallMiddleStep").status).toBe(1);
+		expect(maskedSteps("failedCallMiddleStep")).toBeNull();
+	});
+
+	test("an upstream stage killed by SIGPIPE after the downstream stage closed is not masked", () => {
+		expect(maskedSteps("sigpipeUpstream")).toBeNull();
+		const silent = tracedOutcome("sigpipeUpstreamSilent");
+		expect(silent.trace.steps.some((step) => step.pipeline !== null && step.output)).toBe(false);
+		expect(maskedSteps("sigpipeUpstreamSilent")).toBeNull();
 	});
 
 	test("reminders quote the call with a fence longer than any backtick run inside it", () => {
@@ -212,7 +245,8 @@ describe("risk lane", () => {
 		const finding = inspectRisk(scanShell(line).commands, line, { minCommands: 1, minChars: 1, minPrograms: 1 });
 		if (finding === null) throw new Error("expected a risk finding");
 		expect(riskReminder("bash", line, finding)).toContain(`\`\`\`\`sh\n${line}\n\`\`\`\``);
-		const masked = inspectMaskedFailure(traced("maskedGrep")) ?? [];
+		const { trace, status } = tracedOutcome("maskedGrep");
+		const masked = inspectMaskedFailure(trace, status) ?? [];
 		expect(maskedFailureReminder("bash", "grep x | head", masked)).toContain("```sh\ngrep x | head\n```");
 	});
 });
