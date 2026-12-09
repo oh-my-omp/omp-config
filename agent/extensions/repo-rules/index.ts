@@ -7,7 +7,13 @@ import { errorText } from "../_shared/errors.ts";
 import { defineStatefulHarnessHandoff, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
 import { createDeltaStream, type Delta } from "../_shared/omomp-shared/context-delta.ts";
 import { sessionSettings } from "../_shared/settings.ts";
-import { type ContextFileScope, contextFileScope, type DeliveredContextFile, loadContextFiles } from "./context-files.ts";
+import {
+	type ContextFileScope,
+	type ContextFileSnapshot,
+	contextFileScope,
+	type DeliveredContextFile,
+	loadContextFiles,
+} from "./context-files.ts";
 import {
 	collectRules,
 	matchTarget,
@@ -207,6 +213,7 @@ function pathScopedContext(
 export default function repoRules(pi: ExtensionAPI): void {
 	let catalog: RuleCatalog | null = null;
 	let scope: ContextFileScope | null = null;
+	let contextFiles: ContextFileSnapshot | undefined;
 	let view: PromptView | undefined;
 	const claimDeliveries = createContextDelivery(pi);
 	const deltas = createDeltaStream(SOURCE);
@@ -230,10 +237,11 @@ export default function repoRules(pi: ExtensionAPI): void {
 		return view;
 	};
 
-	const contextFilesFor = async (ctx: ExtensionContext): Promise<DeliveredContextFile[]> => {
+	const contextFilesFor = async (ctx: ExtensionContext): Promise<readonly DeliveredContextFile[]> => {
 		const cwd = path.resolve(ctx.cwd);
 		if (scope?.cwd !== cwd) scope = await contextFileScope(cwd);
-		return await loadContextFiles(scope, ctx.agent.kind);
+		contextFiles = await loadContextFiles(scope, ctx.agent.kind, contextFiles);
+		return contextFiles.files;
 	};
 
 	const rulesFor = async (ctx: ExtensionContext): Promise<RuleCatalog> => {
@@ -271,7 +279,7 @@ export default function repoRules(pi: ExtensionAPI): void {
 
 	pi.on("tool_result", async (event, ctx) => {
 		let rules: RuleCatalog;
-		let files: DeliveredContextFile[];
+		let files: readonly DeliveredContextFile[];
 		let scoped: readonly ScopedRule[];
 		try {
 			[rules, files] = await Promise.all([rulesFor(ctx), contextFilesFor(ctx)]);
