@@ -25,7 +25,10 @@ type Step =
 	| { readonly kind: "value"; readonly attached: string | null }
 	| { readonly kind: "code"; readonly attached: string | null; readonly ends: boolean }
 	| { readonly kind: "module" }
+	| { readonly kind: "query" }
 	| { readonly kind: "unknown" };
+
+type NoScript = "readsStdin" | "exits";
 
 type Spec = {
 	readonly operand: "file" | "code";
@@ -41,6 +44,14 @@ type Env = {
 
 const REMOTE_SPECIFIER = /^(?:data|https?|ftp|blob):/i;
 
+const FLAG: Step = { kind: "flag" };
+const QUERY: Step = { kind: "query" };
+const UNKNOWN: Step = { kind: "unknown" };
+
+const VERSION_HELP_LONG: ReadonlySet<string> = new Set(["--version", "--help"]);
+
+const PYTHON_QUERY_LONG: ReadonlySet<string> = new Set(["--version", "--help", "--help-all", "--help-env", "--help-xoptions"]);
+
 const attachedRest = (word: string, index: number): string | null => (word.length > index + 1 ? word.slice(index + 1) : null);
 
 function longOption(word: string): { readonly name: string; readonly attached: string | null } {
@@ -51,14 +62,16 @@ function longOption(word: string): { readonly name: string; readonly attached: s
 const PYTHON: Spec = {
 	operand: "file",
 	option(word) {
-		if (word.startsWith("--")) return { kind: "unknown" };
+		if (word.startsWith("--")) return PYTHON_QUERY_LONG.has(word) ? QUERY : UNKNOWN;
+		let step: Step = FLAG;
 		for (let j = 1; j < word.length; j++) {
 			const letter = word.charAt(j);
 			if (letter === "c") return { kind: "code", attached: attachedRest(word, j), ends: true };
 			if (letter === "m") return { kind: "module" };
 			if (letter === "W" || letter === "X") return { kind: "value", attached: attachedRest(word, j) };
+			if (letter === "V" || letter === "h" || letter === "?") step = QUERY;
 		}
-		return { kind: "flag" };
+		return step;
 	},
 };
 
@@ -79,15 +92,18 @@ const NODE: Spec = {
 			const { name, attached } = longOption(word);
 			if (name === "--eval" || name === "--print") return { kind: "code", attached, ends: false };
 			if (NODE_VALUE_LONG.has(name)) return { kind: "value", attached };
-			return attached === null ? { kind: "unknown" } : { kind: "flag" };
+			if (attached !== null) return FLAG;
+			return VERSION_HELP_LONG.has(name) ? QUERY : UNKNOWN;
 		}
 		if (word === "-e" || word === "-p") return { kind: "code", attached: null, ends: false };
+		let step: Step = FLAG;
 		for (let j = 1; j < word.length; j++) {
 			const letter = word.charAt(j);
 			if (letter === "e") return { kind: "code", attached: attachedRest(word, j), ends: false };
 			if (letter === "r" || letter === "C") return { kind: "value", attached: attachedRest(word, j) };
+			if (letter === "v" || letter === "h") step = QUERY;
 		}
-		return { kind: "flag" };
+		return step;
 	},
 };
 
@@ -110,13 +126,16 @@ const DENO: Spec = {
 			const { name, attached } = longOption(word);
 			if (name === "--eval") return { kind: "code", attached, ends: false };
 			if (DENO_VALUE_LONG.has(name)) return { kind: "value", attached };
-			return attached === null ? { kind: "unknown" } : { kind: "flag" };
+			if (attached !== null) return FLAG;
+			return VERSION_HELP_LONG.has(name) ? QUERY : UNKNOWN;
 		}
+		let step: Step = FLAG;
 		for (let j = 1; j < word.length; j++) {
 			const letter = word.charAt(j);
 			if (letter === "c" || letter === "L") return { kind: "value", attached: attachedRest(word, j) };
+			if (letter === "V" || letter === "v" || letter === "h") step = QUERY;
 		}
-		return { kind: "flag" };
+		return step;
 	},
 };
 
@@ -125,34 +144,42 @@ const DENO_EVAL: Spec = { ...DENO, operand: "code" };
 const PERL: Spec = {
 	operand: "file",
 	option(word) {
-		if (word.startsWith("--")) return { kind: "unknown" };
+		if (word.startsWith("--")) return VERSION_HELP_LONG.has(word) ? QUERY : UNKNOWN;
+		let step: Step = FLAG;
 		for (let j = 1; j < word.length; j++) {
 			const letter = word.charAt(j);
 			if (letter === "e" || letter === "E" || letter === "M") {
 				return { kind: "code", attached: attachedRest(word, j), ends: false };
 			}
 			if (letter === "m" || letter === "I") return { kind: "value", attached: attachedRest(word, j) };
-			if ("ixFDC".includes(letter)) return { kind: "flag" };
+			if (letter === "V" && word.charAt(j + 1) === ":") return QUERY;
+			if ("ixFDC".includes(letter)) return step;
+			if ("vhV".includes(letter)) {
+				step = QUERY;
+				continue;
+			}
 			if (letter === "l" || letter === "0") while (j + 1 < word.length && /\d/.test(word.charAt(j + 1))) j++;
 		}
-		return { kind: "flag" };
+		return step;
 	},
 };
 
 const RUBY: Spec = {
 	operand: "file",
 	option(word) {
-		if (word.startsWith("--")) return { kind: "unknown" };
+		if (word.startsWith("--")) return VERSION_HELP_LONG.has(word) ? QUERY : UNKNOWN;
+		let step: Step = FLAG;
 		for (let j = 1; j < word.length; j++) {
 			const letter = word.charAt(j);
 			if (letter === "e") return { kind: "code", attached: attachedRest(word, j), ends: false };
 			if (letter === "r" || letter === "I" || letter === "C" || letter === "E") {
 				return { kind: "value", attached: attachedRest(word, j) };
 			}
-			if ("KFWx".includes(letter)) return { kind: "flag" };
+			if ("KFWx".includes(letter)) return step;
+			if (letter === "v" || letter === "h") step = QUERY;
 			if (letter === "0") while (j + 1 < word.length && /\d/.test(word.charAt(j + 1))) j++;
 		}
-		return { kind: "flag" };
+		return step;
 	},
 };
 
@@ -191,12 +218,13 @@ function classifyStdin(env: Env): Verdict {
 	);
 }
 
-function finish(env: Env, spec: Spec, codes: readonly ArgvWord[], operand: ArgvWord | "-" | null): Verdict {
+function finish(env: Env, spec: Spec, codes: readonly ArgvWord[], operand: ArgvWord | "-" | null, noScript: NoScript): Verdict {
 	for (const code of codes) {
 		const verdict = classifyInline(env, code);
 		if (verdict.kind === "block") return verdict;
 	}
 	if (codes.length > 0) return ALLOW;
+	if (operand === null && noScript === "exits") return ALLOW;
 	if (spec.operand === "code") {
 		return operand === null || operand === "-" ? classifyStdin(env) : classifyInline(env, operand);
 	}
@@ -208,24 +236,37 @@ function finish(env: Env, spec: Spec, codes: readonly ArgvWord[], operand: ArgvW
 	return ALLOW;
 }
 
-function walk(env: Env, spec: Spec, args: readonly ArgvWord[], start: number, codes: readonly ArgvWord[], budget: number): Verdict {
+function walk(
+	env: Env,
+	spec: Spec,
+	args: readonly ArgvWord[],
+	start: number,
+	codes: readonly ArgvWord[],
+	noScript: NoScript,
+	budget: number,
+): Verdict {
 	let i = start;
 	let inline = codes;
+	let bare = noScript;
 	for (;;) {
 		const word = args[i];
-		if (word === undefined) return finish(env, spec, inline, null);
+		if (word === undefined) return finish(env, spec, inline, null, bare);
 		if (!word.literal)
 			return block(
 				"nonLiteral",
 				env.fragment,
 				`${env.kind} has an argument from an expansion before its script, so the script cannot be read`,
 			);
-		if (word.text === "--") return finish(env, spec, inline, args[i + 1] ?? null);
-		if (word.text === "-") return finish(env, spec, inline, "-");
-		if (!word.text.startsWith("-")) return finish(env, spec, inline, word);
+		if (word.text === "--") return finish(env, spec, inline, args[i + 1] ?? null, bare);
+		if (word.text === "-") return finish(env, spec, inline, "-", bare);
+		if (!word.text.startsWith("-")) return finish(env, spec, inline, word, bare);
 		const step = spec.option(word.text);
 		switch (step.kind) {
 			case "flag":
+				i += 1;
+				continue;
+			case "query":
+				bare = "exits";
 				i += 1;
 				continue;
 			case "module":
@@ -241,7 +282,7 @@ function walk(env: Env, spec: Spec, args: readonly ArgvWord[], start: number, co
 				const code = step.attached !== null ? { text: step.attached, literal: word.literal } : args[i + 1];
 				if (code === undefined) return block("nonLiteral", env.fragment, `the ${env.kind} option \`${word.text}\` has no code`);
 				inline = [...inline, code];
-				if (step.ends) return finish(env, spec, inline, null);
+				if (step.ends) return finish(env, spec, inline, null, bare);
 				i += step.attached === null ? 2 : 1;
 				continue;
 			}
@@ -252,9 +293,9 @@ function walk(env: Env, spec: Spec, args: readonly ArgvWord[], start: number, co
 						env.fragment,
 						`the option \`${word.text}\` may or may not take a value, so the script cannot be read past it`,
 					);
-				const flag = walk(env, spec, args, i + 1, inline, budget - 1);
+				const flag = walk(env, spec, args, i + 1, inline, bare, budget - 1);
 				if (flag.kind === "block") return flag;
-				return walk(env, spec, args, i + 2, inline, budget - 1);
+				return walk(env, spec, args, i + 2, inline, bare, budget - 1);
 			}
 			default:
 				return absurd(step);
@@ -291,10 +332,10 @@ const DENO_SUBCOMMANDS: ReadonlySet<string> = new Set([
 function classifyDeno(env: Env, args: readonly ArgvWord[]): Verdict {
 	const first = args[0];
 	if (first !== undefined && !first.literal) return block("nonLiteral", env.fragment, "the deno subcommand comes from an expansion");
-	if (first?.text === "eval") return walk(env, DENO_EVAL, args, 1, [], AMBIGUITY_BUDGET);
-	if (first?.text === "run" || first?.text === "repl") return walk(env, DENO, args, 1, [], AMBIGUITY_BUDGET);
+	if (first?.text === "eval") return walk(env, DENO_EVAL, args, 1, [], "readsStdin", AMBIGUITY_BUDGET);
+	if (first?.text === "run" || first?.text === "repl") return walk(env, DENO, args, 1, [], "readsStdin", AMBIGUITY_BUDGET);
 	if (first !== undefined && DENO_SUBCOMMANDS.has(first.text)) return ALLOW;
-	return walk(env, DENO, args, 0, [], AMBIGUITY_BUDGET);
+	return walk(env, DENO, args, 0, [], "readsStdin", AMBIGUITY_BUDGET);
 }
 
 export function classifyInterpreter(
@@ -306,14 +347,14 @@ export function classifyInterpreter(
 	const env: Env = { kind, depth: ctx.depth, fragment: ctx.fragment, stdin: ctx.stdin };
 	switch (kind) {
 		case "python":
-			return walk(env, PYTHON, args, 0, [], AMBIGUITY_BUDGET);
+			return walk(env, PYTHON, args, 0, [], "readsStdin", AMBIGUITY_BUDGET);
 		case "node":
 		case "bun":
-			return walk(env, NODE, args, 0, [], AMBIGUITY_BUDGET);
+			return walk(env, NODE, args, 0, [], "readsStdin", AMBIGUITY_BUDGET);
 		case "perl":
-			return walk(env, PERL, args, 0, [], AMBIGUITY_BUDGET);
+			return walk(env, PERL, args, 0, [], "readsStdin", AMBIGUITY_BUDGET);
 		case "ruby":
-			return walk(env, RUBY, args, 0, [], AMBIGUITY_BUDGET);
+			return walk(env, RUBY, args, 0, [], "readsStdin", AMBIGUITY_BUDGET);
 		case "deno":
 			return classifyDeno(env, args);
 		default:
