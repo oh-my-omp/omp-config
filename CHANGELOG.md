@@ -14,6 +14,7 @@
 - `tool-topics` no longer injects `help://write/refusals` when a `write` to a control URI (`proc://`, `agent://`, `out://`, `cfg://`, `term://`, `peer://`) fails, such as `proc://<id>/kill` on a finished job; file-path write refusals still inject it ([#577](https://github.com/oh-my-omp/omp-config/issues/577))
 - `tool-topics` injects `help://read/summaries` only for a `read` that returned a folded code summary (its `[…Nln elided; re-read needed ranges …]` footer), no longer for any read whose text contains `omitted`, `elided`, `folded` or `{ … }`, such as `help://eval/commit` ([#581](https://github.com/oh-my-omp/omp-config/issues/581))
 - `tool-policy-nag` risk lane no longer counts shell builtins such as `continue`, `break`, `return`, `shift`, `local`, `declare`, `readonly`, `trap`, `wait`, `eval` and `exec` as external programs, so a loop running two real programs no longer gets a size reminder ([#572](https://github.com/oh-my-omp/omp-config/issues/572))
+- `tool-policy-nag` risk lane no longer treats `curl -o /dev/null`, `curl -o -`, `wget -O /dev/null`, `wget -O -` or `wget -o /dev/null` as writes, so read-only probes no longer trigger the size reminder; output to a real file and upload or POST flags still count ([#578](https://github.com/oh-my-omp/omp-config/issues/578))
 
 ## [2.1.5] - 2026-12-09
 

@@ -1,6 +1,6 @@
 import { quotedCall } from "./call-quote.ts";
 import { detectCommandViolations } from "./heuristic.ts";
-import { elevation, literalTokens, resolveCommand } from "./shell-command.ts";
+import { elevation, isDeviceTarget, literalTokens, resolveCommand } from "./shell-command.ts";
 import type { SimpleCommand } from "./shell-parser.ts";
 import type { ExecutedTrace, TraceStep } from "./trace.ts";
 
@@ -178,10 +178,38 @@ const WRITING_SUBCOMMANDS: Record<string, Readonly<Record<string, true>>> = {
 };
 
 const WRITING_FLAGS: Record<string, RegExp> = {
-	curl: /(^|\s)(-o|-O|-T|-d|--data[a-z-]*|--upload-file|-X\s*(POST|PUT|PATCH|DELETE))/,
-	wget: /(^|\s)(-o|-O|--post-data|--post-file|--method)/,
+	curl: /(^|\s)(-O|-T|-d|--data[a-z-]*|--upload-file|-X\s*(POST|PUT|PATCH|DELETE))/,
+	wget: /(^|\s)(--post-data|--post-file|--method)/,
 	tar: /(^|\s)-[a-z]*[cx]/,
 };
+
+type OutputOptions = { readonly short: readonly string[]; readonly long: readonly string[] };
+
+const OUTPUT_OPTIONS: Readonly<Record<string, OutputOptions>> = {
+	curl: { short: ["-o"], long: ["--output"] },
+	wget: { short: ["-o", "-O"], long: ["--output-file", "--output-document"] },
+};
+
+function outputTargets(args: readonly string[], options: OutputOptions): string[] {
+	const targets: string[] = [];
+	for (let index = 0; index < args.length; index++) {
+		const word = args[index] ?? "";
+		if (options.short.includes(word) || options.long.includes(word)) {
+			const target = args[index + 1];
+			if (target !== undefined) targets.push(target);
+			index++;
+			continue;
+		}
+		const long = options.long.find((name) => word.startsWith(`${name}=`));
+		if (long !== undefined) {
+			targets.push(word.slice(long.length + 1));
+			continue;
+		}
+		const short = word.startsWith("--") ? undefined : options.short.find((name) => word.startsWith(name));
+		if (short !== undefined) targets.push(word.slice(short.length));
+	}
+	return targets;
+}
 
 type Step = { readonly program: string; readonly args: readonly string[] };
 
@@ -203,6 +231,8 @@ function writes(step: Step): boolean {
 	const verbs = WRITING_SUBCOMMANDS[step.program];
 	const subcommands = step.args.filter((word) => word !== "" && !word.startsWith("-")).slice(0, 2);
 	if (verbs !== undefined && subcommands.some((word) => verbs[word] === true)) return true;
+	const output = OUTPUT_OPTIONS[step.program];
+	if (output !== undefined && outputTargets(step.args, output).some((target) => target !== "-" && !isDeviceTarget(target))) return true;
 	return WRITING_FLAGS[step.program]?.test(step.args.join(" ")) === true;
 }
 
