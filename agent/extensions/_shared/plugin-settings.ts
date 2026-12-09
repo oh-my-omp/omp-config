@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { promises as fsPromises, readFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { z, type zod } from "@oh-my-pi/pi-coding-agent";
 import { getPluginSettings } from "@oh-my-pi/pi-coding-agent/extensibility/plugins/loader";
 import { PluginManager } from "@oh-my-pi/pi-coding-agent/extensibility/plugins/manager";
 import type { PluginManifest, PluginSettingSchema } from "@oh-my-pi/pi-coding-agent/extensibility/plugins/types";
+import { CONFIG_DIR_NAME, getPluginsLockfile } from "@oh-my-pi/pi-utils";
 import { errorText } from "./errors.ts";
 
 export const PLUGIN = "omp-config";
@@ -98,6 +99,27 @@ export async function readSettings<T>(section: SettingsSection<T>, scope: Settin
 		kind: "invalid",
 		reason: parsed.error.issues.map((issue) => `${section.id}.${issue.path.join(".")}: ${issue.message}`).join("; "),
 	};
+}
+
+// @upstream adapted @oh-my-pi/pi-coding-agent@19.4.5 src/extensibility/plugins/loader.ts#getPluginSettings
+// Lists the files getPluginSettings reads instead of reading them; the project path repeats getConfigDirPaths from src/config.ts, which the binary does not export.
+function settingsFiles(scope: SettingsScope): readonly string[] {
+	return [getPluginsLockfile(), resolve(scope.kind === "project" ? scope.cwd : "/", CONFIG_DIR_NAME, "plugin-overrides.json")];
+}
+// @upstream-end
+
+export async function settingsSignature(scope: SettingsScope): Promise<string> {
+	const stamps = await Promise.all(
+		settingsFiles(scope).map(async (file) => {
+			try {
+				const stats = await fsPromises.stat(file);
+				return `${file}\0${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}:${stats.ctimeMs}`;
+			} catch {
+				return `${file}\0none`;
+			}
+		}),
+	);
+	return stamps.join("\n");
 }
 
 export async function writeSetting(key: string, value: Scalar): Promise<void> {
