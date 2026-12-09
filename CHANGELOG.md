@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- `delete` on macOS now moves paths directly into `$HOME/.Trash` (or `<mount>/.Trashes/<uid>` on other volumes) with `renamex_np(..., RENAME_EXCL)` instead of spawning `/usr/bin/trash`, eliminating hangs and false timeouts caused by `DesktopServicesPriv` / `CoreServicesUIAgent` / `pboard` synchronous XPC stalls
 - `wt_remove` no longer deletes the worktree under a running in-memory helper session such as a `watchdog-agent` observer started at the same `agent_end`: after `/move` it waits until no such session works in the worktree, so the observer's `bash` no longer fails with `Working directory does not exist` ([#565](https://github.com/oh-my-omp/omp-config/issues/565))
 - Fixed task tool surface advertising fork_task guidance, eval tools input, and task/steps inputs regardless of the session's active tools
 - `watchdog-agent` observers read the last reply line that starts with `STATUS:` instead of only the reply's last line, so a reply that opens with `STATUS: nothing`, `STATUS: done` or `STATUS: failed — <reason>` and continues with explanation no longer logs `observer reply has no STATUS line` and retries the same window ([#575](https://github.com/oh-my-omp/omp-config/issues/575))

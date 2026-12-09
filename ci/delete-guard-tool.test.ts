@@ -1,8 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import * as path from "node:path";
-import { runDeletion, supportedPlatform } from "../agent/extensions/delete-guard/backends.ts";
+import { runDeletion, supportedPlatform, trashUnavailable } from "../agent/extensions/delete-guard/backends.ts";
 import deleteGuard from "../agent/extensions/delete-guard/index.ts";
 import { validateTargets } from "../agent/extensions/delete-guard/targets.ts";
 
@@ -174,6 +185,106 @@ describe("runDeletion", () => {
 			else process.env.XDG_DATA_HOME = previous;
 		}
 	});
+
+	test.skipIf(process.platform !== "darwin")(
+		"trash on macOS moves files, directories, and dangling symlinks into $HOME/.Trash without overwriting collisions",
+		async () => {
+			expect(trashUnavailable("darwin")).toBeNull();
+			const previous = process.env.HOME;
+			const fakeHome = path.join(root, "home");
+			mkdirSync(fakeHome);
+			process.env.HOME = fakeHome;
+			try {
+				const dir = path.join(root, "my.dir");
+				mkdirSync(dir);
+				writeFileSync(path.join(dir, "f"), "f");
+				const a = path.join(root, "a.txt");
+				writeFileSync(a, "a");
+				const dead = path.join(root, "dead");
+				symlinkSync(path.join(root, "missing"), dead);
+				const weird = path.join(root, "-weird 中文.txt");
+				writeFileSync(weird, "w");
+
+				const outcomes = await runDeletion(
+					"darwin",
+					"trash",
+					[
+						{ given: "a.txt", operand: a, kind: "file" },
+						{ given: "my.dir", operand: dir, kind: "directory" },
+						{ given: "dead", operand: dead, kind: "link" },
+						{ given: "-weird 中文.txt", operand: weird, kind: "file" },
+					],
+					undefined,
+				);
+				const trash = path.join(fakeHome, ".Trash");
+				expect(outcomes).toEqual([
+					{ kind: "done", given: "a.txt", note: `moved to ${path.join(trash, "a.txt")}` },
+					{ kind: "done", given: "my.dir", note: `moved to ${path.join(trash, "my.dir")}` },
+					{ kind: "done", given: "dead", note: `moved to ${path.join(trash, "dead")}` },
+					{ kind: "done", given: "-weird 中文.txt", note: `moved to ${path.join(trash, "-weird 中文.txt")}` },
+				]);
+				expect(readFileSync(path.join(trash, "a.txt"), "utf8")).toBe("a");
+				expect(readFileSync(path.join(trash, "my.dir", "f"), "utf8")).toBe("f");
+				expect(lstatSync(path.join(trash, "dead")).isSymbolicLink()).toBe(true);
+				expect(readFileSync(path.join(trash, "-weird 中文.txt"), "utf8")).toBe("w");
+				expect(existsSync(a)).toBe(false);
+				expect(existsSync(dir)).toBe(false);
+
+				writeFileSync(a, "second");
+				mkdirSync(dir);
+				writeFileSync(path.join(dir, "g"), "g");
+				symlinkSync(path.join(root, "missing2"), dead);
+				const again = await runDeletion(
+					"darwin",
+					"trash",
+					[
+						{ given: "a.txt", operand: a, kind: "file" },
+						{ given: "my.dir", operand: dir, kind: "directory" },
+						{ given: "dead", operand: dead, kind: "link" },
+					],
+					undefined,
+				);
+				expect(again).toEqual([
+					{ kind: "done", given: "a.txt", note: `moved to ${path.join(trash, "a 2.txt")}` },
+					{ kind: "done", given: "my.dir", note: `moved to ${path.join(trash, "my.dir 2")}` },
+					{ kind: "done", given: "dead", note: `moved to ${path.join(trash, "dead 2")}` },
+				]);
+				expect(readFileSync(path.join(trash, "a.txt"), "utf8")).toBe("a");
+				expect(readFileSync(path.join(trash, "a 2.txt"), "utf8")).toBe("second");
+				expect(readFileSync(path.join(trash, "my.dir", "f"), "utf8")).toBe("f");
+				expect(readFileSync(path.join(trash, "my.dir 2", "g"), "utf8")).toBe("g");
+				expect(lstatSync(path.join(trash, "dead")).isSymbolicLink()).toBe(true);
+				expect(lstatSync(path.join(trash, "dead 2")).isSymbolicLink()).toBe(true);
+			} finally {
+				if (previous === undefined) delete process.env.HOME;
+				else process.env.HOME = previous;
+			}
+		},
+	);
+
+	test.skipIf(process.platform !== "darwin")(
+		"trash on macOS reports failure and keeps the source intact when the trash directory is unwritable",
+		async () => {
+			const previous = process.env.HOME;
+			const fakeHome = path.join(root, "ro-home");
+			const trash = path.join(fakeHome, ".Trash");
+			mkdirSync(trash, { recursive: true });
+			chmodSync(trash, 0o500);
+			process.env.HOME = fakeHome;
+			try {
+				const a = path.join(root, "stay.txt");
+				writeFileSync(a, "stay");
+				const outcomes = await runDeletion("darwin", "trash", [{ given: "stay.txt", operand: a, kind: "file" }], undefined);
+				expect(outcomes).toHaveLength(1);
+				expect(outcomes[0]?.kind).toBe("failed");
+				expect(readFileSync(a, "utf8")).toBe("stay");
+			} finally {
+				chmodSync(trash, 0o700);
+				if (previous === undefined) delete process.env.HOME;
+				else process.env.HOME = previous;
+			}
+		},
+	);
 
 	test("a cancelled call starts no deletion and reports every path as not attempted", async () => {
 		const previous = process.env.XDG_DATA_HOME;
