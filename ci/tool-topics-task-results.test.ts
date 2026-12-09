@@ -1,62 +1,23 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext, ToolResultEventResult } from "@oh-my-pi/pi-coding-agent";
-import { InternalUrlRouter } from "@oh-my-pi/pi-coding-agent/internal-urls";
 import { prompt } from "@oh-my-pi/pi-utils";
-import { clearToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
-import toolTopics from "../agent/extensions/tool-topics/index.ts";
+import { isolateToolTopicsState, loadToolTopics } from "./tool-topics-host.ts";
 
 const HOST_PROMPTS = join(import.meta.dir, "../node_modules/@oh-my-pi/pi-coding-agent/src/prompts/tools");
 const SPAWN_FEEDBACK = readFileSync(join(HOST_PROMPTS, "task-spawn-feedback.md"), "utf8");
 const TASK_SUMMARY = readFileSync(join(HOST_PROMPTS, "task-summary.md"), "utf8");
 
-afterEach(() => {
-	clearToolTopics();
-	InternalUrlRouter.resetForTests();
-});
-
-type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
+isolateToolTopicsState();
 
 interface TaskOutcome {
 	readonly isError: boolean;
 	readonly text: string;
 }
 
-const INJECTED_TOPIC = /<tool-topic-injection rule="[^"]*" topic="([^"]+)">/g;
-
 function session(): (outcome: TaskOutcome) => Promise<string[]> {
-	const handlers = new Map<string, Handler>();
-	// SAFETY: tool-topics only calls on, logger and getAllTools while installing and handling tool_result
-	const pi = {
-		on(name: string, fn: Handler) {
-			handlers.set(name, fn);
-		},
-		logger: { warn() {}, info() {}, debug() {}, error() {} },
-		getAllTools: () => [],
-	} as unknown as ExtensionAPI;
-	toolTopics(pi);
-	// SAFETY: tool_result reads only cwd, agent and the session manager's leaf entries
-	const ctx = {
-		cwd: "/tmp/tool-topics-task-results",
-		agent: { kind: "main", id: "Main", name: "main", depth: 0 },
-		sessionManager: { getLeafId: () => null, getEntry: () => undefined },
-	} as unknown as ExtensionContext;
-	return async ({ isError, text }) => {
-		const handler = handlers.get("tool_result");
-		if (handler === undefined) throw new Error("tool_result handler not registered");
-		const event = {
-			type: "tool_result",
-			toolCallId: "call",
-			toolName: "task",
-			input: { tasks: [{ name: "ReviewA", agent: "task:mid" }] },
-			isError,
-			content: [{ type: "text", text }],
-			details: undefined,
-		};
-		const result = (await handler(event, ctx)) as ToolResultEventResult | undefined;
-		return [...(result?.additionalContext ?? "").matchAll(INJECTED_TOPIC)].map((match) => match[1] ?? "");
-	};
+	const { fire } = loadToolTopics();
+	return ({ isError, text }) => fire({ toolName: "task", input: { tasks: [{ name: "ReviewA", agent: "task:mid" }] }, isError, text });
 }
 
 function spawnAcknowledgment(scheduleFailureSummary: string): string {

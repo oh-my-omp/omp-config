@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type InjectRule, loadCatalog } from "../agent/extensions/tool-topics/catalog.ts";
@@ -69,8 +69,15 @@ function header(extra: string): string {
 	return ["---", "tool: read", "name: ssh", "title: t", "when: w", "upstream: u", extra, "---", "body", ""].join("\n");
 }
 
+const tempDirs: string[] = [];
+
+afterEach(() => {
+	for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
 function tempDir(files: Record<string, string>): string {
 	const dir = mkdtempSync(join(tmpdir(), "tool-topics-"));
+	tempDirs.push(dir);
 	for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
 	return dir;
 }
@@ -98,7 +105,6 @@ describe("tool-topics catalog inject entries", () => {
 			expect(rule?.match.param).toBe(expected.parameter);
 			expect(rule?.match.pattern).toBe(expected.pattern);
 		}
-		// Retired dead/duplicate topics stay deleted.
 		expect(catalog.tools.get("ask")).toBeUndefined();
 		expect(catalog.tools.get("bash")?.topics.some((topic) => topic.name === "waiting")).toBe(false);
 		expect(catalog.tools.get("read")?.topics.some((topic) => topic.name === "resources")).toBe(false);
