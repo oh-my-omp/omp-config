@@ -50,7 +50,7 @@ function rewritePrompt(pi: ExtensionAPI, ctx: ExtensionContext, systemPrompt: re
 		const rendered = prompt.description(docs.tool);
 		switch (rendered.kind) {
 			case "found": {
-				const entry = toolLines(rendered.description, docs);
+				const entry = toolLines(rendered.description, docs, active);
 				if (entry?.kind === "ok") rewrites.push({ description: rendered.description, lines: entry.lines });
 				else if (entry?.kind === "drift") reportNativeKept(pi, ctx, docs.tool, entry.reason);
 				break;

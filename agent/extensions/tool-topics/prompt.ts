@@ -1,3 +1,5 @@
+import { prompt } from "@oh-my-pi/pi-utils";
+import { errorText } from "../_shared/errors.ts";
 import type { ToolDocs } from "./catalog.ts";
 
 export type Entry = { readonly kind: "ok"; readonly lines: readonly string[] } | { readonly kind: "drift"; readonly reason: string };
@@ -49,6 +51,7 @@ const HEADING = /^(#{1,6}) (.+)$/;
 const NATIVE = /\{\{native(\?)?:([^}]+)\}\}/g;
 const NATIVE_BULLET = /\{\{native-bullet\?:([^}]+)\}\}/g;
 const STANDALONE_OPTIONAL = /^\{\{(?:native\?:[^}]+|native-bullet\?:[^}]+)\}\}$/;
+const NATIVE_SLOT = /\{\{native(?:-bullet)?\??:[^}]+\}\}/g;
 const NAMESPACE_OPEN = "namespace functions {";
 const NAMESPACE_CLOSE = "} // namespace functions";
 const TOOL_COMMANDS_HEADING = "# Tool Commands";
@@ -272,14 +275,30 @@ function expandSurface(
 	return { kind: "ok", lines: compact };
 }
 
-export function toolLines(description: Description, docs: ToolDocs): Entry | undefined {
+function renderSurface(
+	template: string,
+	tools: readonly string[],
+	tool: string,
+): { readonly kind: "ok"; readonly text: string } | { readonly kind: "drift"; readonly reason: string } {
+	const source = template.replace(NATIVE_SLOT, (slot) => `{% raw %}${slot}{% endraw %}`);
+	try {
+		return { kind: "ok", text: prompt.render(source, { tools }, { lenient: true, name: `SURFACE-${tool}.md` }) };
+	} catch (error) {
+		if (!(error instanceof prompt.TemplateError)) throw error;
+		return { kind: "drift", reason: `surface template error: ${errorText(error)}` };
+	}
+}
+
+export function toolLines(description: Description, docs: ToolDocs, tools: readonly string[]): Entry | undefined {
 	const index = docs.topics
 		.filter((topic) => !topic.hiddenFromIndex)
 		.map((topic) => `- \`help://${docs.tool}/${topic.name}\` — ${topic.when}`);
 	if (index.length > 0) index.unshift("Topics — read the one a call needs before making it:");
 	let body: string[];
 	if (docs.surface !== undefined) {
-		const expanded = expandSurface(description, docs.surface);
+		const surface = renderSurface(docs.surface, tools, docs.tool);
+		if (surface.kind === "drift") return surface;
+		const expanded = expandSurface(description, surface.text);
 		if (expanded.kind === "drift") return expanded;
 		body = expanded.lines;
 	} else if (index.length === 0) {
