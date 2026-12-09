@@ -12,11 +12,11 @@ inject:
   - id: eval-ssh-cat
     tool: eval
     parameter: code
-    pattern: '\bssh\b[^\n;|&]*\bcat\b'
+    pattern: '\bssh\b[^\n;|&]*\bcat\b(?!(?:\s+--?)?\s*(?:[1&]?>|<<))'
   - id: bash-ssh-cat
     tool: bash
     parameter: command
-    pattern: '\bssh\b[^\n;|&]*\bcat\b'
+    pattern: '\bssh\b[^\n;|&]*\bcat\b(?!(?:\s+--?)?\s*(?:[1&]?>|<<))'
 ---
 # Reading remote files over SSH
 
