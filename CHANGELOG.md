@@ -27,6 +27,7 @@
 - `delete-guard` no longer refuses interpreter calls whose literal inline script is followed by data arguments from expansions (such as `perl -0pi -e '…' "$D/file"`, `node -e '…' "$X"`); expansions before the script, inline code from an expansion, and deleting inline code stay blocked ([#567](https://github.com/oh-my-omp/omp-config/issues/567))
 - `delete-guard` now parses function definitions, `case … in`, `[[ … ]]` and `for ((…))` that follow a reserved word such as `{`, `then` or `do` (for example `{ run() { …; }; run; }`), instead of refusing them as ``unexpected `(` ``; deletions and non-literal commands inside them stay blocked ([#570](https://github.com/oh-my-omp/omp-config/issues/570))
 - `delete-guard` skips `NAME=value` words after `time` and `sudo` (also after `--`) instead of reading them as the command name, so `time FOO="$(…)" bun …` runs and `time FOO=1 rm …` / `sudo FOO=1 rm …` are blocked as deletions; a `sudo` assignment with an unquoted expansion that may split into the command name is blocked as non-literal ([#574](https://github.com/oh-my-omp/omp-config/issues/574))
+- `delete-guard` reads `omp`'s launch options with omp's own option table, so an option value such as `--cwd "$PWD"` is no longer taken for a shell subcommand (`omp -p --no-session --cwd "$PWD" "…"` runs), and a shell subcommand behind options (`omp --cwd /tmp sh -c 'rm …'`, `omp -p sh -c 'rm …'`) is classified and blocked ([#580](https://github.com/oh-my-omp/omp-config/issues/580))
 
 ## [2.1.5] - 2026-12-09
 
