@@ -8,7 +8,7 @@ hiddenFromIndex: true
 inject:
   - id: read-summaries-folded
     tool: read
-    resultPattern: '(?:\{ … \}|elided|omitted|folded|structural summary)'
+    resultPattern: '\[…\d+ln elided; re-read needed ranges'
 ---
 # Summarized code reads
 
