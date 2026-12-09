@@ -15,6 +15,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import type { Context } from "@oh-my-pi/pi-ai";
+import { createMockModel } from "@oh-my-pi/pi-ai/providers/mock";
+import { encodeResponse, encodeStream, formatError, type ParsedRequest, parseRequest } from "@oh-my-pi/pi-ai/providers/openai-chat-server";
 import type { logger } from "@oh-my-pi/pi-utils";
 
 const REPO = resolve(import.meta.dir, "..");
@@ -22,9 +25,13 @@ const OMP_VERSION = process.env.OMP_VERSION?.trim() || "latest";
 const FREE_PROVIDER = "ci-free";
 const FREE_MODEL = process.env.CI_FREE_MODEL?.trim() || "nvidia/nemotron-3-ultra-550b-a55b:free";
 const FREE_BASE_URL = process.env.CI_FREE_BASE_URL?.trim() || "https://api.kilo.ai/api/gateway";
+const LIVE_FLAG = "--live";
 const INSTALL_TIMEOUT_MS = 600_000;
 const SESSION_TIMEOUT_MS = 300_000;
 const PROMPT = "Reply with exactly: OK";
+const PROMPT_REPLY = "OK";
+const JUDGMENT_LABEL = /Answer with exactly one (?:of|level number): `([^`]+)`/;
+const JUDGMENT_YES_NO = "Answer one word: YES if so; NO otherwise.";
 const THINKING_LEVELS: Record<string, true> = {
 	off: true,
 	minimal: true,
@@ -48,7 +55,9 @@ const HOST_LOG_WARNINGS: readonly { readonly match: (record: LogRecord) => boole
 	},
 ];
 
-type Phase = "install" | "apply" | "full session" | "light session" | "omp log" | "shadow proxy";
+type Mode = { readonly kind: "local" } | { readonly kind: "live" };
+
+type Phase = "arguments" | "install" | "apply" | "full session" | "light session" | "omp log" | "model server";
 
 type Diagnostic = { readonly kind: "environment" | "config" | "provider"; readonly phase: Phase; readonly text: string };
 
@@ -58,7 +67,16 @@ type ModelRef = { readonly provider: string; readonly id: string };
 
 type LogRecord = { readonly level: logger.LogLevel; readonly message: string; readonly [field: string]: unknown };
 
-type ShadowRequest = { readonly provider: string; readonly model: string; readonly status: number };
+type ScriptedReply = { readonly subject: string; readonly reply: string };
+
+type ServedRequest =
+	| ({ readonly kind: "answered"; readonly provider: string; readonly model: string; readonly stream: boolean } & ScriptedReply)
+	| { readonly kind: "forwarded"; readonly provider: string; readonly model: string; readonly status: number }
+	| { readonly kind: "rejected"; readonly provider: string; readonly reason: string }
+	| { readonly kind: "listed"; readonly provider: string; readonly models: number }
+	| { readonly kind: "unserved"; readonly method: string; readonly path: string };
+
+type Catalog = Map<string, readonly string[]>;
 
 type ApplyReport = {
 	readonly written: readonly string[];
@@ -79,6 +97,19 @@ function lines(text: string): string[] {
 		.split("\n")
 		.map((line) => line.trimEnd())
 		.filter((line) => line.trim() !== "");
+}
+
+function failureKind(mode: Mode, providerFailure: boolean): Diagnostic["kind"] {
+	switch (mode.kind) {
+		case "local":
+			return "config";
+		case "live":
+			return providerFailure ? "provider" : "config";
+		default: {
+			const unreachable: never = mode;
+			return unreachable;
+		}
+	}
 }
 
 function run(command: readonly string[], env: Record<string, string>, cwd: string, timeoutMs: number) {
@@ -154,51 +185,165 @@ function modelEntry(id: string): Mapping {
 	};
 }
 
-function modelsYaml(shadows: readonly ModelRef[], proxyPort: number): string {
-	const providers: Mapping = {
-		[FREE_PROVIDER]: {
-			baseUrl: FREE_BASE_URL,
-			api: "openai-completions",
-			auth: "none",
-			authHeader: false,
-			models: [modelEntry(FREE_MODEL)],
-		},
-	};
-	const byProvider = Map.groupBy(shadows, (ref) => ref.provider);
-	for (const [provider, refs] of byProvider) {
-		providers[provider] = {
-			baseUrl: `http://127.0.0.1:${proxyPort}/${provider}/v1`,
-			api: "openai-completions",
-			auth: "none",
-			authHeader: false,
-			models: refs.map((ref) => modelEntry(ref.id)),
-		};
+function freeBaseUrl(mode: Mode, port: number): string {
+	switch (mode.kind) {
+		case "local":
+			return `http://127.0.0.1:${port}/${FREE_PROVIDER}/v1`;
+		case "live":
+			return FREE_BASE_URL;
+		default: {
+			const unreachable: never = mode;
+			return unreachable;
+		}
 	}
+}
+
+function modelsYaml(mode: Mode, catalog: Catalog, port: number): string {
+	const providers = Object.fromEntries(
+		[...catalog].map(([provider, ids]) => [
+			provider,
+			{
+				baseUrl: provider === FREE_PROVIDER ? freeBaseUrl(mode, port) : `http://127.0.0.1:${port}/${provider}/v1`,
+				api: "openai-completions",
+				auth: "none",
+				authHeader: false,
+				models: ids.map(modelEntry),
+			},
+		]),
+	);
 	return Bun.YAML.stringify({ providers }, null, 2);
 }
 
-function startShadowProxy(requests: ShadowRequest[]) {
+function scriptedReply(context: Context): ScriptedReply {
+	const prompts = context.messages.flatMap((message) => {
+		if (message.role !== "user" && message.role !== "developer") return [];
+		const { content } = message;
+		return [typeof content === "string" ? content : content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")];
+	});
+	const last = prompts.at(-1) ?? "";
+	const label = JUDGMENT_LABEL.exec(last)?.[1];
+	if (label !== undefined) return { subject: "a judgment question", reply: label };
+	if (last.includes(JUDGMENT_YES_NO)) return { subject: "a judgment question", reply: "NO" };
+	if (prompts.some((text) => text.includes(PROMPT))) return { subject: "the check prompt", reply: PROMPT_REPLY };
+	const first = last.split("\n", 1)[0] ?? "";
+	return { subject: JSON.stringify(first.length > 80 ? `${first.slice(0, 80)}…` : first), reply: PROMPT_REPLY };
+}
+
+async function answerLocally(provider: string, body: Mapping, request: Request, served: ServedRequest[]): Promise<Response> {
+	let parsed: ParsedRequest;
+	try {
+		parsed = parseRequest(body, request.headers);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		served.push({ kind: "rejected", provider, reason });
+		return formatError(400, "invalid_request_error", reason);
+	}
+	const scripted = scriptedReply(parsed.context);
+	served.push({ kind: "answered", provider, model: parsed.modelId, stream: parsed.stream, ...scripted });
+	const model = createMockModel({ id: parsed.modelId, provider, handler: { content: [scripted.reply] } });
+	const events = model.stream(model, parsed.context);
+	if (parsed.stream)
+		return new Response(encodeStream(events, parsed.modelId, parsed.options), {
+			headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
+		});
+	return Response.json(encodeResponse(await events.result(), parsed.modelId));
+}
+
+async function forwardLive(provider: string, body: Mapping, request: Request, served: ServedRequest[]): Promise<Response> {
+	const upstream = await fetch(`${FREE_BASE_URL}/chat/completions`, {
+		method: "POST",
+		headers: { "content-type": "application/json", accept: request.headers.get("accept") ?? "text/event-stream" },
+		body: JSON.stringify({ ...body, model: FREE_MODEL }),
+	});
+	served.push({ kind: "forwarded", provider, model: String(body.model), status: upstream.status });
+	return new Response(upstream.body, {
+		status: upstream.status,
+		headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" },
+	});
+}
+
+function startModelServer(mode: Mode, catalog: Catalog, served: ServedRequest[]) {
 	return Bun.serve({
 		hostname: "127.0.0.1",
 		port: 0,
 		async fetch(request) {
-			const provider = /^\/([^/]+)\/v1\/chat\/completions$/.exec(new URL(request.url).pathname)?.[1];
-			if (request.method !== "POST" || provider === undefined)
-				return new Response("not served by the omp-config CI shadow proxy", { status: 404 });
-			const body: unknown = await request.json();
-			if (!isMapping(body)) return new Response("request body is not a JSON object", { status: 400 });
-			const requested = String(body.model);
-			const upstream = await fetch(`${FREE_BASE_URL}/chat/completions`, {
-				method: "POST",
-				headers: { "content-type": "application/json", accept: request.headers.get("accept") ?? "text/event-stream" },
-				body: JSON.stringify({ ...body, model: FREE_MODEL }),
-			});
-			requests.push({ provider, model: requested, status: upstream.status });
-			return new Response(upstream.body, {
-				status: upstream.status,
-				headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" },
-			});
+			const path = new URL(request.url).pathname;
+			const [, provider, endpoint] = /^\/([^/]+)\/v1\/(chat\/completions|models)$/.exec(path) ?? [];
+			const listed = provider === undefined ? undefined : catalog.get(provider);
+			if (request.method === "GET" && endpoint === "models" && provider !== undefined && listed !== undefined) {
+				served.push({ kind: "listed", provider, models: listed.length });
+				return Response.json({
+					object: "list",
+					data: listed.map((id) => ({ id, object: "model", created: 0, owned_by: "omp-config-check" })),
+				});
+			}
+			if (request.method !== "POST" || endpoint !== "chat/completions" || provider === undefined) {
+				served.push({ kind: "unserved", method: request.method, path });
+				return formatError(404, "not_found_error", "not served by the omp-config check's model server");
+			}
+			const body: unknown = await request.json().catch(() => undefined);
+			if (!isMapping(body)) {
+				served.push({ kind: "rejected", provider, reason: "request body is not a JSON object" });
+				return formatError(400, "invalid_request_error", "request body is not a JSON object");
+			}
+			switch (mode.kind) {
+				case "local":
+					return answerLocally(provider, body, request, served);
+				case "live":
+					return forwardLive(provider, body, request, served);
+				default: {
+					const unreachable: never = mode;
+					return unreachable;
+				}
+			}
 		},
+	});
+}
+
+function servedDiagnostics(mode: Mode, served: readonly ServedRequest[], out: Diagnostic[]): void {
+	for (const request of served) {
+		switch (request.kind) {
+			case "answered":
+			case "listed":
+			case "unserved":
+				break;
+			case "forwarded":
+				if (request.status >= 400)
+					out.push({
+						kind: failureKind(mode, true),
+						phase: "model server",
+						text: `${request.provider}/${request.model} → HTTP ${request.status}`,
+					});
+				break;
+			case "rejected":
+				out.push({ kind: "config", phase: "model server", text: `${request.provider} chat request rejected: ${request.reason}` });
+				break;
+			default: {
+				const unreachable: never = request;
+				throw new Error(`Unexpected served request: ${String(unreachable)}`);
+			}
+		}
+	}
+}
+
+function servedLog(served: readonly ServedRequest[]): string[] {
+	return served.map((request) => {
+		switch (request.kind) {
+			case "answered":
+				return `${request.provider}/${request.model} (${request.stream ? "stream" : "json"}): ${request.subject} answered ${JSON.stringify(request.reply)}`;
+			case "forwarded":
+				return `${request.provider}/${request.model}: forwarded to ${FREE_BASE_URL} as ${FREE_MODEL} → HTTP ${request.status}`;
+			case "rejected":
+				return `${request.provider}: rejected (${request.reason})`;
+			case "listed":
+				return `GET /${request.provider}/v1/models: listed ${request.models} model${request.models === 1 ? "" : "s"}`;
+			case "unserved":
+				return `${request.method} ${request.path}: not served (HTTP 404)`;
+			default: {
+				const unreachable: never = request;
+				return unreachable;
+			}
+		}
 	});
 }
 
@@ -289,6 +434,7 @@ function isProviderFailure(message: Mapping): boolean {
 }
 
 async function runSession(
+	mode: Mode,
 	phase: Phase,
 	command: readonly string[],
 	env: Record<string, string>,
@@ -348,7 +494,7 @@ async function runSession(
 		event.type === "message_end" && isMapping(event.message) && event.message.role === "assistant" ? [event.message] : [],
 	);
 	const failedReplies = replies.filter((reply) => reply.stopReason === "error" || reply.stopReason === "aborted");
-	const fallout = failedReplies.length > 0 && failedReplies.every(isProviderFailure) ? "provider" : "config";
+	const fallout = failureKind(mode, failedReplies.length > 0 && failedReplies.every(isProviderFailure));
 	for (const event of events) {
 		if (event.type === "extension_error")
 			out.push({ kind: "config", phase, text: `extension_error in ${event.extensionPath} during ${event.event}: ${event.error}` });
@@ -359,7 +505,7 @@ async function runSession(
 	}
 	for (const reply of failedReplies) {
 		const text = `${reply.provider}/${reply.model} reply ${reply.stopReason}${reply.errorStatus ? ` (HTTP ${reply.errorStatus})` : ""}: ${reply.errorMessage}`;
-		out.push({ kind: isProviderFailure(reply) ? "provider" : "config", phase, text });
+		out.push({ kind: failureKind(mode, isProviderFailure(reply)), phase, text });
 	}
 	for (const reply of replies) {
 		if (!failedReplies.includes(reply) && (reply.provider !== FREE_PROVIDER || reply.model !== FREE_MODEL)) {
@@ -376,7 +522,7 @@ function logRecordOf(value: unknown): LogRecord | undefined {
 	return { ...value, level: value.level, message: value.message };
 }
 
-function readLogs(home: string, out: Diagnostic[], ignored: string[]): void {
+function readLogs(mode: Mode, home: string, out: Diagnostic[], ignored: string[]): void {
 	const dir = join(home, ".omp", "logs");
 	if (!existsSync(dir)) return;
 	for (const name of readdirSync(dir)
@@ -401,7 +547,7 @@ function readLogs(home: string, out: Diagnostic[], ignored: string[]): void {
 			if (host) ignored.push(`${text} — ${host.reason}`);
 			else
 				out.push({
-					kind: PROVIDER_FAILURE.test(`${entry.error ?? ""} ${entry.errorMessage ?? ""}`) ? "provider" : "config",
+					kind: failureKind(mode, PROVIDER_FAILURE.test(`${entry.error ?? ""} ${entry.errorMessage ?? ""}`)),
 					phase: "omp log",
 					text,
 				});
@@ -444,6 +590,7 @@ function report(
 	facts: readonly string[],
 	diagnostics: readonly Diagnostic[],
 	ignored: readonly string[],
+	served: readonly string[],
 	normalize: (text: string) => string,
 ): number {
 	const failed = diagnostics.some((d) => d.kind !== "provider");
@@ -478,6 +625,7 @@ function report(
 					...[...ignoredCounts].map(([text, count]) => `- ×${count} ${code(text)}`),
 				]
 			: []),
+		...(served.length ? ["", "## Model server requests", "", ...served.map((line) => `- ${code(normalize(line))}`)] : []),
 		"",
 	].join("\n");
 	process.stdout.write(markdown);
@@ -491,27 +639,58 @@ function report(
 	return failed ? 1 : providerOnly ? 2 : 0;
 }
 
+function modeFact(mode: Mode, port: number): string {
+	switch (mode.kind) {
+		case "local":
+			return `mode: local; every model request is answered by the check's scripted model server at 127.0.0.1:${port} (\`${LIVE_FLAG}\` or CI_LIVE_MODEL=1 for the live free model)`;
+		case "live":
+			return `mode: live; the free model is called at ${FREE_BASE_URL}`;
+		default: {
+			const unreachable: never = mode;
+			return unreachable;
+		}
+	}
+}
+
 async function main(): Promise<number> {
+	const args = process.argv.slice(2);
+	const mode: Mode = args.includes(LIVE_FLAG) || process.env.CI_LIVE_MODEL?.trim() === "1" ? { kind: "live" } : { kind: "local" };
 	const root = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "omp-config-check-"));
 	const env = isolatedEnv(root);
 	const normalize = normalizer(root, env.HOME);
 	const work = join(root, "work");
 	const diagnostics: Diagnostic[] = [];
 	const ignored: string[] = [];
-	const facts: string[] = [`requested omp: ${OMP_VERSION}`, `free model: ${FREE_PROVIDER}/${FREE_MODEL} at ${FREE_BASE_URL}`];
-	const shadowRequests: ShadowRequest[] = [];
-	const proxy = startShadowProxy(shadowRequests);
+	const served: ServedRequest[] = [];
+	const catalog: Catalog = new Map();
+	const server = startModelServer(mode, catalog, served);
+	const port = server.port ?? 0;
+	const facts: string[] = [`requested omp: ${OMP_VERSION}`, modeFact(mode, port), `free model: ${FREE_PROVIDER}/${FREE_MODEL}`];
+	const finish = (): number => {
+		servedDiagnostics(mode, served, diagnostics);
+		return report(facts, diagnostics, ignored, servedLog(served), normalize);
+	};
 	try {
+		for (const arg of args.filter((value) => value !== LIVE_FLAG))
+			diagnostics.push({ kind: "environment", phase: "arguments", text: `unknown argument ${arg}; usage: bun ci/check.ts [${LIVE_FLAG}]` });
+		if (diagnostics.length > 0) return finish();
 		const version = installOmp(env, work, diagnostics);
-		if (version === undefined) return report(facts, diagnostics, ignored, normalize);
+		if (version === undefined) return finish();
 		facts.push(`installed: ${version}`);
 		const applied = applyConfig(env, work, diagnostics);
-		if (applied === undefined || applied.errors.length + applied.pluginErrors.length > 0)
-			return report(facts, diagnostics, ignored, normalize);
+		if (applied === undefined || applied.errors.length + applied.pluginErrors.length > 0) return finish();
 		facts.push(`updater wrote ${applied.written.length} entries; plugins installed: ${applied.pluginsInstalled.join(", ") || "none"}`);
 		const shadows = configuredModels();
-		facts.push(`configured models shadowed onto the free model: ${shadows.map((ref) => `${ref.provider}/${ref.id}`).join(", ")}`);
-		writeFileSync(join(env.PI_CODING_AGENT_DIR, "models.yml"), modelsYaml(shadows, proxy.port ?? 0));
+		facts.push(
+			`configured models shadowed through the check's model server: ${shadows.map((ref) => `${ref.provider}/${ref.id}`).join(", ")}`,
+		);
+		catalog.set(FREE_PROVIDER, [FREE_MODEL]);
+		for (const [provider, refs] of Map.groupBy(shadows, (ref) => ref.provider))
+			catalog.set(
+				provider,
+				refs.map((ref) => ref.id),
+			);
+		writeFileSync(join(env.PI_CODING_AGENT_DIR, "models.yml"), modelsYaml(mode, catalog, port));
 		const model = `${FREE_PROVIDER}/${FREE_MODEL}`;
 		const configPath = join(env.PI_CODING_AGENT_DIR, "config.yml");
 		const config: unknown = Bun.YAML.parse(readFileSync(configPath, "utf8"));
@@ -523,20 +702,18 @@ async function main(): Promise<number> {
 			Bun.YAML.stringify({ ...(isMapping(config) ? config : {}), modelRoles: roles, skills: { enabled: false } }, null, 2),
 		);
 		const rpc = ["--mode", "rpc", "--no-ui", "--no-session", "--model", model];
-		await runSession("full session", ["omp", ...rpc], env, work, diagnostics);
-		await runSession("light session", ["omp-light", ...rpc], env, work, diagnostics);
-		readLogs(env.HOME, diagnostics, ignored);
-		for (const request of shadowRequests)
-			if (request.status >= 400)
-				diagnostics.push({
-					kind: "provider",
-					phase: "shadow proxy",
-					text: `${request.provider}/${request.model} → HTTP ${request.status}`,
-				});
-		facts.push(`shadowed models requested: ${shadowRequests.map((r) => `${r.provider}/${r.model}`).join(", ") || "none"}`);
-		return report(facts, diagnostics, ignored, normalize);
+		await runSession(mode, "full session", ["omp", ...rpc], env, work, diagnostics);
+		await runSession(mode, "light session", ["omp-light", ...rpc], env, work, diagnostics);
+		readLogs(mode, env.HOME, diagnostics, ignored);
+		const shadowed = served.flatMap((request) =>
+			(request.kind === "answered" || request.kind === "forwarded") && request.provider !== FREE_PROVIDER
+				? [`${request.provider}/${request.model}`]
+				: [],
+		);
+		facts.push(`shadowed models requested: ${shadowed.join(", ") || "none"}`);
+		return finish();
 	} finally {
-		proxy.stop(true);
+		server.stop(true);
 		if (process.env.CI_KEEP_ROOT === "1") process.stderr.write(`kept ${root}\n`);
 		else rmSync(root, { recursive: true, force: true });
 	}
