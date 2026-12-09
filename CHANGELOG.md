@@ -33,6 +33,7 @@
 - `child-memory-warning` no longer blocks the UI event loop for hundreds of milliseconds every 2 s: process enumeration, ownership tracking and the footprint and command reads run in a worker thread, and the `child-memory-warning.thresholdGiB` setting is re-read only when an asynchronous `stat` shows the plugin lockfile or the project `plugin-overrides.json` changed ([#560](https://github.com/oh-my-omp/omp-config/issues/560))
 - `tool-topics` no longer injects `help://task/results` after every normal `task` spawn: the `task-results-truncated` rule matches the truncated result's `<preview full-output="agent://…">` instead of any `agent://` text, so the spawn acknowledgment's `agent://<id>` footer no longer triggers it ([#576](https://github.com/oh-my-omp/omp-config/issues/576))
 - `repo-rules` no longer injects path-scoped rules matching `~/.omp` when a session reads or writes a session-internal URI such as `local://0.log` directly, through a tool dispatched inside `bash`, or from a `bash` redirection or `eval` cell writing into `local://`; real files under `~/.omp` still trigger them ([#569](https://github.com/oh-my-omp/omp-config/issues/569))
+- `input-polish` defaults to `alt+s`, a chord omp neither reserves nor binds, so a main TUI session started without an `input-polish.key` setting no longer logs and shows the reserved-chord warning; `alt+enter` and `ctrl+enter` remain selectable and still warn ([#559](https://github.com/oh-my-omp/omp-config/issues/559))
 
 ## [2.1.5] - 2026-12-09
 
