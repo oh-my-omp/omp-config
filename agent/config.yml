@@ -35,6 +35,7 @@ todo:
 task:
   eager: preferred
   maxRuntimeMs: 0
+  completionProbe: false
   structured: true
   disabledAgents:
     - task
