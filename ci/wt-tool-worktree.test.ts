@@ -1223,6 +1223,20 @@ describe("a confirmed removal", () => {
 		expect(cfgTodoReminders.get(host.settings)).toBe(true);
 	});
 
+	test("removes a locked worktree's directory and its git registration", async () => {
+		const repo = makeRepo();
+		const linked = addCheckout(repo, "feat");
+		git(repo.mainDir, "worktree", "lock", "--reason", "held by another tool", linked);
+		const host = startHost(repo, linked);
+		await queueRemoval(host);
+
+		const sent = await host.runQueued();
+		expect(sent.message.details).toMatchObject({ kind: "removed", mainDir: repo.mainDir, worktree: linked, branch: "feat" });
+		expect(existsSync(linked)).toBe(false);
+		expect(checkouts(repo.mainDir)).toEqual([{ path: repo.mainDir, branch: "main" }]);
+		expect(branches(repo.mainDir)).toEqual(["feat", "main"]);
+	});
+
 	test("deletes the entries the check listed along with the worktree, and says all commits are reachable when none are unmerged", async () => {
 		const repo = makeRepo();
 		const linked = addCheckout(repo, "feat");
