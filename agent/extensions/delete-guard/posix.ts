@@ -1,3 +1,10 @@
+import {
+	EXTENSION_SHADOWABLE_STRING_FLAGS,
+	flagConsumesValue,
+	OPTIONAL_VALUE_FLAGS,
+	STRING_VALUE_FLAGS,
+	VALUELESS_FLAGS,
+} from "@oh-my-pi/pi-coding-agent/cli/flag-tables";
 import type { ArgvWord } from "./classify.ts";
 import { classifyNestedProgram, programName, SHELLS } from "./nested.ts";
 import {
@@ -8,6 +15,7 @@ import {
 	STDIN_SCRIPT,
 	type StdinSource,
 	stdinLabel,
+	UNKNOWN,
 	type Word,
 } from "./posix-parse.ts";
 import { ALLOW, AMBIGUITY_BUDGET, absurd, block, type Fragment, MAX_DEPTH, tooDeep, type Verdict } from "./verdict.ts";
@@ -15,6 +23,12 @@ import { ALLOW, AMBIGUITY_BUDGET, absurd, block, type Fragment, MAX_DEPTH, tooDe
 const DELETE_COMMANDS: ReadonlySet<string> = new Set(["rm", "unlink", "rmdir", "shred"]);
 
 const OMP_SHELLS: ReadonlySet<string> = new Set(["sh", "bash", "zsh"]);
+
+const OMP_PROFILE_FLAGS: ReadonlySet<string> = new Set(["--profile", "--alias"]);
+
+const INLINE_LONG_VALUE = /^--[^=\0]+=/;
+
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
 const RESERVED: ReadonlySet<string> = new Set([
 	"!",
@@ -418,15 +432,107 @@ function resolveAlias(ctx: Context, words: readonly Word[], start: number): Verd
 }
 
 function resolveOmp(ctx: Context, words: readonly Word[], start: number): Verdict {
-	for (let j = start; j < words.length; j++) {
+	const first = words[start];
+	if (first?.literal && OMP_SHELLS.has(first.text)) return resolveShell(ctx, words, start + 1);
+	return resolveOmpFrom(ctx, words, start, [], AMBIGUITY_BUDGET);
+}
+
+// @upstream verbatim @oh-my-pi/pi-coding-agent@19.4.5 src/cli-commands.ts#isLaunchGlobalFlag
+function isLaunchGlobalFlag(arg: string): boolean {
+	const eq = arg.indexOf("=");
+	const name = arg.startsWith("--") && eq !== -1 ? arg.slice(0, eq) : arg;
+	return (
+		STRING_VALUE_FLAGS.has(name) ||
+		OPTIONAL_VALUE_FLAGS.has(name) ||
+		VALUELESS_FLAGS.has(name) ||
+		EXTENSION_SHADOWABLE_STRING_FLAGS.has(name)
+	);
+}
+// @upstream-end
+
+function mayBeOneOf(field: string, names: ReadonlySet<string>): boolean {
+	const pattern = new RegExp(
+		`^${field
+			.split(UNKNOWN)
+			.map((part) => part.replace(REGEX_SPECIAL, "\\$&"))
+			.join("[\\s\\S]*")}$`,
+	);
+	for (const name of names) if (pattern.test(name)) return true;
+	return false;
+}
+
+function knownFlag(word: Word, field: string): string | null {
+	if (word.literal) return word.text;
+	const inline = INLINE_LONG_VALUE.exec(field);
+	return inline === null ? null : inline[0];
+}
+
+function ompTakesNext(flag: string | null, next: Word | undefined): ReadonlySet<boolean> {
+	if (next === undefined) return new Set([false]);
+	if (flag === null) return new Set([false, true]);
+	if (OMP_PROFILE_FLAGS.has(flag)) return new Set([true]);
+	const field = next.field ?? UNKNOWN;
+	const successors = next.literal ? [next.text] : field.startsWith(UNKNOWN) ? ["-", "v", ""] : [field];
+	return new Set(successors.map((successor) => flagConsumesValue(flag, successor)));
+}
+
+function resolveOmpFrom(ctx: Context, words: readonly Word[], start: number, kept: readonly Word[], budget: number): Verdict {
+	let j = start;
+	let shellArgs = kept;
+	for (;;) {
 		const word = words[j];
-		if (word === undefined) break;
-		if (!word.literal)
-			return block("nonLiteral", ctx.fragment, `the omp argument \`${word.raw}\` comes from an expansion, so it may be a shell subcommand`);
-		if (word.text.startsWith("-")) continue;
-		return OMP_SHELLS.has(word.text) ? resolveShell(ctx, words, j + 1) : ALLOW;
+		if (word === undefined) return ALLOW;
+		const field = word.field;
+		if (field === null)
+			return block(
+				"nonLiteral",
+				ctx.fragment,
+				`the omp argument \`${word.raw}\` comes from an expansion that may split into several arguments, so one may be a shell subcommand`,
+			);
+		if (word.literal && field === "--") return ALLOW;
+		const lead = field.charAt(0);
+		if (lead !== "-") {
+			if (word.literal) return OMP_SHELLS.has(field) ? resolveShell(ctx, [...shellArgs, ...words.slice(j + 1)], 0) : ALLOW;
+			if (mayBeOneOf(field, OMP_SHELLS))
+				return block(
+					"nonLiteral",
+					ctx.fragment,
+					`the omp argument \`${word.raw}\` comes from an expansion, so it may be a shell subcommand`,
+				);
+			if (lead !== UNKNOWN) return ALLOW;
+		}
+		const flag = knownFlag(word, field);
+		const next = words[j + 1];
+		const takes = ompTakesNext(flag, next);
+		if (next !== undefined && takes.has(true) && next.field === null)
+			return block(
+				"nonLiteral",
+				ctx.fragment,
+				`the omp option value \`${next.raw}\` comes from an expansion that may split into several arguments, so one may be a shell subcommand`,
+			);
+		const stripped = flag !== null && (OMP_PROFILE_FLAGS.has(flag.split("=")[0] ?? flag) || isLaunchGlobalFlag(flag));
+		const without = stripped ? shellArgs : [...shellArgs, word];
+		if (next === undefined || !takes.has(true)) {
+			shellArgs = without;
+			j += 1;
+			continue;
+		}
+		const withValue = stripped ? shellArgs : [...shellArgs, word, next];
+		if (!takes.has(false)) {
+			shellArgs = withValue;
+			j += 2;
+			continue;
+		}
+		if (budget <= 0)
+			return block(
+				"nonLiteral",
+				ctx.fragment,
+				`the omp option \`${word.raw}\` may or may not take a value, so the subcommand cannot be found past it`,
+			);
+		const asFlag = resolveOmpFrom(ctx, words, j + 1, without, budget - 1);
+		if (asFlag.kind === "block") return asFlag;
+		return resolveOmpFrom(ctx, words, j + 2, withValue, budget - 1);
 	}
-	return ALLOW;
 }
 
 function resolveSource(ctx: Context, words: readonly Word[], start: number): Verdict {
