@@ -27,6 +27,7 @@ import {
 	CONFIRM_INVALIDATION,
 	checkCard,
 	formatCheck,
+	inMemorySessionsIn,
 	inspect,
 	locate,
 	parkIdleSubagents,
@@ -75,7 +76,7 @@ const REMOVE_TOPICS: Readonly<Record<string, string>> = {
 		"",
 		"- Call it twice. First without `confirm`: a dry run that changes nothing and reports SAFE, UNSAFE or BLOCKED, the staged, unstaged, untracked and ignored entries removal would delete (up to 50 per category, with the total), branch commits not reachable from the main checkout, anything blocking removal (a running subagent or background job), and, unless BLOCKED, a `confirm` value. A finished subagent idling in the worktree does not block: the removal parks it, as its idle timeout would, before the session moves.",
 		`- Read the report and decide. To remove, call again with that \`confirm\` value. It stops matching once ${CONFIRM_INVALIDATION}; then check again.`,
-		"- The confirmed call only queues the removal: end your turn right after it, without further tool calls. Once the session is idle the state is checked again, the session moves to the main checkout with `/move`, the state is checked once more, and the worktree is force-removed; any change or blocker stops it. The outcome arrives as the next message.",
+		"- The confirmed call only queues the removal: end your turn right after it, without further tool calls. Once the session is idle the state is checked again, the session moves to the main checkout with `/move`, removal waits until no in-memory helper session (such as a watchdog observer) still works in the worktree, the state is checked once more, and the worktree is force-removed; any change or blocker stops it. The outcome arrives as the next message.",
 		"- Interrupting that turn cancels the queued removal and nothing changes.",
 	].join("\n"),
 };
@@ -177,23 +178,47 @@ async function branchState(mainDir: string, branch: string): Promise<BranchState
 	}
 }
 
+function stillRunning(runtime: Runtime, ctx: ExtensionContext, request: Request): boolean {
+	return runtime.state.kind === "running" && runtime.state.request === request && ctx.sessionManager.getSessionId() === request.sessionId;
+}
+
+async function inMemorySessionsGone(pi: ExtensionAPI, worktree: string, active: () => boolean): Promise<boolean> {
+	let waitingOn = "";
+	for (let ids = await inMemorySessionsIn(worktree); ids.length > 0; ids = await inMemorySessionsIn(worktree)) {
+		if (!active()) return false;
+		if (ids.join(",") !== waitingOn) {
+			waitingOn = ids.join(",");
+			pi.logger.info("wt_remove: waiting for in-memory sessions working in the worktree", { worktree, sessions: ids });
+		}
+		await Bun.sleep(IDLE_POLL_MS);
+		if (!active()) return false;
+	}
+	return active();
+}
+
 async function runRemove(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	mode: InteractiveModeContext,
 	check: ConfirmedRemoval,
-): Promise<WtOutcome> {
+	active: () => boolean,
+): Promise<WtOutcome | null> {
 	const { worktree, mainDir } = check;
 	const beforeMove = await recheck(pi, ctx, check);
+	if (!active()) return null;
 	if (beforeMove.kind === "stop") {
 		return { kind: "removal-stopped", cwd: mode.sessionManager.getCwd(), worktree, reason: beforeMove.why };
 	}
 	const parked = await parkIdleSubagents(worktree);
 	if (parked.length > 0) pi.logger.info("wt_remove: parked idle subagents", { worktree, parked });
+	if (!active()) return null;
 	const output = await runSlashCommand(mode, `/move ${mainDir}`);
+	if (!active()) return null;
 	const cwd = await realpathOr(mode.sessionManager.getCwd());
 	if (cwd !== mainDir) return { kind: "move-failed", mainDir, cwd, worktree, output };
+	if (!(await inMemorySessionsGone(pi, worktree, active))) return null;
 	const afterMove = await recheck(pi, ctx, check);
+	if (!active()) return null;
 	if (afterMove.kind === "stop") return { kind: "not-removed", mainDir, worktree, reason: afterMove.why };
 	const removal = await forceRemove(pi, check);
 	if (removal.kind === "failed") return { kind: "removal-failed", mainDir, worktree, error: removal.error, exists: removal.exists };
@@ -209,8 +234,9 @@ async function runRemove(
 
 async function execute(runtime: Runtime, ctx: ExtensionContext, request: Request, hold: TodoReminderHold | undefined): Promise<void> {
 	runtime.state = { kind: "running", request, hold };
+	const active = (): boolean => stillRunning(runtime, ctx, request);
 	try {
-		if (ctx.sessionManager.getSessionId() !== request.sessionId) return;
+		if (!active()) return;
 		const capture = captureInteractiveMode(ctx);
 		if (capture.kind !== "ok") {
 			const reason = captureFailureText(capture);
@@ -218,21 +244,22 @@ async function execute(runtime: Runtime, ctx: ExtensionContext, request: Request
 			report(runtime.pi, { kind: "not-run", request: request.kind, reason }, { triggerTurn: true });
 			return;
 		}
-		let outcome: WtOutcome;
+		let outcome: WtOutcome | null;
 		switch (request.kind) {
 			case "create":
 				outcome = await runCreate(runtime.pi, capture.mode, request.branch);
 				break;
 			case "remove":
-				outcome = await runRemove(runtime.pi, ctx, capture.mode, request.check);
+				outcome = await runRemove(runtime.pi, ctx, capture.mode, request.check, active);
 				break;
 			default:
 				return unexpected(request);
 		}
+		if (outcome === null || !active()) return;
 		report(runtime.pi, outcome, { triggerTurn: true });
 	} catch (error) {
 		runtime.pi.logger.warn("wt: queued request failed", { error: errorText(error) });
-		report(runtime.pi, { kind: "failed", request: request.kind, error: errorText(error) }, { triggerTurn: true });
+		if (active()) report(runtime.pi, { kind: "failed", request: request.kind, error: errorText(error) }, { triggerTurn: true });
 	} finally {
 		hold?.release();
 		if (runtime.state.kind === "running" && runtime.state.request === request) runtime.state = { kind: "idle" };

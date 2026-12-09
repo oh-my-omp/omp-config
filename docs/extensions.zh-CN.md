@@ -198,6 +198,8 @@ OMP 的 `/wt` 与 `/move` 在回合流式输出期间拒绝执行，且 `Extensi
 
 处于 vibe 模式时，两个工具在调用当场返回错误结果且不排队，`wt_remove` 的只读检查调用同样如此。错误文本说明会话处于 vibe 模式，并含 `exit vibe mode first`，要求先退出 vibe 模式。调用之后才进入 vibe 模式的已排队请求，在执行时被宿主拒绝，结果消息中同样带有 `Exit vibe mode first.`。
 
+确认后的 `wt_remove` 在 `/move` 与确认新 `cwd` 之后、再检指纹之前，还会等到没有运行中的内存辅助会话（扩展创建的、没有会话文件的一次性会话，例如在该 `agent_end` 启动的 `watchdog-agent` 观察者）在该 worktree 中工作；尚在创建、目录还不可知的也计入。`wt_remove` 不另设超时：这些会话结束，等待即结束。`/move` 之后才启动的辅助会话在主 checkout 中运行，因此移除不再在观察者的 `bash` 运行时删掉它的目录。
+
 ### harness-restart
 
 源码：`agent/extensions/harness-restart/`。仅在主会话交互式 TUI 启用（轻量模式同样启用）。

@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- `wt_remove` no longer deletes the worktree under a running in-memory helper session such as a `watchdog-agent` observer started at the same `agent_end`: after `/move` it waits until no such session works in the worktree, so the observer's `bash` no longer fails with `Working directory does not exist` ([#565](https://github.com/oh-my-omp/omp-config/issues/565))
 - Fixed task tool surface advertising fork_task guidance, eval tools input, and task/steps inputs regardless of the session's active tools
 - `watchdog-agent` observers read the last reply line that starts with `STATUS:` instead of only the reply's last line, so a reply that opens with `STATUS: nothing`, `STATUS: done` or `STATUS: failed — <reason>` and continues with explanation no longer logs `observer reply has no STATUS line` and retries the same window ([#575](https://github.com/oh-my-omp/omp-config/issues/575))
 - `delete-guard` no longer refuses interpreter version and help queries (such as `node --version`, `bun --version`, `python3 -V`, `perl -v`, `ruby -h`, `deno --help`) as scripts read from stdin; bare interpreters reading stdin and inline deletion code beside such a flag stay blocked

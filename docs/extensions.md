@@ -198,6 +198,8 @@ The tool descriptions carry purpose and when to use; the call flow (queueing unt
 
 In vibe mode both tools return an error result at the call and queue nothing, `wt_remove`'s check-only call included. The error says the session is in vibe mode and to exit vibe mode first. A request queued before vibe mode was entered is refused when it runs, and that outcome message carries `Exit vibe mode first.` as well.
 
+A confirmed `wt_remove` also waits after `/move` and the `cwd` check, before the second state check, until no running in-memory helper session (an extension's one-shot session without a session file, such as a `watchdog-agent` observer started at that `agent_end`) works in the worktree; one still being created, whose directory is not known yet, counts too. `wt_remove` adds no timeout of its own: the wait ends when those sessions end. A helper started after `/move` runs in the main checkout, so removal no longer deletes the directory under an observer's `bash`.
+
 ### harness-restart
 
 Source: `agent/extensions/harness-restart/`. Main interactive TUI only (enabled in light mode).
