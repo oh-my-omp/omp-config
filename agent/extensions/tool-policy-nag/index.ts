@@ -53,6 +53,8 @@ type Nag = {
 	readonly pi: ExtensionAPI;
 	counts: NagCounts;
 	epoch: number;
+	turn: number;
+	naggedTurn: number | null;
 	readonly warned: Set<string>;
 	readonly intentJobs: Map<string, IntentJob>;
 	readonly lateReminders: string[];
@@ -125,8 +127,19 @@ function formCheck(nag: Nag, ctx: ExtensionContext, violations: readonly Violati
 		commit(nag, { hits, nagsSent: sent });
 		return null;
 	}
+	if (nag.naggedTurn === nag.turn) {
+		nag.pi.logger.info("Tool-policy violation past threshold — already nagged this turn", {
+			hits,
+			programs,
+			violations: details,
+			nagsSent: sent,
+		});
+		commit(nag, { hits, nagsSent: sent });
+		return null;
+	}
 	const nagsSent = sent + 1;
 	const armed = nagsSent < form.maxNags;
+	nag.naggedTurn = nag.turn;
 	nag.pi.logger.info("Tool-policy violation past threshold — nagging", {
 		hits,
 		programs,
@@ -456,6 +469,8 @@ export default function toolPolicyNag(pi: ExtensionAPI): void {
 		pi,
 		counts: FRESH,
 		epoch: 0,
+		turn: 0,
+		naggedTurn: null,
 		warned: new Set(),
 		intentJobs: new Map(),
 		lateReminders: [],
@@ -475,6 +490,11 @@ export default function toolPolicyNag(pi: ExtensionAPI): void {
 	pi.on("session_switch", (_event, ctx) => runForMainSession(nag, ctx, () => restore(nag, "session_switch", ctx)));
 	pi.on("session_branch", (_event, ctx) => runForMainSession(nag, ctx, () => restore(nag, "session_branch", ctx)));
 	pi.on("session_tree", (_event, ctx) => runForMainSession(nag, ctx, () => restore(nag, "session_tree", ctx)));
+	pi.on("turn_start", (_event, ctx) =>
+		runForMainSession(nag, ctx, () => {
+			nag.turn += 1;
+		}),
+	);
 	pi.on("session_before_compact", (_event, ctx) => runForMainSession(nag, ctx, () => invalidatePending(nag)));
 	pi.on("session_compact", (_event, ctx) => runForMainSession(nag, ctx, () => rearm(nag, "session_compact")));
 	pi.on("auto_compaction_end", (event: AutoCompactionEndEvent, ctx) =>
