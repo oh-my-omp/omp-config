@@ -16,7 +16,7 @@ Behavior is described where it lives; read the matching one before changing it:
 |Slash-command contracts (`/onboard-omp`, `/update-omp`, `/sync-omp-config`, `/migrate-omp-keys`)|`.omp/commands/*.md`|
 |Subagent definitions and their authoring traps|the omp-subagent-ng plugin: `agents/*.md`, `agents/README.txt`|
 |Extension load order|`agent/extensions-last/README.md`|
-|Configuration check (CI)|`ci/README.md`|
+|Configuration check and CI|`ci/README.md`|
 |Sandbox for real sessions with this machine's config and credentials|`sandbox/README.md`|
 
 ## Rules
@@ -161,9 +161,9 @@ last-loaded one). `bun run check` enforces format, lint and types; the gate
 bun install          # dev dependencies (types only; runtime uses the copies inside omp)
 bun run check        # biome check . && tsc --noEmit -p tsconfig.json
 bun deps.ts gate <omp-config>  # the gate; run in an oh-my-omp/shared checkout with its deps installed, after this repo's bun install and host upgrade
-bun run test         # bun test --isolate ci
+bun run test         # bun test ci
 bun run format       # biome check --write .
-bun ci/check.ts      # configuration check in a throwaway HOME (exit 0 clean, 1 diagnostics, 2 free model unavailable)
+bun ci/check.ts      # configuration check in a throwaway HOME against a local scripted model (exit 0 clean, 1 diagnostics); --live calls the free model (exit 2 when it is unavailable)
 ./plugin-audit.sh    # install-plugins.sh vs `omp plugin list`
 ```
 

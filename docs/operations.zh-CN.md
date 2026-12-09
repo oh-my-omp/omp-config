@@ -166,7 +166,7 @@ OMP 只在 `~/.omp/agent/extensions/` 下向下一层发现扩展：每个扩展
 5. **链式强转写明理由**（门禁检查）：生产代码中的链式强转（`x as unknown as T`）必须在该行或上一行携带 `// SAFETY: <原因>`。
 6. **扩展之间不互相 import**（门禁检查）：扩展不得 import 其他扩展的目录；共用代码放在 `_shared/` 或 `omomp-shared/` 副本中。
 
-`bun run test`（`bun test --isolate ci`）运行 `ci/` 下的单元测试：`delete-guard` 的测试（`delete` 工具的拒绝集、Linux 回收站布局与永久删除；posix 分类器、嵌套 PowerShell/cmd 方言与 py/js eval 分析器的拦截/放行表；`tool_call` 的 reason 与出错即拦截路径），以及更新器三方应用的测试（`ci/omp-config-update.test.ts`：未改的项随上游更新、本机定制被合并或在解决前一直是冲突、播种与本机路径保持不动、代码以仓库为准、删除、无基准机器按历史匹配、在 omp 首次启动写下的 `config.yml` 上首次安装、本机 `exclude` 条目保留被排除的文件与字段而兄弟项照常更新、`_shared/omomp-shared/` 副本按代码管理、只读的 `--check`）；CI 在 `omomp-check` workflow 中于 `bun run check` 之后运行它。`delete-guard` 在真实会话中的 Windows 行为由 [delete-guard Windows 验收](../ci/README.zh-CN.md#delete-guard-windows-验收) 单独检查。
+`bun run test`（`bun test ci`）运行 `ci/` 下的单元测试：`delete-guard` 的测试（`delete` 工具的拒绝集、Linux 回收站布局与永久删除；posix 分类器、嵌套 PowerShell/cmd 方言与 py/js eval 分析器的拦截/放行表；`tool_call` 的 reason 与出错即拦截路径），以及更新器三方应用的测试（`ci/omp-config-update.test.ts`：未改的项随上游更新、本机定制被合并或在解决前一直是冲突、播种与本机路径保持不动、代码以仓库为准、删除、无基准机器按历史匹配、在 omp 首次启动写下的 `config.yml` 上首次安装、本机 `exclude` 条目保留被排除的文件与字段而兄弟项照常更新、`_shared/omomp-shared/` 副本按代码管理、只读的 `--check`）；CI 在 `omomp-check` workflow 中运行它。`delete-guard` 在真实会话中的 Windows 行为由手动运行的 [delete-guard Windows 验收](../ci/README.zh-CN.md#delete-guard-windows-验收) 单独检查。
 
 ### 工具专题
 
@@ -182,7 +182,7 @@ OMP 只在 `~/.omp/agent/extensions/` 下向下一层发现扩展：每个扩展
 
 ### CI 配置检查（`bun ci/check.ts`）
 
-`.github/workflows/omomp-check.yml` 先用 `bun install --frozen-lockfile` 安装，再把 `@oh-my-pi` 宿主包升到最新发布版，然后运行 `bun run check` 与 `bun run test`、用 `oh-my-omp/shared` 的 `deps.ts gate` 对生产 TypeScript 执行门禁，并把 `omomp-shared.json` 声明的副本与 `oh-my-omp/shared` 比对；push 与 PR 运行只把结果写进步骤摘要，每日定时运行及带 `report_issue` 的手动触发还维护本仓库 `repo` 作用域的追踪 Issue（见 [omomp-check workflow](../ci/README.zh-CN.md#omomp-check-workflow)）。`config-check.yml` 运行 `omp-session`（`bun ci/check.ts`）。`ci/check.ts` 在新建的临时 `HOME` 中安装最新 `@oh-my-pi/pi-coding-agent`，运行仓库更新器 `apply`（含安装插件），把主模型与 `modelRoles` 绑到 Kilo 匿名免费模型 `nvidia/nemotron-3-ultra-550b-a55b:free` 并为配置引用的付费模型启动本地回环影子代理，然后分别在 `omp` 与 `omp-light` 下跑一轮真实 RPC 会话。除 `HOST_LOG_WARNINGS` 列出的主机噪声外，任何非空 stderr、`extension_error` 事件或 `warn`/`error` 日志都会让检查失败（退出码 `0` 通过，`1` 配置或环境故障，`2` 免费模型服务故障）。完整说明见 [`ci/README.zh-CN.md`](../ci/README.zh-CN.md)。
+`.github/workflows/omomp-check.yml` 对本仓库运行 `oh-my-omp/shared` 的 `check.ts`：`bun install --frozen-lockfile`、`bun run typecheck`、对生产 TypeScript 执行的 `deps.ts gate` 门禁、`bun run lint`、`bun run test`，以及把 `omomp-shared.json` 声明的副本与 `oh-my-omp/shared` 比对。设置 `upgrade_host` 的手动触发先把 `@oh-my-pi` 宿主包升到最新发布版，设置 `report_issue` 的手动触发维护本仓库 `repo` 作用域的追踪 Issue，其余运行只把结果写进步骤摘要；每日运行由 `oh-my-omp/shared` 的 `upstream-watch` 承担（见 [omomp-check workflow](../ci/README.zh-CN.md#omomp-check-workflow)）。`bun ci/check.ts` 是手动入口，不在 CI 中运行：它在新建的临时 `HOME` 中安装最新 `@oh-my-pi/pi-coding-agent`，运行仓库更新器 `apply`（含安装插件），把主模型、`modelRoles` 与配置引用的付费模型都指向自带的本地脚本化模型服务器（`--live`：Kilo 匿名免费模型 `nvidia/nemotron-3-ultra-550b-a55b:free`），然后分别在 `omp` 与 `omp-light` 下跑一轮真实 RPC 会话。除 `HOST_LOG_WARNINGS` 列出的主机噪声外，任何非空 stderr、`extension_error` 事件或 `warn`/`error` 日志都会让检查失败（退出码 `0` 通过，`1` 配置或环境故障，`2` live 模式下的免费模型服务故障）。完整说明见 [`ci/README.zh-CN.md`](../ci/README.zh-CN.md)。
 
 ### 升级与维护注意事项
 
