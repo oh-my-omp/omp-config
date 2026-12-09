@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
 import { disableProvider, enableProvider, isProviderEnabled } from "@oh-my-pi/pi-coding-agent/capability";
-import { invalidate } from "@oh-my-pi/pi-coding-agent/capability/fs";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
@@ -43,11 +42,6 @@ function makeRepo(): string {
 		writeFileSync(join(repo, relative), content);
 	}
 	return repo;
-}
-
-function editImported(file: string, content: string): void {
-	writeFileSync(file, content);
-	invalidate(file);
 }
 
 interface Session {
@@ -132,31 +126,31 @@ function startSession(cwd: string, kind: "main" | "sub"): Session {
 }
 
 describe("repo-rules context files on tool results", () => {
-	test("repeated tool results keep the loaded context files, imports included, until a context file changes", async () => {
+	test("an imported file edited on disk reaches the next tool result while the importing context file is unchanged", async () => {
 		const repo = makeRepo();
-		const notes = join(repo, "pkg/notes.md");
 		const session = startSession(join(repo, "pkg"), "main");
 		const loaded = await session.afterTool();
-		expect(loaded).toContain("Root agents guide.");
 		expect(loaded).toContain("Package claude guide.");
 		expect(loaded).toContain("Imported package notes.");
-		editImported(notes, "Edited package notes.\n");
-		for (let i = 0; i < 3; i++) {
-			const context = await session.afterTool();
-			expect(context).toContain("Root agents guide.");
-			expect(context).toContain("Package claude guide.");
-			expect(context).toContain("Imported package notes.");
-			expect(context).not.toContain("Edited package notes.");
-		}
-		writeFileSync(join(repo, "pkg/CLAUDE.md"), "Package guide after the edit, longer than before.\n@notes.md\n");
+		writeFileSync(join(repo, "pkg/notes.md"), "Edited package notes, longer than before.\n");
 		for (let i = 0; i < 2; i++) {
 			const context = await session.afterTool();
 			expect(context).toContain("Root agents guide.");
-			expect(context).toContain("Package guide after the edit, longer than before.");
-			expect(context).toContain("Edited package notes.");
-			expect(context).not.toContain("Package claude guide.");
+			expect(context).toContain("Package claude guide.");
+			expect(context).toContain("Edited package notes, longer than before.");
 			expect(context).not.toContain("Imported package notes.");
 		}
+	});
+
+	test("an import missing at the first delivery is expanded on the next tool result once the file exists", async () => {
+		const repo = makeRepo();
+		writeFileSync(join(repo, "other/CLAUDE.md"), "Other directory guide.\n@later.md\n");
+		const session = startSession(join(repo, "other"), "main");
+		expect(await session.afterTool()).toContain("@later.md");
+		writeFileSync(join(repo, "other/later.md"), "Notes written later.\n");
+		const context = await session.afterTool();
+		expect(context).toContain("Notes written later.");
+		expect(context).not.toContain("@later.md");
 	});
 
 	test("an edited context file reaches the next tool result", async () => {
