@@ -1,3 +1,4 @@
+import { dlopen, FFIType, type Library, ptr, read } from "bun:ffi";
 import {
 	closeSync,
 	existsSync,
@@ -31,7 +32,26 @@ export type Outcome =
 	| { readonly kind: "done"; readonly given: string; readonly note: string }
 	| { readonly kind: "failed"; readonly given: string; readonly error: string };
 
-const MAC_TRASH = "/usr/bin/trash";
+const RENAME_EXCL = 0x00000004;
+const DARWIN_EEXIST = 17;
+const DARWIN_ENOTSUP = 45;
+
+const MAC_RENAME_ABI = {
+	renamex_np: { args: [FFIType.ptr, FFIType.ptr, FFIType.u32], returns: FFIType.i32 },
+	__error: { args: [], returns: FFIType.ptr },
+	strerror: { args: [FFIType.i32], returns: FFIType.cstring },
+} as const;
+
+type MacRenameLib = Library<typeof MAC_RENAME_ABI>;
+
+let macRenameLib: MacRenameLib | null = null;
+
+function loadMacRename(): MacRenameLib {
+	if (macRenameLib !== null) return macRenameLib;
+	if (process.platform !== "darwin") throw new Error("macOS trash backend requires darwin");
+	macRenameLib = dlopen("/usr/lib/libSystem.B.dylib", MAC_RENAME_ABI);
+	return macRenameLib;
+}
 
 const TRASH_TIMEOUT_MS = 60_000;
 
@@ -89,7 +109,6 @@ const PERMANENT_ONLY_ON_REQUEST = 'mode "permanent" deletes for good: use it onl
 export function trashUnavailable(platform: Platform): string | null {
 	switch (platform) {
 		case "darwin":
-			return existsSync(MAC_TRASH) ? null : `${MAC_TRASH} is missing, so nothing can be moved to the Trash; ${PERMANENT_ONLY_ON_REQUEST}`;
 		case "linux":
 			return null;
 		case "win32":
@@ -129,22 +148,67 @@ async function windowsTrash(target: Target, signal: AbortSignal | undefined): Pr
 	}
 }
 
-async function macTrash(target: Target, signal: AbortSignal | undefined): Promise<Outcome> {
-	const run = await runExternal([MAC_TRASH, "-v", target.operand], undefined, signal);
-	switch (run.kind) {
-		case "exited": {
-			const report = `${run.stdout}\n${run.stderr}`;
-			if (run.code !== 0) return { kind: "failed", given: target.given, error: `${MAC_TRASH} exited ${run.code}: ${report.trim()}` };
-			const moved = report.split("\n").find((line) => line.includes("Moved "));
-			const marker = moved?.lastIndexOf('" to "') ?? -1;
-			const destination = moved !== undefined && marker >= 0 ? moved.slice(marker + 6).replace(/"\s*$/, "") : "the Trash";
-			return { kind: "done", given: target.given, note: `moved to ${destination}` };
+type RenameExcl = { readonly kind: "moved" } | { readonly kind: "exists" } | { readonly kind: "unsupported" };
+
+function renameExclusive(source: string, destination: string): RenameExcl {
+	const { symbols } = loadMacRename();
+	const from = Buffer.from(`${source}\0`, "utf8");
+	const to = Buffer.from(`${destination}\0`, "utf8");
+	if (symbols.renamex_np(ptr(from), ptr(to), RENAME_EXCL) === 0) return { kind: "moved" };
+	const errorPointer = symbols.__error();
+	const errno = errorPointer === null ? 0 : read.i32(errorPointer, 0);
+	if (errno === DARWIN_EEXIST) return { kind: "exists" };
+	if (errno === DARWIN_ENOTSUP) return { kind: "unsupported" };
+	const message = errno === 0 ? "unknown error" : String(symbols.strerror(errno));
+	throw new Error(`renamex_np failed: ${message} (errno ${errno})`);
+}
+
+function macHomeTrashDir(): string {
+	const home = process.env.HOME;
+	return path.join(home !== undefined && path.isAbsolute(home) ? home : homedir(), ".Trash");
+}
+
+function macTrashDir(located: string): string {
+	const home = macHomeTrashDir();
+	if (statSync(existingAncestor(home)).dev === lstatSync(located).dev) return home;
+	const uid = process.getuid?.() ?? 0;
+	return path.join(mountPoint(located), ".Trashes", String(uid));
+}
+
+function macCandidateName(base: string, kind: Target["kind"], attempt: number): string {
+	if (attempt === 1) return base;
+	const ext = kind === "directory" ? "" : path.extname(base);
+	const stem = ext.length > 1 ? base.slice(0, -ext.length) : base;
+	return ext.length > 1 ? `${stem} ${attempt}${ext}` : `${base} ${attempt}`;
+}
+
+function moveIntoMacTrash(trashDir: string, target: Target): string {
+	mkdirSync(trashDir, { recursive: true, mode: 0o700 });
+	const base = path.basename(target.operand);
+	for (let attempt = 1; ; attempt++) {
+		const destination = path.join(trashDir, macCandidateName(base, target.kind, attempt));
+		const result = renameExclusive(target.operand, destination);
+		switch (result.kind) {
+			case "moved":
+				return destination;
+			case "exists":
+				continue;
+			case "unsupported":
+				if (occupied(destination)) continue;
+				renameSync(target.operand, destination);
+				return destination;
+			default:
+				return absurd(result);
 		}
-		case "timedOut":
-		case "cancelled":
-			return { kind: "failed", given: target.given, error: interrupted(run.kind, MAC_TRASH) };
-		default:
-			return absurd(run);
+	}
+}
+
+function macTrash(target: Target): Outcome {
+	try {
+		const located = path.join(realpathSync(path.dirname(target.operand)), path.basename(target.operand));
+		return { kind: "done", given: target.given, note: `moved to ${moveIntoMacTrash(macTrashDir(located), target)}` };
+	} catch (error) {
+		return { kind: "failed", given: target.given, error: errorText(error) };
 	}
 }
 
@@ -274,7 +338,7 @@ function permanent(target: Target): Outcome {
 function trashOne(platform: Platform, target: Target, signal: AbortSignal | undefined): Promise<Outcome> | Outcome {
 	switch (platform) {
 		case "darwin":
-			return macTrash(target, signal);
+			return macTrash(target);
 		case "linux":
 			return linuxTrash(target);
 		case "win32":
