@@ -18,6 +18,7 @@
 - `tool-policy-nag` form lane no longer counts `jq` over a glob file operand (containing `*`, `?`, `[` or `{`, such as `jq -c '…' runs/*/record.json`) as a single-file read; a literal single-file `jq` still counts ([#579](https://github.com/oh-my-omp/omp-config/issues/579))
 - `tool-policy-nag` no longer reports a silent failure for a pipeline stage whose output reached the result through a later stage (including a shell function stage), or for any step of a `bash` call that already exited non-zero ([#562](https://github.com/oh-my-omp/omp-config/issues/562))
 - `tool-policy-nag` form lane spends at most one nag and one UI warning per assistant turn, so parallel violating `bash` calls of one turn no longer use up several of the `maxNags` reminders before the model has seen the first; their hits still count ([#563](https://github.com/oh-my-omp/omp-config/issues/563))
+- The `delete` tool no longer hangs a session or `proc://<id>/kill` when `/usr/bin/trash` or `powershell.exe` stops responding: the trash command runs with stdin closed, is killed when the call is cancelled or after 60 s, and a cancelled call starts no further path ([#568](https://github.com/oh-my-omp/omp-config/issues/568))
 
 ## [2.1.5] - 2026-12-09
 

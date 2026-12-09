@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import * as path from "node:path";
+import { ptree } from "@oh-my-pi/pi-utils";
 import { errorText } from "../_shared/errors.ts";
 import type { Target } from "./targets.ts";
 import { absurd } from "./verdict.ts";
@@ -31,6 +32,37 @@ export type Outcome =
 	| { readonly kind: "failed"; readonly given: string; readonly error: string };
 
 const MAC_TRASH = "/usr/bin/trash";
+
+const TRASH_TIMEOUT_MS = 60_000;
+
+const NOT_STARTED = "not attempted: the call was cancelled before this path";
+
+type External =
+	| { readonly kind: "exited"; readonly code: number | null; readonly stdout: string; readonly stderr: string }
+	| { readonly kind: "timedOut" }
+	| { readonly kind: "cancelled" };
+
+async function runExternal(
+	argv: string[],
+	env: Record<string, string | undefined> | undefined,
+	signal: AbortSignal | undefined,
+): Promise<External> {
+	const result = await ptree.exec(argv, { env, signal, timeout: TRASH_TIMEOUT_MS, allowNonZero: true, allowAbort: true });
+	if (result.exitError instanceof ptree.TimeoutError) return { kind: "timedOut" };
+	if (result.exitError?.aborted === true) return { kind: "cancelled" };
+	return { kind: "exited", code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
+}
+
+function interrupted(kind: "timedOut" | "cancelled", program: string): string {
+	switch (kind) {
+		case "timedOut":
+			return `${program} did not finish within ${TRASH_TIMEOUT_MS / 1000} s and was killed; check whether the path is still in place before retrying`;
+		case "cancelled":
+			return `the call was cancelled while ${program} was running, so it was killed; check whether the path is still in place before retrying`;
+		default:
+			return absurd(kind);
+	}
+}
 
 // Never spawn `powershell.exe` by bare name: a file of that name in the cwd would run instead.
 function windowsPowershell(): string | null {
@@ -69,7 +101,7 @@ export function trashUnavailable(platform: Platform): string | null {
 	}
 }
 
-async function windowsTrash(target: Target): Promise<Outcome> {
+async function windowsTrash(target: Target, signal: AbortSignal | undefined): Promise<Outcome> {
 	if (target.kind === "link") {
 		return {
 			kind: "failed",
@@ -79,25 +111,41 @@ async function windowsTrash(target: Target): Promise<Outcome> {
 	}
 	const exe = windowsPowershell();
 	if (exe === null) return { kind: "failed", given: target.given, error: "powershell.exe is missing" };
-	const child = Bun.spawn([exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", RECYCLE_SCRIPT], {
-		env: { ...process.env, OMP_DELETE_TARGET: target.operand, OMP_DELETE_KIND: target.kind },
-		stdout: "pipe",
-		stderr: "pipe",
-	});
-	const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-	if (code !== 0) return { kind: "failed", given: target.given, error: `powershell exited ${code}: ${`${stderr}\n${stdout}`.trim()}` };
-	return { kind: "done", given: target.given, note: "moved to the Recycle Bin" };
+	const run = await runExternal(
+		[exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", RECYCLE_SCRIPT],
+		{ ...process.env, OMP_DELETE_TARGET: target.operand, OMP_DELETE_KIND: target.kind },
+		signal,
+	);
+	switch (run.kind) {
+		case "exited":
+			if (run.code !== 0)
+				return { kind: "failed", given: target.given, error: `powershell exited ${run.code}: ${`${run.stderr}\n${run.stdout}`.trim()}` };
+			return { kind: "done", given: target.given, note: "moved to the Recycle Bin" };
+		case "timedOut":
+		case "cancelled":
+			return { kind: "failed", given: target.given, error: interrupted(run.kind, "powershell.exe") };
+		default:
+			return absurd(run);
+	}
 }
 
-async function macTrash(target: Target): Promise<Outcome> {
-	const child = Bun.spawn([MAC_TRASH, "-v", target.operand], { stdout: "pipe", stderr: "pipe" });
-	const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-	const report = `${stdout}\n${stderr}`;
-	if (code !== 0) return { kind: "failed", given: target.given, error: `${MAC_TRASH} exited ${code}: ${report.trim()}` };
-	const moved = report.split("\n").find((line) => line.includes("Moved "));
-	const marker = moved?.lastIndexOf('" to "') ?? -1;
-	const destination = moved !== undefined && marker >= 0 ? moved.slice(marker + 6).replace(/"\s*$/, "") : "the Trash";
-	return { kind: "done", given: target.given, note: `moved to ${destination}` };
+async function macTrash(target: Target, signal: AbortSignal | undefined): Promise<Outcome> {
+	const run = await runExternal([MAC_TRASH, "-v", target.operand], undefined, signal);
+	switch (run.kind) {
+		case "exited": {
+			const report = `${run.stdout}\n${run.stderr}`;
+			if (run.code !== 0) return { kind: "failed", given: target.given, error: `${MAC_TRASH} exited ${run.code}: ${report.trim()}` };
+			const moved = report.split("\n").find((line) => line.includes("Moved "));
+			const marker = moved?.lastIndexOf('" to "') ?? -1;
+			const destination = moved !== undefined && marker >= 0 ? moved.slice(marker + 6).replace(/"\s*$/, "") : "the Trash";
+			return { kind: "done", given: target.given, note: `moved to ${destination}` };
+		}
+		case "timedOut":
+		case "cancelled":
+			return { kind: "failed", given: target.given, error: interrupted(run.kind, MAC_TRASH) };
+		default:
+			return absurd(run);
+	}
 }
 
 function homeTrashDir(): string {
@@ -223,29 +271,38 @@ function permanent(target: Target): Outcome {
 	}
 }
 
-function trashOne(platform: Platform, target: Target): Promise<Outcome> | Outcome {
+function trashOne(platform: Platform, target: Target, signal: AbortSignal | undefined): Promise<Outcome> | Outcome {
 	switch (platform) {
 		case "darwin":
-			return macTrash(target);
+			return macTrash(target, signal);
 		case "linux":
 			return linuxTrash(target);
 		case "win32":
-			return windowsTrash(target);
+			return windowsTrash(target, signal);
 		default:
 			return absurd(platform);
 	}
 }
 
-export async function runDeletion(platform: Platform, mode: Mode, targets: readonly Target[]): Promise<Outcome[]> {
+export async function runDeletion(
+	platform: Platform,
+	mode: Mode,
+	targets: readonly Target[],
+	signal: AbortSignal | undefined,
+): Promise<Outcome[]> {
 	const outcomes: Outcome[] = [];
 	for (const target of targets) {
+		if (signal?.aborted === true) {
+			outcomes.push({ kind: "failed", given: target.given, error: NOT_STARTED });
+			continue;
+		}
 		try {
 			switch (mode) {
 				case "permanent":
 					outcomes.push(permanent(target));
 					break;
 				case "trash":
-					outcomes.push(await trashOne(platform, target));
+					outcomes.push(await trashOne(platform, target, signal));
 					break;
 				default:
 					return absurd(mode);

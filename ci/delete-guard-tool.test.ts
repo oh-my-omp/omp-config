@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import * as path from "node:path";
-import { runDeletion } from "../agent/extensions/delete-guard/backends.ts";
+import { runDeletion, supportedPlatform } from "../agent/extensions/delete-guard/backends.ts";
+import deleteGuard from "../agent/extensions/delete-guard/index.ts";
 import { validateTargets } from "../agent/extensions/delete-guard/targets.ts";
 
 let root: string;
@@ -118,9 +119,12 @@ describe("runDeletion", () => {
 		const dir = path.join(root, "p", "q");
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(path.join(dir, "f"), "f");
-		const outcomes = await runDeletion(process.platform === "darwin" ? "darwin" : "linux", "permanent", [
-			{ given: "p", operand: path.join(root, "p"), kind: "directory" },
-		]);
+		const outcomes = await runDeletion(
+			process.platform === "darwin" ? "darwin" : "linux",
+			"permanent",
+			[{ given: "p", operand: path.join(root, "p"), kind: "directory" }],
+			undefined,
+		);
 		expect(outcomes.map((outcome) => outcome.kind)).toEqual(["done"]);
 		expect(existsSync(path.join(root, "p"))).toBe(false);
 		expect(existsSync(keep)).toBe(true);
@@ -135,10 +139,15 @@ describe("runDeletion", () => {
 			writeFileSync(path.join(dir, "f"), "f");
 			const a = path.join(root, "a.txt");
 			writeFileSync(a, "a");
-			const outcomes = await runDeletion("linux", "trash", [
-				{ given: "a.txt", operand: a, kind: "file" },
-				{ given: "d", operand: dir, kind: "directory" },
-			]);
+			const outcomes = await runDeletion(
+				"linux",
+				"trash",
+				[
+					{ given: "a.txt", operand: a, kind: "file" },
+					{ given: "d", operand: dir, kind: "directory" },
+				],
+				undefined,
+			);
 			expect(outcomes.map((outcome) => outcome.kind)).toEqual(["done", "done"]);
 			const trash = path.join(root, "data", "Trash");
 			expect(readFileSync(path.join(trash, "files", "a.txt"), "utf8")).toBe("a");
@@ -148,7 +157,7 @@ describe("runDeletion", () => {
 			expect(info).toMatch(new RegExp(`^\\[Trash Info\\]\\nPath=${a}\\nDeletionDate=\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\n$`));
 
 			writeFileSync(a, "second");
-			const again = await runDeletion("linux", "trash", [{ given: "a.txt", operand: a, kind: "file" }]);
+			const again = await runDeletion("linux", "trash", [{ given: "a.txt", operand: a, kind: "file" }], undefined);
 			expect(again.map((outcome) => outcome.kind)).toEqual(["done"]);
 			expect(readFileSync(path.join(trash, "files", "a.txt.2"), "utf8")).toBe("second");
 			expect(existsSync(path.join(trash, "info", "a.txt.2.trashinfo"))).toBe(true);
@@ -156,10 +165,96 @@ describe("runDeletion", () => {
 			writeFileSync(path.join(trash, "files", "b.txt"), "old");
 			const b = path.join(root, "b.txt");
 			writeFileSync(b, "new");
-			const third = await runDeletion("linux", "trash", [{ given: "b.txt", operand: b, kind: "file" }]);
+			const third = await runDeletion("linux", "trash", [{ given: "b.txt", operand: b, kind: "file" }], undefined);
 			expect(third.map((outcome) => outcome.kind)).toEqual(["done"]);
 			expect(readFileSync(path.join(trash, "files", "b.txt"), "utf8")).toBe("old");
 			expect(readFileSync(path.join(trash, "files", "b.txt.2"), "utf8")).toBe("new");
+		} finally {
+			if (previous === undefined) delete process.env.XDG_DATA_HOME;
+			else process.env.XDG_DATA_HOME = previous;
+		}
+	});
+
+	test("a cancelled call starts no deletion and reports every path as not attempted", async () => {
+		const previous = process.env.XDG_DATA_HOME;
+		process.env.XDG_DATA_HOME = path.join(root, "data");
+		try {
+			const a = path.join(root, "a.txt");
+			const b = path.join(root, "b.txt");
+			writeFileSync(a, "a");
+			writeFileSync(b, "b");
+			const controller = new AbortController();
+			controller.abort();
+			const targets = [
+				{ given: "a.txt", operand: a, kind: "file" as const },
+				{ given: "b.txt", operand: b, kind: "file" as const },
+			];
+			for (const mode of ["trash", "permanent"] as const) {
+				const outcomes = await runDeletion(supportedPlatform(process.platform) ?? "linux", mode, targets, controller.signal);
+				expect(outcomes).toEqual([
+					{ kind: "failed", given: "a.txt", error: "not attempted: the call was cancelled before this path" },
+					{ kind: "failed", given: "b.txt", error: "not attempted: the call was cancelled before this path" },
+				]);
+			}
+			expect(readFileSync(a, "utf8")).toBe("a");
+			expect(readFileSync(b, "utf8")).toBe("b");
+		} finally {
+			if (previous === undefined) delete process.env.XDG_DATA_HOME;
+			else process.env.XDG_DATA_HOME = previous;
+		}
+	});
+});
+
+type DeleteTool = {
+	readonly execute: (
+		id: string,
+		params: unknown,
+		signal: AbortSignal | undefined,
+		onUpdate: undefined,
+		ctx: { readonly cwd: string; readonly hasUI: boolean },
+	) => Promise<{ readonly content: readonly { readonly text: string }[]; readonly isError?: boolean }>;
+};
+
+function registeredDeleteTool(): DeleteTool {
+	let tool: DeleteTool | undefined;
+	const pi = {
+		on: () => {},
+		registerTool: (definition: DeleteTool) => {
+			tool = definition;
+		},
+		getActiveTools: () => ["bash", "delete"],
+		logger: { warn: () => {} },
+	};
+	deleteGuard(pi as unknown as Parameters<typeof deleteGuard>[0]);
+	if (tool === undefined) throw new Error("delete tool was not registered");
+	return tool;
+}
+
+describe.skipIf(supportedPlatform(process.platform) === null)("delete tool", () => {
+	test("passes the call's abort signal down, so a cancelled call deletes nothing", async () => {
+		const previous = process.env.XDG_DATA_HOME;
+		process.env.XDG_DATA_HOME = path.join(root, "data");
+		try {
+			const a = path.join(cwd, "a.txt");
+			const b = path.join(cwd, "b.txt");
+			writeFileSync(a, "a");
+			writeFileSync(b, "b");
+			const controller = new AbortController();
+			controller.abort();
+			const result = await registeredDeleteTool().execute("call", { paths: ["a.txt", "b.txt"] }, controller.signal, undefined, {
+				cwd,
+				hasUI: false,
+			});
+			expect(result.isError).toBe(true);
+			expect(result.content[0]?.text).toBe(
+				[
+					"delete (trash): 2 of 2 failed; the ok lines took effect, so retry only the failed paths",
+					"failed a.txt: not attempted: the call was cancelled before this path",
+					"failed b.txt: not attempted: the call was cancelled before this path",
+				].join("\n"),
+			);
+			expect(existsSync(a)).toBe(true);
+			expect(existsSync(b)).toBe(true);
 		} finally {
 			if (previous === undefined) delete process.env.XDG_DATA_HOME;
 			else process.env.XDG_DATA_HOME = previous;
