@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed task tool surface advertising fork_task guidance, eval tools input, and task/steps inputs regardless of the session's active tools
+
 ## [2.1.5] - 2026-12-09
 
 ### Changed

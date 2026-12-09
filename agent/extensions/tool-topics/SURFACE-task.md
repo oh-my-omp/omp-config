@@ -1,9 +1,11 @@
 ---
 tool: task
-upstream: pi-coding-agent@19.4.0 src/prompts/tools/task.md, src/prompts/tools/task-async-contract.md, src/task/types.ts, src/task/settings.ts
+upstream: pi-coding-agent@19.4.5 src/prompts/tools/task.md, src/prompts/tools/task-async-contract.md, src/task/types.ts, src/task/settings.ts
 ---
 Spawn `tasks[]` concurrently; IDs return immediately. Results auto-deliver; NEVER poll. Completely blocked? Call `wait`. Coordinate while peers run via `write agent://<id>` (`agent://all` broadcasts; main agent only).
-When `fork_task` is available and a child needs the current session's full conversation context instead of starting blank, use `fork_task` (`help://fork_task/limits`): it shares the same `agent://<id>` results/messaging, `wait`, and structured output contracts.
+{% if "fork_task" in tools %}
+When a child needs the current session's full conversation context instead of starting blank, use `fork_task` (`help://fork_task/limits`): it shares the same `agent://<id>` results/messaging, `wait`, and structured output contracts.
+{% endif %}
 `completed`: the subagent yielded; claimed artifacts are unverified.
 
 {{native?:Results}}
@@ -19,16 +21,16 @@ User-tagged model agents `m<N>` (`<model agent="m<N>" name="…"/>`) are pinned 
 `name`: CamelCase ≤32, unique within the call, auto-generated if omitted; address the agent by name.
 `solutionSpace`: describe how open-ended the child's problem is: whether the fix or design is given, or which causes or designs remain open. Volume of work does not widen it; NEVER mention sibling agents or coordination. (`one fix: rename, names given`; `one fix: slice end in paginate`; `single-flight cache load; races easy to miss`; `several retry API shapes; error classes to choose`; `deadlock cause open, no repro`)
 `isolated`: own worktree; successful changes merge back into the parent.
-`tools`: names of tools you defined in an eval cell; the child may call them and they run in your kernel (`help://eval/tools`).
+{% if "eval" in tools %}
+`tools`: only names of functions you registered in an `eval` cell with `@tool` (Python) or `tool(fn, {…})` (JS); the child may call them and they run in your kernel (`help://eval/tools`). NEVER list built-in tools (`read`, `grep`, `glob`, `bash`, `ast_grep`, …): a child's built-in tools come from its agent definition, not from `tools`.
+{% endif %}
 {{native-bullet?:effort}}
 {{native-bullet?:model}}
 {{native-bullet?:schemaMode}}
-Children spawned by `task` start blank (no conversation history; use `fork_task` when available to inherit full conversation context). Large payloads via `local://<path>`, NEVER inline.
 
 # Format
 `context`: shared (`# Goal`, `# Contract` interfaces); NEVER repeat per task.
-`task`: self-contained (`# Target` files/non-goals, `# Change` steps/APIs, `# Acceptance` observable result).
-`steps`: ordered stages for one agent, each sent only after it finishes the previous one; earlier stages' reports arrive as progress messages, and the last stage's result is the run's result. First step carries `# Target` files/non-goals beyond `context`; each step is one `# Change` stage; the last step adds `# Acceptance`; independent work goes to separate tasks.
-`task` and `steps` are mutually exclusive: send exactly one per item, `steps` while the `task.steps` setting is on and `task` while it is off.
+{{native-bullet?:task}}
+{{native-bullet?:steps}}
 
 {{native:Available Agents}}
