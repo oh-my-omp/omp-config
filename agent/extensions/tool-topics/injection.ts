@@ -14,6 +14,8 @@ import {
 
 const OWNER = "omp-config/tool-topic-injection";
 
+const CANCELLED_RESULT = /^(?:Aborted: (?:Cancelled|The operation was aborted\.?)|The operation was aborted\.?)$/;
+
 export interface InjectionRule {
 	readonly id: string;
 	readonly tool: string;
@@ -136,7 +138,8 @@ function stringArgument(input: Record<string, unknown>, parameter: string): stri
 }
 
 function matches(rule: CompiledRule, event: ToolResultEvent, resultText: () => string): boolean {
-	if (event.toolName !== rule.tool || (rule.onError && !event.isError)) return false;
+	if (event.toolName !== rule.tool) return false;
+	if (rule.onError && (!event.isError || CANCELLED_RESULT.test(resultText().trim()))) return false;
 	if (rule.argument !== undefined) {
 		const value = stringArgument(event.input, rule.argument.parameter);
 		if (value === undefined || !rule.argument.pattern.test(value)) return false;
