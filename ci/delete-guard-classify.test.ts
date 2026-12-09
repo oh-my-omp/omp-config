@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import deleteGuard from "../agent/extensions/delete-guard/index.ts";
 import { classifyPosix } from "../agent/extensions/delete-guard/posix.ts";
+import { parsePosix } from "../agent/extensions/delete-guard/posix-parse.ts";
 
 const ruleOf = (command: string): string => {
 	const verdict = classifyPosix(command, 0);
@@ -154,6 +155,72 @@ describe("classifyPosix", () => {
 	});
 });
 
+const SSOT_RUN_HELPER = `cd /tmp/ssot-i6 && { run() { printf '$ bun skills/ssot/scripts/ssot.ts'; printf ' %q' "$@"; printf '; echo EXIT=$?\\n'; bun skills/ssot/scripts/ssot.ts "$@"; echo EXIT=$?; }; d=skills/ssot/tests/base; run check $d --samples abc; run check $d --steps 0; run check $d --deadline 0; }`;
+
+describe("compound commands after reserved words", () => {
+	test.each([
+		"{ run() { echo ok; }; run; }",
+		"cd /tmp/ssot-i6 && { run() { echo ok; }; run; }",
+		"if true; then run() { echo ok; }; fi",
+		"for x in 1; do run() { echo ok; }; done",
+		"{ function run() { echo ok; }; run; }",
+		"while false; do function run { echo ok; }; done",
+		SSOT_RUN_HELPER,
+		"for cmd in check eval status; do case $cmd in check) echo c;; *) echo o;; esac; done",
+		"if true; then case x in x) echo y;; esac; fi",
+		"{ case x in x) echo y;; esac; }",
+		"if [[ $x =~ ^(a|b)$ ]]; then echo y; fi",
+		"{ for ((i=0; i<2; i++)); do echo $i; done; }",
+		"while false; do for ((i=0; i<2; i++)); do echo $i; done; done",
+	])("parses and allows %p", (command) => {
+		expect(parsePosix(command).kind).toBe("parsed");
+		expect(ruleOf(command)).toBe("allow");
+	});
+
+	test.each([
+		"{ run() { rm -rf /tmp/x; }; run; }",
+		"if true; then f() { unlink x; }; fi",
+		"for x in 1; do function f() { rmdir d; }; done",
+		"for c in a; do case $c in a) rm f;; esac; done",
+		"{ case x in x) shred f;; esac; }",
+		"{ for ((i=0; i<1; i++)) do rm -rf /tmp/x; done; }",
+		"if true; then for ((i=0; i<1; i++)) do rm -rf /tmp/x; done; fi",
+		"{ for ((i=0; i<1; i++)) { rm -rf /tmp/x; }; }",
+		"for ((i=0; i<1; i++)) do rm -rf /tmp/x; done",
+		'{ "[[" a; rm -rf /tmp/x; echo ]]; }',
+		'if "[[" a; rm -rf /tmp/x; echo ]]; then :; fi',
+	])("still blocks the deletion inside %p", (command) => {
+		expect(parsePosix(command).kind).toBe("parsed");
+		expect(ruleOf(command)).toBe("delete");
+	});
+
+	test.each(["{ run() { $CMD x; }; run; }", 'if true; then f() { sh -c "$s"; }; fi'])(
+		"still blocks the non-literal command inside %p",
+		(command) => {
+			expect(parsePosix(command).kind).toBe("parsed");
+			expect(ruleOf(command)).toBe("nonLiteral");
+		},
+	);
+
+	test.each([
+		"echo foo(bar)",
+		"a b() { :; }",
+		"{ a b() { :; }; }",
+		"if true; then echo foo(bar); fi",
+		"do x y() { :; }",
+		"{ for x ((1)); }",
+	])("still rejects the stray parenthesis in %p", (command) => {
+		expect(parsePosix(command)).toEqual({ kind: "invalid", detail: "unexpected `(`" });
+	});
+
+	test.each(["run() { echo ok; }; run", "function run() { echo ok; }", "for ((i=0; i<3; i++)); do echo $i; done"])(
+		"keeps parsing %p at top level",
+		(command) => {
+			expect(parsePosix(command).kind).toBe("parsed");
+		},
+	);
+});
+
 type Handler = (event: { toolName: string; input: unknown }) => Promise<{ block: true; reason: string } | undefined>;
 
 function loadHook(activeTools: readonly string[]): { readonly handler: Handler; readonly warnings: unknown[] } {
@@ -198,6 +265,11 @@ describe("tool_call hook", () => {
 		expect((await handler({ toolName: "eval", input: { language: "py", code: "import shutil; shutil.rmtree('d')" } }))?.block).toBe(true);
 		expect((await handler({ toolName: "eval", input: { language: "js", code: "require('fs').rmSync('d')" } }))?.block).toBe(true);
 		expect(await handler({ toolName: "eval", input: { language: "js", code: "console.log(1 + 1)" } })).toBeUndefined();
+	});
+
+	test("lets a helper function defined inside a brace group run", async () => {
+		const { handler } = loadHook(["bash", "delete"]);
+		expect(await handler({ toolName: "bash", input: { command: SSOT_RUN_HELPER } })).toBeUndefined();
 	});
 
 	test("blocks and warns once when reading the call throws", async () => {
