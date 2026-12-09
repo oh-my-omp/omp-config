@@ -251,12 +251,16 @@ function walk(
 	for (;;) {
 		const word = args[i];
 		if (word === undefined) return finish(env, spec, inline, null, bare);
-		if (!word.literal)
-			return block(
-				"nonLiteral",
-				env.fragment,
-				`${env.kind} has an argument from an expansion before its script, so the script cannot be read`,
-			);
+		if (!word.literal) {
+			if (inline.length === 0 || word.text.startsWith("-"))
+				return block(
+					"nonLiteral",
+					env.fragment,
+					`${env.kind} has an argument from an expansion that could change its script, so the script cannot be read`,
+				);
+			i += 1;
+			continue;
+		}
 		if (word.text === "--") return finish(env, spec, inline, args[i + 1] ?? null, bare);
 		if (word.text === "-") return finish(env, spec, inline, "-", bare);
 		if (!word.text.startsWith("-")) return finish(env, spec, inline, word, bare);

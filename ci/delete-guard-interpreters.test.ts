@@ -40,7 +40,7 @@ describe("inline interpreter code", () => {
 		expect(ruleOf(command)).toBe("delete");
 	});
 
-	test.each([`python3 -c "$CODE"`, `python3 "$SCRIPT"`, `node -e "$CODE"`, `perl -e "$CODE"`, `node -e 'console.log(1)' "$X"`])(
+	test.each([`python3 -c "$CODE"`, `python3 "$SCRIPT"`, `node -e "$CODE"`, `perl -e "$CODE"`, `node "$FLAGS" -e 'console.log(1)'`])(
 		"blocks a non-literal script or argument before the script in %s",
 		(command) => {
 			expect(ruleOf(command)).toBe("nonLiteral");
@@ -69,6 +69,56 @@ describe("inline interpreter code", () => {
 	test("reports the interpreter command with the delete rule", () => {
 		const verdict = verdictOf(`python3 -c 'import os; os.remove("x")'`);
 		expect(verdict).toMatchObject({ kind: "block", rule: "delete" });
+	});
+});
+
+describe("expansions after a literal inline script", () => {
+	test.each([
+		`perl -0pi -e 's/(module flow \\{\\n)/$1  pure def run_cancel(x: int): bool = x > 0\\n/' "$D/behavior/flow.qnt"`,
+		`perl -pi -e 's/a/b/' "$D/one.txt" "$D/two.txt"`,
+		`perl -ne 'print if /x/' $F`,
+		`ruby -e 'puts ARGV[0]' "$D/data.txt"`,
+		`ruby -ne 'puts $_' "$F" -x`,
+		`node -e 'console.log(process.argv[1])' "$X"`,
+		`node --eval 'console.log(1)' "$X" "$Y"`,
+		`bun -e 'console.log(process.argv[1])' "$X"`,
+		`deno --eval 'console.log(Deno.args)' "$X"`,
+	])("reads the expansion as data and allows %s", (command) => {
+		expect(ruleOf(command)).toBe("allow");
+	});
+
+	test.each([
+		`perl "$OPT" -e 'print 1'`,
+		`perl "$SCRIPT"`,
+		`perl -e "$CODE" "$D/file"`,
+		`perl -0pi -e"$CODE" "$D/file"`,
+		`perl -e '1' -e"$CODE"`,
+		`perl -0pi -e '1' -e"$CODE" "$D/file"`,
+		`perl -e '1' -M"$MOD"`,
+		`perl -e '1' -"$FLAG"`,
+		`ruby "$OPT" -e 'puts 1' "$F"`,
+		`ruby -e '1' -e"$CODE"`,
+		`ruby -e '1' -r"$MOD"`,
+		`node "$FLAGS" -e 'console.log(1)' "$X"`,
+		`node -e '1' --eval="$CODE"`,
+		`node -e '1' --import="$URL"`,
+		`bun -e "$CODE" "$X"`,
+		`bun -e '1' -e"$CODE"`,
+		`bun -e '1' --eval="$CODE"`,
+		`deno --eval '1' --eval="$CODE"`,
+	])("still blocks %s as non-literal", (command) => {
+		expect(ruleOf(command)).toBe("nonLiteral");
+	});
+
+	test.each([
+		`perl -e 'unlink $ARGV[0]' "$D/file"`,
+		`perl -e '1' -e 'unlink $ARGV[0]' "$D/file"`,
+		`perl -e 1 "$D/file" -e 'unlink $ARGV[0]'`,
+		`ruby -e 'File.delete(ARGV[0])' "$F"`,
+		`node -e 'require("fs").rmSync(process.argv[1])' "$X"`,
+		`bun -e 'console.log(1)' "$X" -e 'require("fs").unlinkSync(process.argv[1])'`,
+	])("still blocks the deletion in %s", (command) => {
+		expect(ruleOf(command)).toBe("delete");
 	});
 });
 
@@ -213,6 +263,16 @@ describe("tool_call hook on interpreter calls", () => {
 
 	test("lets interpreter version queries run", async () => {
 		const result = await toolCallHandler()({ toolName: "bash", input: { command: "git --version; node --version; bun --version" } });
+		expect(result).toBeUndefined();
+	});
+
+	test("lets inline code with a data argument from an expansion run", async () => {
+		const result = await toolCallHandler()({
+			toolName: "bash",
+			input: {
+				command: `perl -0pi -e 's/(module flow \\{\\n)/$1  pure def witnessHelper(x: int): bool = x > 0\\n/' "$D/behavior/flow.qnt"`,
+			},
+		});
 		expect(result).toBeUndefined();
 	});
 
