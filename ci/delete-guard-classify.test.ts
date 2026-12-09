@@ -239,6 +239,62 @@ function loadHook(activeTools: readonly string[]): { readonly handler: Handler; 
 	return { handler, warnings };
 }
 
+const OMP_REVIEW =
+	'omp -p --no-session --cwd "$PWD" "$(cat /tmp/devops-upg/t62/review-brief.md)\\n\\n最后一段输出用以下格式（纯文本）：\\nVERDICT: PASS 或 FAIL\\nREASON: <一句话>" > /tmp/devops-upg/t62/review-output.md 2>&1';
+
+describe("omp options before the subcommand", () => {
+	test.each([
+		OMP_REVIEW,
+		'omp --cwd "$PWD" -p "review $X and report"',
+		'omp --cwd="$PWD" -p "review $X and report"',
+		"omp --model foo -p 'say hi'",
+		"omp --resume abc -p 'continue'",
+		"omp --profile work -p 'say hi'",
+		"omp --cwd /tmp update",
+		"omp -- sh -c 'rm -rf /tmp/x'",
+	])("allows %p", (command) => {
+		expect(ruleOf(command)).toBe("allow");
+	});
+
+	test.each([
+		'omp --cwd /tmp sh -c "rm -rf /tmp/x"',
+		'omp --model foo bash -c "rm -rf /tmp/x"',
+		'omp --cwd "$PWD" bash -c "rm -rf /tmp/x"',
+		"omp --no-session --model=foo sh -c 'rm f'",
+		"omp -p sh -c 'rm -rf /tmp/x'",
+		"omp -p --cwd /tmp zsh -c 'unlink f'",
+		"omp -c sh 'rm -rf /tmp/x'",
+		"omp --profile work --cwd /tmp bash -c 'rmdir d'",
+		"omp --alias=w sh -c 'rm f'",
+		"omp --some-extension-flag value sh -c 'rm f'",
+	])("blocks the deletion behind %p", (command) => {
+		expect(ruleOf(command)).toBe("delete");
+	});
+
+	test.each([
+		'omp "$SUBCMD"',
+		'omp --cwd /tmp "$SUB" -c x',
+		'omp -p "$FLAG" sh -c "echo ok"',
+		'omp "s$X" -c x',
+		"omp -p $ARGS",
+		"omp --model $M sh -c 'echo ok'",
+		'omp --cwd "$@"',
+		`omp --cwd "\${a[@]}"`,
+		`omp --cwd="\${a[@]}"`,
+		'omp "-$@"',
+		'omp --cwd $"$@"',
+		`omp --cwd "\${x:-$@}"`,
+	])("blocks %p as non-literal", (command) => {
+		expect(ruleOf(command)).toBe("nonLiteral");
+	});
+
+	test("lets the observed print-mode review run through the tool_call hook", async () => {
+		const { handler } = loadHook(["bash", "delete"]);
+		expect(await handler({ toolName: "bash", input: { command: OMP_REVIEW } })).toBeUndefined();
+		expect((await handler({ toolName: "bash", input: { command: "omp --cwd /tmp sh -c 'rm -rf /tmp/x'" } }))?.block).toBe(true);
+	});
+});
+
 describe("tool_call hook", () => {
 	test("points to delete when the session has it", async () => {
 		const { handler } = loadHook(["bash", "delete"]);
