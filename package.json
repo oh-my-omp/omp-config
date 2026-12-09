@@ -3,18 +3,23 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"check": "biome check . && tsc --noEmit -p tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"lint": "biome check .",
+		"check": "bun run lint && bun run typecheck",
 		"format": "biome check --write .",
 		"test": "bun test --isolate ci"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "latest",
+		"@oh-my-pi/omptype": "latest",
 		"@oh-my-pi/pi-agent-core": "latest",
 		"@oh-my-pi/pi-ai": "latest",
+		"@oh-my-pi/pi-catalog": "latest",
 		"@oh-my-pi/pi-coding-agent": "latest",
 		"@oh-my-pi/pi-natives": "latest",
 		"@oh-my-pi/pi-tui": "latest",
 		"@oh-my-pi/pi-utils": "latest",
+		"@oh-my-pi/pi-wire": "latest",
 		"@types/bun": "latest",
 		"typescript": "latest"
 	}
