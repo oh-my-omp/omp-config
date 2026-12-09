@@ -1,6 +1,8 @@
 import { absurd } from "./verdict.ts";
 
-export type Word = { readonly text: string; readonly raw: string; readonly literal: boolean };
+export type Word = { readonly text: string; readonly raw: string; readonly literal: boolean; readonly field: string | null };
+
+const UNKNOWN = "\0";
 
 export const STDIN_SCRIPT = /^\/dev\/(?:stdin|fd\/\d+)$|^\/proc\/self\/fd\/\d+$/;
 
@@ -90,6 +92,7 @@ const NAME_START = /[A-Za-z_]/;
 const NAME_CHAR = /[A-Za-z0-9_]/;
 const GLOB = /[*?]|\[[^\]\0]+\]/;
 const BRACE = /\{[^{}\0]*(,|\.\.)[^{}\0]*\}/;
+const QUOTED_DOLLAR = /^\$['"]/;
 const RESERVED_OPENERS: ReadonlySet<string> = new Set(["!", "if", "then", "elif", "else", "while", "until", "do", "{", "time"]);
 
 const isReservedOpener = (word: Word): boolean => word.literal && RESERVED_OPENERS.has(word.text);
@@ -245,7 +248,7 @@ class Parser {
 			const arithmetic = this.openCommand(state);
 			const start = this.i;
 			this.skipArithmetic(state.builder, 2);
-			arithmetic.words.push({ text: "((", raw: this.src.slice(start, this.i), literal: true });
+			arithmetic.words.push({ text: "((", raw: this.src.slice(start, this.i), literal: true, field: "((" });
 			return;
 		}
 		this.i++;
@@ -396,6 +399,8 @@ class Parser {
 		let text = "";
 		let literal = true;
 		let bare = "";
+		let field = "";
+		let splits = false;
 		while (this.i < this.src.length) {
 			const ch = this.src.charAt(this.i);
 			if (isBlank(ch) || ch === "\n" || ch === ";" || ch === "&" || ch === "|" || ch === ")") break;
@@ -403,6 +408,7 @@ class Parser {
 				if (!ASSIGNMENT_PREFIX.test(text)) break;
 				this.skipData(builder, ")");
 				literal = false;
+				splits = true;
 				continue;
 			}
 			if (ch === "<" || ch === ">") {
@@ -411,6 +417,7 @@ class Parser {
 				builder.nested.push(this.parseScript(")"));
 				literal = false;
 				bare += "\0";
+				field += UNKNOWN;
 				continue;
 			}
 			if (ch === "\\") {
@@ -419,6 +426,7 @@ class Parser {
 					continue;
 				}
 				text += this.src.charAt(this.i + 1);
+				field += this.src.charAt(this.i + 1);
 				bare += "\0";
 				this.i += 2;
 				continue;
@@ -427,6 +435,7 @@ class Parser {
 				const end = this.src.indexOf("'", this.i + 1);
 				if (end === -1) this.fail("unterminated `'`");
 				text += this.src.slice(this.i + 1, end);
+				field += this.src.slice(this.i + 1, end);
 				bare += "\0";
 				this.i = end + 1;
 				continue;
@@ -434,7 +443,9 @@ class Parser {
 			if (ch === '"') {
 				const quoted = this.readDoubleQuoted(builder);
 				text += quoted.text;
+				field += quoted.field;
 				literal &&= quoted.literal;
+				splits ||= quoted.splits;
 				bare += "\0";
 				continue;
 			}
@@ -443,46 +454,67 @@ class Parser {
 				text += expansion.text;
 				literal &&= expansion.literal;
 				bare += expansion.literal ? expansion.text : "\0";
+				if (expansion.literal) field += expansion.text;
+				else if (QUOTED_DOLLAR.test(expansion.text) && !expansion.splits) field += UNKNOWN;
+				else splits = true;
 				continue;
 			}
 			text += ch;
 			bare += ch;
+			field += ch;
 			this.i++;
 		}
-		if (GLOB.test(bare) || BRACE.test(bare)) literal = false;
-		return { text, raw: this.src.slice(start, this.i), literal };
+		if (GLOB.test(bare) || BRACE.test(bare)) {
+			literal = false;
+			splits = true;
+		}
+		return { text, raw: this.src.slice(start, this.i), literal, field: splits ? null : field };
 	}
 
-	private readDoubleQuoted(builder: Builder): { readonly text: string; readonly literal: boolean } {
+	private readDoubleQuoted(builder: Builder): {
+		readonly text: string;
+		readonly literal: boolean;
+		readonly field: string;
+		readonly splits: boolean;
+	} {
 		this.i++;
 		let text = "";
+		let field = "";
 		let literal = true;
+		let splits = false;
 		while (this.i < this.src.length) {
 			const ch = this.src.charAt(this.i);
 			if (ch === '"') {
 				this.i++;
-				return { text, literal };
+				return { text, literal, field, splits };
 			}
 			if (ch === "\\" && '$`"\\\n'.includes(this.src.charAt(this.i + 1))) {
-				if (this.src.charAt(this.i + 1) !== "\n") text += this.src.charAt(this.i + 1);
+				if (this.src.charAt(this.i + 1) !== "\n") {
+					text += this.src.charAt(this.i + 1);
+					field += this.src.charAt(this.i + 1);
+				}
 				this.i += 2;
 				continue;
 			}
 			if (ch === "$" || ch === "`") {
 				const expansion = ch === "$" ? this.readDollar(builder, true) : this.readBacktick(builder);
 				text += expansion.text;
+				field += expansion.literal ? expansion.text : UNKNOWN;
 				literal &&= expansion.literal;
+				splits ||= expansion.splits;
 				continue;
 			}
 			text += ch;
+			field += ch;
 			this.i++;
 		}
 		this.fail('unterminated `"`');
 	}
 
-	private readDollar(builder: Builder, inQuotes = false): { readonly text: string; readonly literal: boolean } {
+	private readDollar(builder: Builder, inQuotes = false): { readonly text: string; readonly literal: boolean; readonly splits: boolean } {
 		const start = this.i;
 		const next = this.src.charAt(this.i + 1);
+		let splits = false;
 		if (next === "(") {
 			if (this.src.charAt(this.i + 2) === "(") {
 				this.i++;
@@ -499,10 +531,11 @@ class Parser {
 			} else {
 				this.i += 2;
 				this.skipData(builder, "}", inQuotes);
+				if (this.src.slice(start, this.i).includes("@")) splits = true;
 			}
 		} else if (inQuotes && (next === "'" || next === '"')) {
 			this.i++;
-			return { text: "$", literal: true };
+			return { text: "$", literal: true, splits: false };
 		} else if (next === "'") {
 			this.i += 2;
 			while (this.i < this.src.length && this.src.charAt(this.i) !== "'") this.i += this.src.charAt(this.i) === "\\" ? 2 : 1;
@@ -510,20 +543,22 @@ class Parser {
 			this.i++;
 		} else if (next === '"') {
 			this.i++;
-			this.readDoubleQuoted(builder);
+			const quoted = this.readDoubleQuoted(builder);
+			splits = quoted.splits;
 		} else if (NAME_START.test(next)) {
 			this.i += 2;
 			while (NAME_CHAR.test(this.src.charAt(this.i))) this.i++;
 		} else if (next !== "" && SPECIAL_PARAMETER.test(next)) {
+			if (next === "@") splits = true;
 			this.i += 2;
 		} else {
 			this.i++;
-			return { text: "$", literal: true };
+			return { text: "$", literal: true, splits: false };
 		}
-		return { text: this.src.slice(start, this.i), literal: false };
+		return { text: this.src.slice(start, this.i), literal: false, splits };
 	}
 
-	private readBacktick(builder: Builder): { readonly text: string; readonly literal: boolean } {
+	private readBacktick(builder: Builder): { readonly text: string; readonly literal: boolean; readonly splits: boolean } {
 		const start = this.i;
 		this.i++;
 		let body = "";
@@ -532,7 +567,7 @@ class Parser {
 			if (ch === "`") {
 				this.i++;
 				builder.nested.push(parseNested(body));
-				return { text: this.src.slice(start, this.i), literal: false };
+				return { text: this.src.slice(start, this.i), literal: false, splits: false };
 			}
 			if (ch === "\\" && "`\\$".includes(this.src.charAt(this.i + 1))) {
 				body += this.src.charAt(this.i + 1);

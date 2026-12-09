@@ -285,3 +285,79 @@ describe("tool_call hook", () => {
 		expect(warnings).toHaveLength(1);
 	});
 });
+
+const PEPGENT_INSTALL = 'time PEPGENT_OMP_BIN="$(command -v omp)" bun unpacked/install.ts --home home --artifact "$ART"';
+
+describe("assignments after time and sudo", () => {
+	test.each([
+		PEPGENT_INSTALL,
+		'sudo PEPGENT_OMP_BIN="$(command -v omp)" bun unpacked/install.ts --home home --artifact "$ART"',
+		"time -p FOO=1 bun test",
+		"time FOO=$X bun test",
+		"sudo -u root FOO=1 BAR=2 bun test",
+		"sudo -E 'FOO=a b' bun test",
+		'sudo FOO="$X"/bin bun test',
+		"sudo -- FOO=1 bun test",
+	])("skips the assignment and allows %p", (command) => {
+		expect(ruleOf(command)).toBe("allow");
+	});
+
+	test.each([
+		"time FOO=1 rm -rf /tmp/x",
+		"sudo FOO=1 rm -rf /tmp/x",
+		"sudo A=1 B=2 rm -rf /tmp/x",
+		"sudo -u root FOO=1 rm -rf /tmp/x",
+		"sudo -nE FOO=1 rm -rf /tmp/x",
+		"sudo FOO=1 -u root rm -rf /tmp/x",
+		"sudo -- FOO=1 rm -rf /tmp/x",
+		'sudo FOO="$X" rm -rf /tmp/x',
+		"time -p FOO=1 rm -rf /tmp/x",
+		"time -f %e FOO=1 rm -rf /tmp/x",
+		"time FOO=$X rm -rf /tmp/x",
+		"time FOO=1 sudo BAR=2 rm -rf /tmp/x",
+		"sudo FOO=1 env BAR=2 unlink f",
+		"sudo FOO=1 sh -c 'rm -rf /tmp/x'",
+		"time FOO=1 bash -c 'rm -rf /tmp/x'",
+		"env -- FOO=1 rm -rf /tmp/x",
+	])("blocks the deletion after the assignment in %p", (command) => {
+		expect(ruleOf(command)).toBe("delete");
+	});
+
+	test.each([
+		"time FOO=1 $CMD",
+		"sudo FOO=1 $CMD x",
+		'sudo A=1 "$CMD" x',
+		"sudo FOO=$X ls",
+		"sudo FOO=$(printf 'a rm') x",
+		"sudo $NAME=1 ls",
+		'sudo FOO="$@"',
+		`sudo FOO="\${arr[@]}"`,
+		'sudo FOO=$"$@"',
+		`sudo FOO="\${!P_@}"`,
+		`sudo FOO="\${x:-$@}"`,
+	])("blocks %p as non-literal", (command) => {
+		expect(ruleOf(command)).toBe("nonLiteral");
+	});
+
+	test.each([
+		["env FOO=1 rm -rf /tmp/x", "delete"],
+		['env PEPGENT_OMP_BIN="$(command -v omp)" bun test', "allow"],
+		["time rm -rf /tmp/x", "delete"],
+		["sudo rm -rf /tmp/x", "delete"],
+		["time bun test", "allow"],
+		["sudo -V", "allow"],
+		["nohup rm -rf /tmp/x", "delete"],
+		["nice -n 5 rm -rf /tmp/x", "delete"],
+		["timeout 5 rm -rf /tmp/x", "delete"],
+		["nohup FOO=1 bun test", "allow"],
+		["timeout 5 FOO=1 bun test", "allow"],
+	])("keeps %p as %p", (command, rule) => {
+		expect(ruleOf(command)).toBe(rule);
+	});
+
+	test("lets a time-prefixed literal-script install command run through the tool_call hook", async () => {
+		const { handler } = loadHook(["bash", "delete"]);
+		expect(await handler({ toolName: "bash", input: { command: PEPGENT_INSTALL } })).toBeUndefined();
+		expect((await handler({ toolName: "bash", input: { command: "sudo FOO=1 rm -rf /tmp/x" } }))?.block).toBe(true);
+	});
+});

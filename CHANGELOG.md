@@ -26,6 +26,7 @@
 - `repo-rules` no longer walks the directory tree and synchronously re-reads `AGENTS.md`/`CLAUDE.md` on every tool result, which blocked the UI event loop; files are read asynchronously and re-read only when an asynchronous `stat` shows they changed, the `cwd` changed or the audience changed ([#571](https://github.com/oh-my-omp/omp-config/issues/571))
 - `delete-guard` no longer refuses interpreter calls whose literal inline script is followed by data arguments from expansions (such as `perl -0pi -e '…' "$D/file"`, `node -e '…' "$X"`); expansions before the script, inline code from an expansion, and deleting inline code stay blocked ([#567](https://github.com/oh-my-omp/omp-config/issues/567))
 - `delete-guard` now parses function definitions, `case … in`, `[[ … ]]` and `for ((…))` that follow a reserved word such as `{`, `then` or `do` (for example `{ run() { …; }; run; }`), instead of refusing them as ``unexpected `(` ``; deletions and non-literal commands inside them stay blocked ([#570](https://github.com/oh-my-omp/omp-config/issues/570))
+- `delete-guard` skips `NAME=value` words after `time` and `sudo` (also after `--`) instead of reading them as the command name, so `time FOO="$(…)" bun …` runs and `time FOO=1 rm …` / `sudo FOO=1 rm …` are blocked as deletions; a `sudo` assignment with an unquoted expansion that may split into the command name is blocked as non-literal ([#574](https://github.com/oh-my-omp/omp-config/issues/574))
 
 ## [2.1.5] - 2026-12-09
 

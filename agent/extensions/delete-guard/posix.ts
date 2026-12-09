@@ -37,13 +37,15 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 
 type Flags = ReadonlySet<string>;
 
+type Assignments = "none" | "any" | "oneField";
+
 type PrefixSpec = {
 	readonly values: Flags;
 	readonly flags: Flags;
 	readonly queries: Flags;
 	readonly nonLiteral: Flags;
 	readonly positional: number;
-	readonly assignments: boolean;
+	readonly assignments: Assignments;
 	readonly numeric: boolean;
 };
 
@@ -58,7 +60,7 @@ const spec = (fields: Partial<PrefixSpec>): PrefixSpec => ({
 	queries: HELP,
 	nonLiteral: NONE,
 	positional: 0,
-	assignments: false,
+	assignments: "none",
 	numeric: false,
 	...fields,
 });
@@ -116,6 +118,7 @@ const PREFIXES: ReadonlyMap<string, PrefixSpec> = new Map(
 				"--shell",
 			),
 			queries: set("-l", "-V", "-v", "-K", "-e", "--list", "--version", "--validate", "--remove-timestamp", "--edit", "--help"),
+			assignments: "oneField",
 		}),
 		doas: spec({ values: set("-u", "-C"), flags: set("-n", "-s", "-L"), queries: NONE }),
 		command: spec({ flags: set("-p"), queries: set("-v", "-V") }),
@@ -136,7 +139,7 @@ const PREFIXES: ReadonlyMap<string, PrefixSpec> = new Map(
 				"--list-signal-handling",
 			),
 			nonLiteral: set("-S", "--split-string"),
-			assignments: true,
+			assignments: "any",
 		}),
 		nice: spec({ values: set("-n", "--adjustment"), numeric: true }),
 		nohup: spec({}),
@@ -144,6 +147,7 @@ const PREFIXES: ReadonlyMap<string, PrefixSpec> = new Map(
 			values: set("-f", "-o", "--format", "--output"),
 			flags: set("-p", "-a", "-v", "-q", "--append", "--verbose", "--quiet", "--portability"),
 			queries: set("-V", "--help", "--version"),
+			assignments: "any",
 		}),
 		timeout: spec({
 			values: set("-s", "-k", "--signal", "--kill-after"),
@@ -211,21 +215,42 @@ function classifyScriptWord(ctx: Context, word: Word, what: string): Verdict {
 	return classifyNested(word.text, ctx.depth + 1, ctx.fragment);
 }
 
+function skipsAssignment(assignments: Assignments, word: Word): boolean {
+	switch (assignments) {
+		case "none":
+			return false;
+		case "any":
+			return ASSIGNMENT.test(word.text) || (word.literal && word.text === "-");
+		case "oneField":
+			return word.field !== null && ASSIGNMENT.test(word.field);
+		default:
+			return absurd(assignments);
+	}
+}
+
 function resolvePrefix(ctx: Context, words: readonly Word[], start: number, prefix: PrefixSpec, budget: number): Verdict {
 	let j = start;
+	let options = true;
 	while (j < words.length) {
 		const word = words[j];
 		if (word === undefined) break;
 		const text = word.text;
-		if (word.literal && text === "--") {
-			j++;
-			break;
-		}
-		if (prefix.assignments && (ASSIGNMENT.test(text) || (word.literal && text === "-"))) {
+		if (options && word.literal && text === "--") {
+			options = false;
 			j++;
 			continue;
 		}
-		if (!text.startsWith("-") || text === "-") break;
+		if (skipsAssignment(prefix.assignments, word)) {
+			j++;
+			continue;
+		}
+		if (prefix.assignments === "oneField" && word.field === null && ASSIGNMENT.test(text))
+			return block(
+				"nonLiteral",
+				ctx.fragment,
+				`the assignment \`${word.raw}\` has an expansion that may split into multiple arguments, so it may produce the command name`,
+			);
+		if (!options || !text.startsWith("-") || text === "-") break;
 		if (!word.literal)
 			return block("nonLiteral", ctx.fragment, `the option \`${word.raw}\` comes from an expansion, so the command it runs is unknown`);
 		if (prefix.numeric && /^-\d+$/.test(text)) {
@@ -384,7 +409,8 @@ function resolveAlias(ctx: Context, words: readonly Word[], start: number): Verd
 	for (const word of words.slice(start)) {
 		const equals = word.text.indexOf("=");
 		if (equals <= 0) continue;
-		const body: Word = { text: word.text.slice(equals + 1), raw: word.raw, literal: word.literal };
+		const text = word.text.slice(equals + 1);
+		const body: Word = { text, raw: word.raw, literal: word.literal, field: word.literal ? text : null };
 		const verdict = classifyScriptWord(ctx, body, "alias body");
 		if (verdict.kind === "block") return verdict;
 	}
@@ -433,7 +459,7 @@ function resolveHash(ctx: Context, words: readonly Word[], start: number): Verdi
 		const p = word.text.indexOf("p");
 		if (p === -1) continue;
 		const attached = word.text.slice(p + 1);
-		const path: Word | undefined = attached.length > 0 ? { text: attached, raw: word.raw, literal: true } : words[j + 1];
+		const path: Word | undefined = attached.length > 0 ? { text: attached, raw: word.raw, literal: true, field: attached } : words[j + 1];
 		if (path === undefined) return ALLOW;
 		if (!path.literal)
 			return block("nonLiteral", ctx.fragment, `\`hash -p\` maps a name to \`${path.raw}\`, which comes from an expansion`);
@@ -528,7 +554,12 @@ function walkScript(script: Script, depth: number): Verdict {
 
 export function classifyPosixArgv(words: readonly ArgvWord[], depth: number): Verdict {
 	const fragment = words.map((word) => (word.literal ? word.text : "<expr>")).join(" ");
-	const argv: Word[] = words.map((word) => ({ text: word.text, raw: word.literal ? word.text : "<expr>", literal: word.literal }));
+	const argv: Word[] = words.map((word) => ({
+		text: word.text,
+		raw: word.literal ? word.text : "<expr>",
+		literal: word.literal,
+		field: word.literal ? word.text : null,
+	}));
 	return resolveCommand({ depth, stdin: null, fragment }, argv, 0);
 }
 
