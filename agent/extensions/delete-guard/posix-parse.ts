@@ -94,6 +94,11 @@ const RESERVED_OPENERS: ReadonlySet<string> = new Set(["!", "if", "then", "elif"
 
 const isReservedOpener = (word: Word): boolean => word.literal && RESERVED_OPENERS.has(word.text);
 
+function afterOpeners(words: readonly Word[]): readonly Word[] {
+	const start = words.findIndex((word) => !isReservedOpener(word));
+	return start === -1 ? [] : words.slice(start);
+}
+
 class Parser {
 	i = 0;
 	private readonly pending: PendingDoc[] = [];
@@ -222,8 +227,10 @@ class Parser {
 	private openParen(state: ScriptState): void {
 		const before = state.command;
 		if (before !== null && !before.words.every(isReservedOpener)) {
-			if (before.words[0]?.text === "for" && this.src.charAt(this.i + 1) === "(") {
+			const words = afterOpeners(before.words);
+			if (words.length === 1 && words[0]?.raw === "for" && this.src.charAt(this.i + 1) === "(") {
 				this.skipArithmetic(state.builder, 2);
+				state.command = null;
 				return;
 			}
 			if (!this.isFunctionHeader(before)) this.fail("unexpected `(`");
@@ -263,12 +270,13 @@ class Parser {
 		const word = this.readWord(state.builder);
 		target.words.push(word);
 		if (word.literal && word.text === "{" && target.words.every(isReservedOpener)) state.braces++;
-		if (target.words.length === 1 && word.literal && word.text === "[[") {
+		const words = afterOpeners(target.words);
+		if (words.length === 1 && word.raw === "[[") {
 			this.skipDoubleBracket(state.builder);
 			return;
 		}
-		const [first, second, third] = target.words;
-		if (target.words.length === 3 && first?.text === "case" && third?.literal && third.text === "in" && second !== undefined) {
+		const [first, second, third] = words;
+		if (words.length === 3 && first?.text === "case" && third?.literal && third.text === "in" && second !== undefined) {
 			state.command = null;
 			state.cases.push("pattern");
 			return;
@@ -280,7 +288,8 @@ class Parser {
 	}
 
 	private isFunctionHeader(command: CommandBuilder): boolean {
-		return command.words.length === 1 || (command.words.length === 2 && command.words[0]?.text === "function");
+		const words = afterOpeners(command.words);
+		return words.length === 1 || (words.length === 2 && words[0]?.text === "function");
 	}
 
 	private readCasePattern(builder: Builder): boolean {
