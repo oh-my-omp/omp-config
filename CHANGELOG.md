@@ -20,6 +20,7 @@
 - `tool-policy-nag` form lane spends at most one nag and one UI warning per assistant turn, so parallel violating `bash` calls of one turn no longer use up several of the `maxNags` reminders before the model has seen the first; their hits still count ([#563](https://github.com/oh-my-omp/omp-config/issues/563))
 - The `delete` tool no longer hangs a session or `proc://<id>/kill` when `/usr/bin/trash` or `powershell.exe` stops responding: the trash command runs with stdin closed, is killed when the call is cancelled or after 60 s, and a cancelled call starts no further path ([#568](https://github.com/oh-my-omp/omp-config/issues/568))
 - `tool-topics` no longer injects `help://read/failures` when a `read` JSON query (`?q=` or `query=`) fails with `Failed to execute JSON query:`, so a later missing path or other `read` failure in the same session still receives that topic ([#583](https://github.com/oh-my-omp/omp-config/issues/583))
+- `tool-topics` no longer injects `help://read/ssh` when a `bash` or `eval` call writes a remote file through `ssh` with `cat >`, `cat >>` or `cat <<`, so that topic's one delivery per session is kept for the first remote read ([#582](https://github.com/oh-my-omp/omp-config/issues/582))
 
 ## [2.1.5] - 2026-12-09
 
