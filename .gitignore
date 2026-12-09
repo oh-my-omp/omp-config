@@ -27,3 +27,6 @@ node_modules/
 
 # Machine-local rule for this user's Windows test VMs
 .omp/RULES.md
+
+# Machine-local Ryugi artifact state
+.ryugi/
