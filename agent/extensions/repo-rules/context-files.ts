@@ -23,10 +23,20 @@ export interface DeliveredContextFile {
 	readonly content: string;
 }
 
-interface FoundFile {
+interface Candidate {
 	readonly file: string;
 	readonly depth: number;
-	readonly raw: string;
+	readonly slot: number;
+}
+
+type Stamp = { readonly kind: "file"; readonly signature: string } | { readonly kind: "none" };
+
+export interface ContextFileSnapshot {
+	readonly scope: ContextFileScope;
+	readonly audience: Audience;
+	readonly candidates: readonly Candidate[];
+	readonly stamps: readonly Stamp[];
+	readonly files: readonly DeliveredContextFile[];
 }
 
 export async function contextFileScope(cwd: string): Promise<ContextFileScope> {
@@ -38,11 +48,26 @@ export async function contextFileScope(cwd: string): Promise<ContextFileScope> {
 	return { cwd: path.resolve(cwd), home: path.resolve(os.homedir()), repoRoot: repoRoot === null ? null : path.resolve(repoRoot), claimed };
 }
 
-function readNonEmpty(file: string): string | null {
+async function stampOf(file: string): Promise<Stamp> {
+	try {
+		const stats = await fs.promises.stat(file);
+		return stats.isFile()
+			? { kind: "file", signature: `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}:${stats.ctimeMs}` }
+			: { kind: "none" };
+	} catch {
+		return { kind: "none" };
+	}
+}
+
+function sameStamp(left: Stamp, right: Stamp | undefined): boolean {
+	return left.kind === "file" ? right?.kind === "file" && right.signature === left.signature : right?.kind === "none";
+}
+
+async function readNonEmpty(file: string): Promise<string | null> {
 	try {
 		// A FIFO or socket would block a read.
-		if (fs.statSync(file, { throwIfNoEntry: false })?.isFile() !== true) return null;
-		const content = fs.readFileSync(file, "utf8");
+		if (!(await fs.promises.stat(file)).isFile()) return null;
+		const content = await fs.promises.readFile(file, "utf8");
 		return content === "" ? null : content;
 	} catch {
 		return null;
@@ -91,22 +116,38 @@ function displayPath(scope: ContextFileScope, file: string): string {
 	return file;
 }
 
-export async function loadContextFiles(scope: ContextFileScope, audience: Audience): Promise<DeliveredContextFile[]> {
-	const names = STANDALONE_NAMES.filter((name) => audience === "main" || name !== "AGENTS.md");
-	const bySlot = new Map<number, FoundFile>();
-	for (const name of names) {
+function candidatesFor(scope: ContextFileScope, audience: Audience): Candidate[] {
+	const candidates: Candidate[] = [];
+	for (const name of STANDALONE_NAMES.filter((name) => audience === "main" || name !== "AGENTS.md")) {
 		walk(scope, name, (file, depth) => {
 			const slot = Math.max(0, depth);
-			if (scope.claimed.has(slot) || bySlot.has(slot)) return;
-			const raw = readNonEmpty(file);
-			if (raw !== null) bySlot.set(slot, { file, depth, raw });
+			if (!scope.claimed.has(slot)) candidates.push({ file, depth, slot });
 		});
 	}
-	const ordered = [...bySlot.values()].sort((a, b) => b.depth - a.depth);
-	return await Promise.all(
-		ordered.map(async (found) => ({
-			displayPath: displayPath(scope, found.file),
-			content: await expandAtImports(found.raw, found.file, { home: scope.home }),
+	return candidates;
+}
+
+export async function loadContextFiles(
+	scope: ContextFileScope,
+	audience: Audience,
+	previous: ContextFileSnapshot | undefined,
+): Promise<ContextFileSnapshot> {
+	const reuse = previous !== undefined && previous.scope === scope && previous.audience === audience;
+	const candidates = reuse ? previous.candidates : candidatesFor(scope, audience);
+	const stamps = await Promise.all(candidates.map((candidate) => stampOf(candidate.file)));
+	if (reuse && stamps.every((stamp, i) => sameStamp(stamp, previous.stamps[i]))) return previous;
+	const raws = await Promise.all(candidates.map((candidate, i) => (stamps[i]?.kind === "file" ? readNonEmpty(candidate.file) : null)));
+	const bySlot = new Map<number, { readonly candidate: Candidate; readonly raw: string }>();
+	for (const [i, candidate] of candidates.entries()) {
+		const raw = raws[i];
+		if (raw !== null && raw !== undefined && !bySlot.has(candidate.slot)) bySlot.set(candidate.slot, { candidate, raw });
+	}
+	const ordered = [...bySlot.values()].sort((a, b) => b.candidate.depth - a.candidate.depth);
+	const files = await Promise.all(
+		ordered.map(async ({ candidate, raw }) => ({
+			displayPath: displayPath(scope, candidate.file),
+			content: await expandAtImports(raw, candidate.file, { home: scope.home }),
 		})),
 	);
+	return { scope, audience, candidates, stamps, files };
 }
