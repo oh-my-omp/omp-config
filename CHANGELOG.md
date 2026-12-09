@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Disabled the task completion probe for interactive subagents so running direct subagents no longer receive completion-probe requests that rewrote their prompt cache
+
 ### Fixed
 
 - Fixed task tool surface advertising fork_task guidance, eval tools input, and task/steps inputs regardless of the session's active tools
