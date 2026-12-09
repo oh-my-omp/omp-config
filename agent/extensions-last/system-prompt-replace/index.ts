@@ -2,7 +2,7 @@
 // file in `extensions/` would load it with the native batch, and the config
 // entry would be dropped as a duplicate path.
 
-import { readFileSync } from "node:fs";
+import * as fs from "node:fs";
 import { resolveDelegationBias } from "@oh-my-pi/pi-catalog/compat/delegation";
 import { type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../../extensions/_shared/errors.ts";
@@ -128,13 +128,22 @@ function parseRule(value: unknown, path: string, index: number): Parse<Rule> {
 	};
 }
 
-function parseRuleFile(path: string): Parse<readonly Rule[]> {
+interface ParsedFile {
+	readonly signature: string;
+	readonly parsed: Parse<readonly Rule[]>;
+}
+
+function unreadable(error: unknown): Parse<readonly Rule[]> {
+	const detail = errorText(error);
+	return { kind: "invalid", reason: tr(`unreadable or not YAML: ${detail}`, `无法读取或不是 YAML：${detail}`) };
+}
+
+function parseRuleText(text: string, path: string): Parse<readonly Rule[]> {
 	let data: unknown;
 	try {
-		data = Bun.YAML.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
+		data = Bun.YAML.parse(text.replace(/^\uFEFF/, ""));
 	} catch (error) {
-		const detail = errorText(error);
-		return { kind: "invalid", reason: tr(`unreadable or not YAML: ${detail}`, `无法读取或不是 YAML：${detail}`) };
+		return unreadable(error);
 	}
 	if (!Array.isArray(data))
 		return { kind: "invalid", reason: tr("the file must be a YAML sequence of rules", "文件必须是规则组成的 YAML 序列") };
@@ -145,6 +154,28 @@ function parseRuleFile(path: string): Parse<readonly Rule[]> {
 		rules.push(rule.value);
 	}
 	return { kind: "ok", value: rules };
+}
+
+async function loadRuleFile(path: string, parsedFiles: Map<string, ParsedFile>): Promise<Parse<readonly Rule[]>> {
+	let signature: string;
+	try {
+		const stats = await fs.promises.stat(path);
+		signature = `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}:${stats.ctimeMs}`;
+	} catch (error) {
+		parsedFiles.delete(path);
+		return unreadable(error);
+	}
+	const cached = parsedFiles.get(path);
+	if (cached?.signature === signature) return cached.parsed;
+	let parsed: Parse<readonly Rule[]>;
+	try {
+		parsed = parseRuleText(await fs.promises.readFile(path, "utf8"), path);
+	} catch (error) {
+		parsedFiles.delete(path);
+		return unreadable(error);
+	}
+	parsedFiles.set(path, { signature, parsed });
+	return parsed;
 }
 
 function warn(pi: ExtensionAPI, ctx: ExtensionContext, key: string, english: string, chinese: string): void {
@@ -345,16 +376,22 @@ function renderEdit(edit: Edit): string {
 		: `${passage}reads instead\n<replacement>\n${edit.replacement}\n</replacement>`;
 }
 
-function applyRules(
+async function applyRules(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	systemPrompt: readonly string[],
-): { readonly blocks: readonly string[]; readonly edits: readonly Edit[] } {
+	parsedFiles: Map<string, ParsedFile>,
+): Promise<{ readonly blocks: readonly string[]; readonly edits: readonly Edit[] }> {
 	let blocks = systemPrompt;
 	const edits: Edit[] = [];
 	const delegation = ctx.model === undefined ? undefined : resolveDelegationBias(ctx.model);
-	for (const path of discoverSpecFiles(FILE_PATTERN, import.meta.dir, ctx.cwd)) {
-		const parsed = parseRuleFile(path);
+	const files = await Promise.all(
+		discoverSpecFiles(FILE_PATTERN, import.meta.dir, ctx.cwd).map(async (path) => ({
+			path,
+			parsed: await loadRuleFile(path, parsedFiles),
+		})),
+	);
+	for (const { path, parsed } of files) {
 		if (parsed.kind === "invalid") {
 			warn(
 				pi,
@@ -391,33 +428,63 @@ function editsDelta(edits: readonly Edit[]): Delta {
 	return { kind: "text", body };
 }
 
+type Evaluation =
+	| { readonly kind: "rewritten"; readonly blocks: readonly string[] }
+	| { readonly kind: "delivered"; readonly prompt: readonly string[]; readonly edits: readonly Edit[] };
+
+function samePrompt(left: readonly string[], right: readonly string[]): boolean {
+	return left.length === right.length && left.every((block, index) => block === right[index]);
+}
+
 export default function systemPromptReplace(pi: ExtensionAPI): void {
 	const deltas = createDeltaStream("omp-config/system-prompt-replace");
-	let edited: readonly string[] | undefined;
+	const parsedFiles = new Map<string, ParsedFile>();
+	let evaluation: Evaluation | undefined;
 	pi.on("turn_start", () => {
 		deltas.turnStarted();
 	});
-	pi.on("before_agent_start", (event, ctx) => {
+	pi.on("before_agent_start", async (event, ctx) => {
 		if (event.reason === "revive") return;
-		edited = undefined;
+		evaluation = undefined;
 		try {
-			const { blocks, edits } = applyRules(pi, ctx, event.systemPrompt);
+			const { blocks, edits } = await applyRules(pi, ctx, event.systemPrompt, parsedFiles);
 			const retraction = deltas.atPrompt(ctx, { kind: "none" });
-			if (edits.length === 0) return retraction;
-			edited = blocks;
+			if (edits.length === 0) {
+				evaluation = { kind: "delivered", prompt: [...event.systemPrompt], edits };
+				return retraction;
+			}
+			evaluation = { kind: "rewritten", blocks };
 			// CACHE-PREFIX-EXEMPT(system-prompt): applies the REPLACE-SYSTEM rule files to the host prompt, giving the same blocks every turn until a rule file changes
 			return { systemPrompt: [...blocks], ...retraction };
 		} catch (error) {
 			pi.logger.warn("system-prompt-replace: cannot deliver edits", { error: errorText(error) });
 		}
 	});
-	pi.on("tool_result", (_event, ctx) => {
+	pi.on("tool_result", async (_event, ctx) => {
 		const systemPrompt = ctx.getSystemPrompt();
-		if (edited !== undefined && edited.length === systemPrompt.length && edited.every((block, index) => block === systemPrompt[index])) {
-			return;
+		let cachedEdits: readonly Edit[] | undefined;
+		if (evaluation !== undefined) {
+			switch (evaluation.kind) {
+				case "rewritten":
+					if (samePrompt(evaluation.blocks, systemPrompt)) return;
+					break;
+				case "delivered":
+					if (samePrompt(evaluation.prompt, systemPrompt)) cachedEdits = evaluation.edits;
+					break;
+				default: {
+					const unreachable: never = evaluation;
+					return unreachable;
+				}
+			}
 		}
 		try {
-			return deltas.afterTools(ctx, editsDelta(applyRules(pi, ctx, systemPrompt).edits));
+			let edits: readonly Edit[];
+			if (cachedEdits !== undefined) edits = cachedEdits;
+			else {
+				edits = (await applyRules(pi, ctx, systemPrompt, parsedFiles)).edits;
+				evaluation = { kind: "delivered", prompt: [...systemPrompt], edits };
+			}
+			return deltas.afterTools(ctx, editsDelta(edits));
 		} catch (error) {
 			pi.logger.warn("system-prompt-replace: cannot deliver edits", { error: errorText(error) });
 		}

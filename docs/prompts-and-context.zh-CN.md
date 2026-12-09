@@ -27,7 +27,7 @@ OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把�
 
 `before_agent_start` 处理器按扩展加载顺序串行执行：native 发现（`~/.omp/agent/extensions/` 与 `settings.json` 模块）→ hooks → 插件扩展 → `-e` 路径 → `config.yml` `extensions` → OMP 内置 inline 扩展。把该扩展放在 `extensions/` 之外的 `extensions-last/` 并排在 `extensions` 列表末项，可使它在两种模式下都在所有按路径加载的扩展之后运行，它的增量在一条 prompt 的消息中排在这些扩展的增量之后（详见 [`agent/extensions-last/README.zh-CN.md`](../agent/extensions-last/README.zh-CN.md)）。
 
-每条 prompt 时与每次工具调用之后（主会话与每个子代理各按自身匹配），扩展读取同目录下的全部 `REPLACE-SYSTEM-<label>.yml`（仓库自带与本机自建文件放在同一目录），以及从会话 cwd 向上至 git 根或家目录先到者（含）每层目录及其 `.omp/` 中的同名模式文件（向上未遇边界即达文件系统根时只扫 `cwd`）；`config.yml` 的 `inlineToolDescriptors: "on"` 把工具说明内联渲染进 system prompt，规则才能匹配到其中的句子。一个文件是一个由规则组成的 YAML 序列：
+每条 prompt 时，以及工具调用后 system prompt 与上次匹配时不同时（主会话与每个子代理各按自身匹配），扩展用同目录下的全部 `REPLACE-SYSTEM-<label>.yml`（仓库自带与本机自建文件放在同一目录），以及从会话 cwd 向上至 git 根或家目录先到者（含）每层目录及其 `.omp/` 中的同名模式文件（向上未遇边界即达文件系统根时只扫 `cwd`）中的规则匹配；文件只在异步 `stat` 显示变化时重新读取解析，修改、新增或删除的文件从下一条 prompt 起生效；`config.yml` 的 `inlineToolDescriptors: "on"` 把工具说明内联渲染进 system prompt，规则才能匹配到其中的句子。一个文件是一个由规则组成的 YAML 序列：
 
 ```yaml
 - literal: "原文"
