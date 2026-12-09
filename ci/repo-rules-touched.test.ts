@@ -38,7 +38,7 @@ describe("repo-rules touchedFiles", () => {
 				],
 			},
 		);
-		expect(touchedFiles(event, "/repo")).toEqual(["/repo/src/created.ts", "/repo/src/edited.ts"]);
+		expect(touchedFiles(event, "/repo", "/session/local")).toEqual(["/repo/src/created.ts", "/repo/src/edited.ts"]);
 	});
 
 	test("collects files touched by executed bash toolCommands and ignores help or failed dispatches", () => {
@@ -68,7 +68,12 @@ describe("repo-rules touchedFiles", () => {
 				],
 			},
 		);
-		expect(touchedFiles(event, "/repo")).toEqual(["/repo/src/a.ts", "/repo/src/b.ts", "/repo/src/c.ts", "/repo/src/old-c.ts"]);
+		expect(touchedFiles(event, "/repo", "/session/local")).toEqual([
+			"/repo/src/a.ts",
+			"/repo/src/b.ts",
+			"/repo/src/c.ts",
+			"/repo/src/old-c.ts",
+		]);
 	});
 
 	test("deduplicates native details.changes with single-file bash reads", () => {
@@ -87,7 +92,7 @@ describe("repo-rules touchedFiles", () => {
 				],
 			},
 		);
-		expect(touchedFiles(event, "/repo")).toEqual(["/repo/src/a.ts"]);
+		expect(touchedFiles(event, "/repo", "/session/local")).toEqual(["/repo/src/a.ts"]);
 	});
 
 	test("collects files changed by eval cells from native details.changes", () => {
@@ -120,7 +125,7 @@ describe("repo-rules touchedFiles", () => {
 				],
 			},
 		);
-		expect(touchedFiles(event, "/repo")).toEqual(["/repo/src/gen.py", "/repo/src/mod.py"]);
+		expect(touchedFiles(event, "/repo", "/session/local")).toEqual(["/repo/src/gen.py", "/repo/src/mod.py"]);
 	});
 
 	test("returns empty for failed tool results even when details.changes is present", () => {
@@ -140,6 +145,6 @@ describe("repo-rules touchedFiles", () => {
 			},
 			true,
 		);
-		expect(touchedFiles(event, "/repo")).toEqual([]);
+		expect(touchedFiles(event, "/repo", "/session/local")).toEqual([]);
 	});
 });

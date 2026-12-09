@@ -1,3 +1,4 @@
+import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { type BashToolInput, type ToolResultEvent, type WriteToolInput, z, type zod } from "@oh-my-pi/pi-coding-agent";
@@ -15,7 +16,11 @@ function resultOf<N extends BuiltinToolName>(event: ToolResultEvent, toolName: N
 	return event.toolName === toolName;
 }
 
-export function touchedFiles(event: ToolResultEvent, cwd: string): string[] {
+export function touchedFiles(event: ToolResultEvent, cwd: string, localRoot: string): string[] {
+	return collectedFiles(event, cwd).filter((file) => !isInside(localRoot, file));
+}
+
+function collectedFiles(event: ToolResultEvent, cwd: string): string[] {
 	if (event.isError) return [];
 	if (resultOf(event, "read")) return readFiles(event.details);
 	if (resultOf(event, "write")) {
@@ -30,9 +35,31 @@ export function touchedFiles(event: ToolResultEvent, cwd: string): string[] {
 	return [];
 }
 
+function realpathOr(file: string): string {
+	try {
+		return fs.realpathSync(file);
+	} catch {
+		return file;
+	}
+}
+
+function lexicalInside(dir: string, file: string): boolean {
+	const relative = path.relative(dir, file);
+	return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function isInside(dir: string, file: string): boolean {
+	if (lexicalInside(dir, file)) return true;
+	const realDir = realpathOr(dir);
+	const realFile = realpathOr(file);
+	if (realDir === dir && realFile === file) return false;
+	return lexicalInside(realDir, realFile);
+}
+
 function readFiles(details: BuiltinResult<"read">["details"]): string[] {
 	if (details === undefined || details.isDirectory === true) return [];
 	const { resolvedPath, meta, displayReadTargetLinks } = details;
+	if (meta?.source?.type === "internal") return [];
 	if (displayReadTargetLinks !== undefined) return displayReadTargetLinks.filter((link): link is string => link !== null);
 	if (resolvedPath !== undefined) return [resolvedPath];
 	const source = meta?.source;
@@ -63,6 +90,7 @@ function readFilesFromUnknown(details: unknown): string[] {
 	const parsed = readDetailsSchema.safeParse(details);
 	if (!parsed.success || parsed.data.isDirectory === true) return [];
 	const { resolvedPath, meta, displayReadTargetLinks } = parsed.data;
+	if (meta?.source?.type === "internal") return [];
 	if (displayReadTargetLinks !== undefined) return displayReadTargetLinks.filter((link): link is string => link !== null);
 	if (resolvedPath !== undefined) return [resolvedPath];
 	const source = meta?.source;
@@ -77,7 +105,7 @@ const writeDetailsSchema: zod.ZodLikeSchema<Pick<WriteToolDetails, "resolvedPath
 function writeFiles(input: unknown, details: unknown): string[] {
 	const target = writeInputSchema.safeParse(input);
 	if (!target.success) return [];
-	if (isNonLocalUri(target.data.path)) return [];
+	if (isUri(target.data.path)) return [];
 	const parsed = writeDetailsSchema.safeParse(details);
 	const resolvedPath = parsed.success ? parsed.data.resolvedPath : undefined;
 	return resolvedPath === undefined ? [] : [resolvedPath];
@@ -89,14 +117,14 @@ function editFiles(details: BuiltinResult<"edit">["details"]): string[] {
 	return files.flatMap((file) => [file.path, file.sourcePath].filter((value): value is string => value !== undefined));
 }
 
-function isNonLocalUri(value: string): boolean {
-	return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) && !value.startsWith("local://");
+function isUri(value: string): boolean {
+	return /^[a-z][a-z0-9+.-]*:\/\//i.test(value);
 }
 
 function normalizePaths(candidates: readonly string[], cwd: string): string[] {
 	const result = new Set<string>();
 	for (const candidate of candidates) {
-		if (candidate === "" || isNonLocalUri(candidate)) continue;
+		if (candidate === "" || isUri(candidate)) continue;
 		result.add(path.resolve(cwd, expandHome(candidate)));
 	}
 	return [...result];
@@ -140,7 +168,7 @@ function bashFiles(input: unknown, details: unknown, sessionCwd: string): string
 			const written = parsed.data.command;
 			const hoisted = cwd === undefined ? written : (extractLeadingCdTarget(written)?.rest ?? written);
 			const file = singleFileRead(command ?? hoisted);
-			if (file !== null) collected.push(path.resolve(dir, file));
+			if (file !== null && !isUri(file)) collected.push(path.resolve(dir, file));
 		}
 	}
 	return normalizePaths(collected, sessionCwd);
