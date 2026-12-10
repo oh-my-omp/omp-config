@@ -1,72 +1,72 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentToolResult } from "@oh-my-pi/pi-agent-core";
-import type { ExecResult, ExtensionAPI, ExtensionContext, ToolDefinition } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import { ExtensionRuntime, loadExtensionFromFactory } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/loader";
+import type { ExtensionRuntime as RuntimeActions } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
 import { InteractiveMode } from "@oh-my-pi/pi-coding-agent/modes/interactive-mode";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
-import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import type { WtCard } from "../agent/extensions/wt-tool/card.ts";
 import wtTool from "../agent/extensions/wt-tool/index.ts";
+import { inertTimer, loggerOf, MAIN_AGENT, sessionManagerOf, uiContext } from "./host-fixtures.ts";
+import { execIn, git, jobSnapshot, sessionHandle, sessionModesOf } from "./wt-test-host.ts";
 
-type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
-type Sent = { readonly customType: string; readonly content: string; readonly details: unknown };
+type Sent = Exclude<Parameters<ExtensionAPI["sendMessage"]>[0], string>;
+type Scene = { readonly root: string; readonly mainDir: string; readonly worktree: string; readonly registered: string[] };
 
 const WAITING = "wt_remove: waiting for in-memory sessions working in the worktree";
+const TEST_TIMEOUT_MS = 30_000;
 
-let root: string;
-let mainDir: string;
-let worktree: string;
-let registered: string[];
-
-function git(cwd: string, ...args: string[]): string {
-	const run = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-	if (run.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr.toString()}`);
-	return run.stdout.toString();
-}
-
-beforeEach(() => {
-	root = realpathSync(mkdtempSync("/tmp/omp-wt-remove-helpers-"));
-	mainDir = join(root, "main");
-	worktree = join(root, "wt");
+function createScene(): Scene {
+	const root = realpathSync(mkdtempSync("/tmp/omp-wt-remove-helpers-"));
+	const mainDir = join(root, "main");
+	const worktree = join(root, "wt");
 	Bun.spawnSync(["mkdir", "-p", mainDir]);
 	git(mainDir, "init", "-q", "-b", "main");
 	git(mainDir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base");
 	git(mainDir, "worktree", "add", "-q", "-b", "feature", worktree);
-	registered = [];
-});
-
-afterEach(() => {
-	for (const id of registered) AgentRegistry.global().unregister(id);
-	rmSync(root, { recursive: true, force: true });
-});
-
-function helperSession(id: string, cwd: string | null): void {
-	// SAFETY: wt-tool reads only sessionManager.getCwd of a registered session.
-	const session = cwd === null ? null : ({ sessionManager: { getCwd: () => cwd } } as unknown as AgentSessionHandle);
-	AgentRegistry.global().register({ id, displayName: id, kind: "sub", session, sessionFile: null, status: "running" });
-	registered.push(id);
+	return { root, mainDir, worktree, registered: [] };
 }
 
-function host() {
-	const handlers = new Map<string, Handler[]>();
-	const tools = new Map<string, ToolDefinition>();
+function disposeScene(scene: Scene): void {
+	for (const id of scene.registered) AgentRegistry.global().unregister(id);
+	rmSync(scene.root, { recursive: true, force: true });
+}
+
+function scenario(name: string, body: (scene: Scene) => Promise<void>, concurrency: "concurrent" | "exclusive"): void {
+	const run = async (): Promise<void> => {
+		const scene = createScene();
+		try {
+			await body(scene);
+		} finally {
+			disposeScene(scene);
+		}
+	};
+	if (concurrency === "concurrent") test.concurrent(name, run, TEST_TIMEOUT_MS);
+	else test(name, run, TEST_TIMEOUT_MS);
+}
+
+function helperSession(scene: Scene, id: string, cwd: string | null): void {
+	const session = cwd === null ? null : sessionHandle({ sessionManager: sessionManagerOf(cwd) });
+	AgentRegistry.global().register({ id, displayName: id, kind: "sub", session, sessionFile: null, status: "running" });
+	scene.registered.push(id);
+}
+
+async function host(scene: Scene) {
 	const logged: string[] = [];
 	const sent: Sent[] = [];
 	const { promise: outcome, resolve } = Promise.withResolvers<Sent>();
 	const { promise: waiting, resolve: startWaiting } = Promise.withResolvers<unknown>();
-	const sessionManager = {
-		cwd: worktree,
-		sessionId: "main-session",
-		getCwd() {
-			return this.cwd;
-		},
-		getSessionId() {
-			return this.sessionId;
-		},
+	const session = { cwd: scene.worktree, sessionId: "main-session" };
+	const sessionManager = sessionManagerOf(scene.worktree, {
+		getCwd: () => session.cwd,
+		getSessionId: () => session.sessionId,
 		getSessionFile: () => undefined,
-	};
-	const mode = Object.create(InteractiveMode.prototype);
+	});
+	const mode: InteractiveMode = Object.create(InteractiveMode.prototype);
 	Object.defineProperties(mode, {
 		sessionManager: { value: sessionManager },
 		collabGuest: { value: false },
@@ -77,146 +77,178 @@ function host() {
 		present: { value: () => {}, writable: true, configurable: true },
 		handleMoveCommand: {
 			value: async (target: string) => {
-				sessionManager.cwd = target;
+				session.cwd = target;
 			},
 		},
 	});
-	const log = (message: string, details?: unknown): void => {
+	const log = (message: string, details?: Record<string, unknown>): void => {
 		logged.push(message);
 		if (message === WAITING) startWaiting(details);
 	};
-	// SAFETY: wt-tool registers through on, registerTool and registerMessageRenderer, runs git through exec, and reports through sendMessage and logger.
-	const pi = {
-		on: (event: string, handler: Handler) => handlers.set(event, [...(handlers.get(event) ?? []), handler]),
-		registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
-		registerMessageRenderer: () => {},
-		exec: async (command: string, args: string[], options?: { cwd?: string }): Promise<ExecResult> => {
-			const run = Bun.spawnSync([command, ...args], { cwd: options?.cwd, stdout: "pipe", stderr: "pipe" });
-			return { stdout: run.stdout.toString(), stderr: run.stderr.toString(), code: run.exitCode ?? 1, killed: false };
+	const runtime: RuntimeActions = new ExtensionRuntime();
+	runtime.sendMessage = (message) => {
+		if (typeof message === "string") throw new Error("expected a structured worktree outcome");
+		sent.push(message);
+		resolve(message);
+	};
+	const extension = await loadExtensionFromFactory(
+		(api) => {
+			api.exec = (command, args, options) => execIn(command, args, options?.cwd);
+			api.logger = loggerOf({ info: log, warn: log });
+			wtTool(api);
 		},
-		sendMessage: (message: Sent) => {
-			sent.push(message);
-			resolve(message);
-		},
-		logger: { info: log, warn: log },
-	} as unknown as ExtensionAPI;
-	// SAFETY: wt_remove reads only these members of the main TUI session's context.
-	const ctx = {
+		scene.worktree,
+		new EventBus(),
+		runtime,
+		"wt-tool",
+	);
+	const ctx = stubExtensionContext({
 		mode: "tui",
-		agent: { kind: "main", id: "main", name: "main", depth: 0 },
+		agent: MAIN_AGENT,
 		sessionManager,
-		ui: {
+		sessionModes: sessionModesOf(() => false),
+		ui: uiContext({
 			getToolsExpanded: () => false,
-			setToolsExpanded: (expanded: boolean) => InteractiveMode.prototype.setToolsExpanded.call(mode, expanded),
+			setToolsExpanded: (expanded) => InteractiveMode.prototype.setToolsExpanded.call(mode, expanded),
 			notify: () => {},
-		},
-		getAsyncJobSnapshot: () => ({ running: [], recent: [] }),
+		}),
+		getAsyncJobSnapshot: () => jobSnapshot([]),
 		isIdle: () => true,
 		hasPendingMessages: () => false,
-		setInterval: (callback: () => void) => queueMicrotask(callback),
+		setInterval: (callback) => {
+			queueMicrotask(callback);
+			return inertTimer();
+		},
 		clearTimer: () => {},
-	} as unknown as ExtensionContext;
-	wtTool(pi);
-	const removeTool = tools.get("wt_remove");
+	});
+	const removeTool = extension.tools.get("wt_remove")?.definition;
 	if (removeTool === undefined) throw new Error("wt_remove was not registered");
 	const call = async (params: { confirm?: string }): Promise<AgentToolResult<WtCard>> =>
 		(await removeTool.execute("call", params, undefined, undefined, ctx)) as AgentToolResult<WtCard>;
+	const emit = async (event: string, payload: object): Promise<void> => {
+		for (const handler of extension.handlers.get(event) ?? []) await handler(payload, ctx);
+	};
 	const queueRemoval = async (): Promise<void> => {
 		const check = await call({});
 		if (check.details?.kind !== "check") throw new Error(`expected a check result, got ${check.details?.kind}`);
 		const queued = await call({ confirm: check.details.check.confirm });
 		if (queued.isError) throw new Error("the confirmed removal was not queued");
-		for (const handler of handlers.get("agent_end") ?? []) await handler({ type: "agent_end", messages: [] }, ctx);
+		await emit("agent_end", { type: "agent_end", messages: [] });
 	};
-	const emit = async (eventName: string): Promise<void> => {
-		for (const handler of handlers.get(eventName) ?? []) await handler({ type: eventName }, ctx);
-	};
-	return { queueRemoval, outcome, waiting, logged, sent, sessionManager, emit };
+	return { queueRemoval, outcome, waiting, logged, sent, session, sessionManager, emit: (event: string) => emit(event, { type: event }) };
 }
 
 describe("wt_remove and in-memory helper sessions", () => {
-	test("removal waits after the move until an in-memory session working in the worktree ends", async () => {
-		helperSession("watchdog-intent", worktree);
-		const wt = host();
-		await wt.queueRemoval();
+	scenario(
+		"removal waits after the move until an in-memory session working in the worktree ends",
+		async (scene) => {
+			const { worktree, mainDir } = scene;
+			helperSession(scene, "watchdog-intent", worktree);
+			const wt = await host(scene);
+			await wt.queueRemoval();
 
-		const first = await Promise.race([wt.waiting.then(() => "waiting"), wt.outcome.then(() => "outcome")]);
-		expect(first).toBe("waiting");
-		expect(await wt.waiting).toEqual({ worktree, sessions: ["watchdog-intent"] });
-		expect(wt.sessionManager.getCwd()).toBe(mainDir);
-		expect(existsSync(worktree)).toBe(true);
+			const first = await Promise.race([wt.waiting.then(() => "waiting"), wt.outcome.then(() => "outcome")]);
+			expect(first).toBe("waiting");
+			expect(await wt.waiting).toEqual({ worktree, sessions: ["watchdog-intent"] });
+			expect(wt.sessionManager.getCwd()).toBe(mainDir);
+			expect(existsSync(worktree)).toBe(true);
 
-		AgentRegistry.global().unregister("watchdog-intent");
-		const outcome = await wt.outcome;
-		expect(outcome.details).toMatchObject({ kind: "removed", worktree, mainDir });
-		expect(existsSync(worktree)).toBe(false);
-	});
+			AgentRegistry.global().unregister("watchdog-intent");
+			const outcome = await wt.outcome;
+			expect(outcome.details).toMatchObject({ kind: "removed", worktree, mainDir });
+			expect(existsSync(worktree)).toBe(false);
+		},
+		"concurrent",
+	);
 
-	test("an in-memory session that is still being constructed is waited for too", async () => {
-		helperSession("watchdog-starting", null);
-		const wt = host();
-		await wt.queueRemoval();
+	scenario(
+		"without in-memory sessions in the worktree the session moves and the worktree is removed at once",
+		async (scene) => {
+			const { worktree, mainDir } = scene;
+			helperSession(scene, "watchdog-elsewhere", mainDir);
+			const wt = await host(scene);
+			await wt.queueRemoval();
 
-		expect(await Promise.race([wt.waiting, wt.outcome.then(() => "outcome")])).toEqual({ worktree, sessions: ["watchdog-starting"] });
-		expect(existsSync(worktree)).toBe(true);
+			const outcome = await wt.outcome;
+			expect(outcome.details).toMatchObject({ kind: "removed", worktree, mainDir });
+			expect(existsSync(worktree)).toBe(false);
+			expect(wt.sessionManager.getCwd()).toBe(mainDir);
+			expect(wt.logged).not.toContain(WAITING);
+		},
+		"concurrent",
+	);
 
-		AgentRegistry.global().unregister("watchdog-starting");
-		expect((await wt.outcome).details).toMatchObject({ kind: "removed" });
-		expect(existsSync(worktree)).toBe(false);
-	});
+	scenario(
+		"session_switch while waiting aborts removal without deleting the worktree or reporting to the new session",
+		async (scene) => {
+			helperSession(scene, "watchdog-switch", scene.worktree);
+			const wt = await host(scene);
+			await wt.queueRemoval();
+			await wt.waiting;
 
-	test("without in-memory sessions in the worktree the session moves and the worktree is removed at once", async () => {
-		helperSession("watchdog-elsewhere", mainDir);
-		const wt = host();
-		await wt.queueRemoval();
+			wt.session.sessionId = "switched-session";
+			await wt.emit("session_switch");
+			AgentRegistry.global().unregister("watchdog-switch");
+			await Bun.sleep(250);
 
-		const outcome = await wt.outcome;
-		expect(outcome.details).toMatchObject({ kind: "removed", worktree, mainDir });
-		expect(existsSync(worktree)).toBe(false);
-		expect(wt.sessionManager.getCwd()).toBe(mainDir);
-		expect(wt.logged).not.toContain(WAITING);
-	});
+			expect(existsSync(scene.worktree)).toBe(true);
+			expect(wt.sent).toEqual([]);
+		},
+		"concurrent",
+	);
 
-	test("session_switch while waiting aborts removal without deleting the worktree or reporting to the new session", async () => {
-		helperSession("watchdog-switch", worktree);
-		const wt = host();
-		await wt.queueRemoval();
-		await wt.waiting;
+	scenario(
+		"session_shutdown while waiting aborts removal without deleting the worktree or reporting",
+		async (scene) => {
+			helperSession(scene, "watchdog-shutdown", scene.worktree);
+			const wt = await host(scene);
+			await wt.queueRemoval();
+			await wt.waiting;
 
-		wt.sessionManager.sessionId = "switched-session";
-		await wt.emit("session_switch");
-		AgentRegistry.global().unregister("watchdog-switch");
-		await Bun.sleep(250);
+			await wt.emit("session_shutdown");
+			AgentRegistry.global().unregister("watchdog-shutdown");
+			await Bun.sleep(250);
 
-		expect(existsSync(worktree)).toBe(true);
-		expect(wt.sent).toEqual([]);
-	});
+			expect(existsSync(scene.worktree)).toBe(true);
+			expect(wt.sent).toEqual([]);
+		},
+		"concurrent",
+	);
 
-	test("session_shutdown while waiting aborts removal without deleting the worktree or reporting", async () => {
-		helperSession("watchdog-shutdown", worktree);
-		const wt = host();
-		await wt.queueRemoval();
-		await wt.waiting;
+	scenario(
+		"a file created by a helper session during the wait stops removal at the post-wait recheck",
+		async (scene) => {
+			const { worktree, mainDir } = scene;
+			helperSession(scene, "watchdog-writes", worktree);
+			const wt = await host(scene);
+			await wt.queueRemoval();
+			await wt.waiting;
 
-		await wt.emit("session_shutdown");
-		AgentRegistry.global().unregister("watchdog-shutdown");
-		await Bun.sleep(250);
+			writeFileSync(join(worktree, "helper-note.txt"), "kept\n");
+			AgentRegistry.global().unregister("watchdog-writes");
 
-		expect(existsSync(worktree)).toBe(true);
-		expect(wt.sent).toEqual([]);
-	});
+			const outcome = await wt.outcome;
+			expect(outcome.details).toMatchObject({ kind: "not-removed", worktree, mainDir });
+			expect(existsSync(worktree)).toBe(true);
+		},
+		"concurrent",
+	);
 
-	test("a file created by a helper session during the wait stops removal at the post-wait recheck", async () => {
-		helperSession("watchdog-writes", worktree);
-		const wt = host();
-		await wt.queueRemoval();
-		await wt.waiting;
+	scenario(
+		"an in-memory session that is still being constructed is waited for too",
+		async (scene) => {
+			const { worktree } = scene;
+			helperSession(scene, "watchdog-starting", null);
+			const wt = await host(scene);
+			await wt.queueRemoval();
 
-		writeFileSync(join(worktree, "helper-note.txt"), "kept\n");
-		AgentRegistry.global().unregister("watchdog-writes");
+			expect(await Promise.race([wt.waiting, wt.outcome.then(() => "outcome")])).toEqual({ worktree, sessions: ["watchdog-starting"] });
+			expect(existsSync(worktree)).toBe(true);
 
-		const outcome = await wt.outcome;
-		expect(outcome.details).toMatchObject({ kind: "not-removed", worktree, mainDir });
-		expect(existsSync(worktree)).toBe(true);
-	});
+			AgentRegistry.global().unregister("watchdog-starting");
+			expect((await wt.outcome).details).toMatchObject({ kind: "removed" });
+			expect(existsSync(worktree)).toBe(false);
+		},
+		"exclusive",
+	);
 });
