@@ -1,62 +1,22 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { isMapping } from "../agent/extensions/omp-config-autoupdate/merge.ts";
 import { parseManifest } from "../agent/extensions/omp-config-autoupdate/omomp-migration.ts";
 import { type ApplyReport, applySnapshot } from "../agent/extensions/omp-config-autoupdate/omp-config-update.ts";
 import { migrateProject, planProject } from "../agent/extensions/omp-config-autoupdate/project-migration.ts";
+import { GIT_ENV, source as gitSource, removeTemps, type Tree, temp, UPDATER, writeTree } from "./updater-fixtures.ts";
 
-const UPDATER = join(import.meta.dir, "../agent/extensions/omp-config-autoupdate/omp-config-update.ts");
 const MANIFEST = readFileSync(join(import.meta.dir, "../agent/extensions/_shared/package.json"), "utf8");
-const roots: string[] = [];
 
-function temp(prefix: string): string {
-	const dir = mkdtempSync(join(tmpdir(), prefix));
-	roots.push(dir);
-	return dir;
+function source(...snapshots: Tree[]): string {
+	const src = gitSource();
+	for (const files of snapshots) src.commit(files);
+	return src.dir;
 }
 
-afterAll(() => {
-	for (const dir of roots) rmSync(dir, { recursive: true, force: true });
-});
-
-function writeTree(root: string, files: Record<string, string | null>): void {
-	for (const [rel, text] of Object.entries(files)) {
-		const path = join(root, rel);
-		if (text === null) rmSync(path, { force: true });
-		else {
-			mkdirSync(dirname(path), { recursive: true });
-			writeFileSync(path, text);
-		}
-	}
-}
-
-const GIT_ENV = {
-	...process.env,
-	GIT_AUTHOR_NAME: "t",
-	GIT_AUTHOR_EMAIL: "t@t",
-	GIT_COMMITTER_NAME: "t",
-	GIT_COMMITTER_EMAIL: "t@t",
-	GIT_CONFIG_GLOBAL: "/dev/null",
-	GIT_CONFIG_NOSYSTEM: "1",
-};
-
-function source(...snapshots: Record<string, string | null>[]): string {
-	const dir = temp("omp-settings-src-");
-	const git = (...args: string[]): void => {
-		const result = spawnSync("git", args, { cwd: dir, encoding: "utf8", env: GIT_ENV });
-		if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
-	};
-	git("init", "-q");
-	for (const files of snapshots) {
-		writeTree(dir, files);
-		git("add", "-A");
-		git("commit", "-q", "--allow-empty", "-m", "snapshot");
-	}
-	return dir;
-}
+afterAll(removeTemps);
 
 const FAKE_OMP = `#!/usr/bin/env bun
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
