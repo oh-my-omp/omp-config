@@ -107,6 +107,17 @@ describe("SURFACE-task.md rendered against the session's active tools", () => {
 		expect(rendered).not.toContain("// Session tool read.");
 	});
 
+	test("Inputs asks for a typed outputSchema and still forwards the native schemaMode bullet", async () => {
+		const task = taskDescription(await renderedPrompt({ active: ["read", "task"], steps: false }));
+		const inputs = task.slice(task.indexOf("// # Inputs"), task.indexOf("// # Format"));
+		const outputSchema = inputs.indexOf("// `outputSchema`: ");
+		const schemaMode = inputs.indexOf("// - `schemaMode`: default permissive warns after retries; strict fails.");
+		expect(outputSchema).toBeGreaterThan(0);
+		expect(schemaMode).toBeGreaterThan(outputSchema);
+		expect(inputs).toContain('pass `schemaMode: "strict"` with it');
+		expect(inputs).toContain('{"properties":{"verdict":{"enum":["pass","fail"]},"claims":{"elements":');
+	});
+
 	test("the bundled `task` agent listed under Available Agents does not collide with the `task` input", async () => {
 		const task = taskDescription(await renderedPrompt({ active: ["read", "task", "eval"], steps: false }));
 		expect(task).toContain("// # Delegation");

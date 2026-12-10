@@ -9,6 +9,7 @@
 ### Changed
 
 - `config.yml` sets `task.agentSoftRequestBudget` to 120 requests per run for `task:low`; the subagent docs describe `task:low` as the default leaf tier for bounded mechanical edits, doc updates from settled facts, cast, lint and type migrations and routine checks, and `task:mid` as the escalation tier for cross-file synthesis, subtle root-cause debugging and real runtime end-to-end verification, every tier keeping its thinking level
+- The `task` tool description asks each item for one question or one change and a typed `outputSchema` with `schemaMode: "strict"` (an enum per verdict, a boolean per check, an array of records per finding, full-length text in `local://`), with a JTD example of a verdict plus `{ file, line, claim, verified }` records; `help://task/follow-up` sends new work to a fresh narrow call and keeps `write agent://<id>` for lightweight follow-ups within the same assignment
 
 ### Fixed
 
