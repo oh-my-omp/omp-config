@@ -5,8 +5,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
-const CHANGELOG_EXT = join(REPO_ROOT, "agent/extensions/omomp-changelog/index.ts");
-const AUTOUPDATE_EXT = join(REPO_ROOT, "agent/extensions/omp-config-autoupdate/index.ts");
+const FIXTURES = join(import.meta.dir, "fixtures");
+
+function runFixture(name: string, home: string, agentDir: string): string {
+	return execFileSync(process.execPath, [join(FIXTURES, name)], { cwd: REPO_ROOT, env: isolatedEnv(home, agentDir), encoding: "utf8" });
+}
 
 function isolatedEnv(home: string, agentDir: string): NodeJS.ProcessEnv {
 	const env: NodeJS.ProcessEnv = {
@@ -44,38 +47,7 @@ describe("idle visible sendMessage options", () => {
 				["# Changelog", "", "## [0.2.0] - 2026-11-27", "", "### Fixed", "", "- isolated changelog entry", ""].join("\n"),
 			);
 
-			const script = `
-import type { ExtensionAPI, ExtensionCommandContext } from "@oh-my-pi/pi-coding-agent";
-import { getAgentDir, getPluginsDir } from "@oh-my-pi/pi-utils/dirs";
-import omompChangelog from ${JSON.stringify(CHANGELOG_EXT)};
-
-const commands = new Map<string, (args: string, ctx: ExtensionCommandContext) => Promise<void>>();
-const sent: Array<{ message: unknown; options: unknown }> = [];
-const pi = {
-	registerCommand: (name: string, spec: { handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }) => {
-		commands.set(name, spec.handler);
-	},
-	on: () => {},
-	registerMessageRenderer: () => {},
-	sendMessage: (message: unknown, options?: unknown) => {
-		sent.push({ message, options });
-	},
-	logger: { info: () => {}, warn: () => {} },
-} as unknown as ExtensionAPI;
-const ctx = {
-	waitForIdle: async () => {},
-	ui: { notify: () => {} },
-} as unknown as ExtensionCommandContext;
-
-omompChangelog(pi);
-await commands.get("omomp-changelog")?.("last 1", ctx);
-console.log(JSON.stringify({ agentDir: getAgentDir(), pluginsDir: getPluginsDir(), sent }));
-`;
-			const out = execFileSync(process.execPath, ["-e", script], {
-				cwd: REPO_ROOT,
-				env: isolatedEnv(home, agentDir),
-				encoding: "utf8",
-			});
+			const out = runFixture("idle-send-changelog-command.ts", home, agentDir);
 			const parsed = JSON.parse(out.trim()) as {
 				agentDir: string;
 				pluginsDir: string;
@@ -116,46 +88,7 @@ console.log(JSON.stringify({ agentDir: getAgentDir(), pluginsDir: getPluginsDir(
 				["# Changelog", "", "## [0.2.0] - 2026-11-27", "", "### Fixed", "", "- isolated changelog entry", ""].join("\n"),
 			);
 
-			const script = `
-import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
-import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
-import omompChangelog from ${JSON.stringify(CHANGELOG_EXT)};
-
-await Settings.init({ inMemory: true });
-
-const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => Promise<void> | void>();
-const renderers: string[] = [];
-const sent: Array<{ message: unknown; options: unknown }> = [];
-const widgets: unknown[] = [];
-const warnings: unknown[] = [];
-const pi = {
-	registerCommand: () => {},
-	on: (event: string, handler: (event: unknown, ctx: ExtensionContext) => Promise<void> | void) => {
-		handlers.set(event, handler);
-	},
-	registerMessageRenderer: (customType: string) => {
-		renderers.push(customType);
-	},
-	sendMessage: (message: unknown, options?: unknown) => {
-		sent.push({ message, options });
-	},
-	logger: { info: () => {}, warn: (...args: unknown[]) => warnings.push(args) },
-} as unknown as ExtensionAPI;
-const ctx = {
-	agent: { kind: "main" },
-	hasUI: true,
-	ui: { setWidget: (...args: unknown[]) => widgets.push(args), notify: () => {} },
-} as unknown as ExtensionContext;
-
-omompChangelog(pi);
-await handlers.get("session_start")?.({ type: "session_start" }, ctx);
-console.log(JSON.stringify({ renderers, sent, widgets, warnings, handlers: [...handlers.keys()] }));
-`;
-			const out = execFileSync(process.execPath, ["-e", script], {
-				cwd: REPO_ROOT,
-				env: isolatedEnv(home, agentDir),
-				encoding: "utf8",
-			});
+			const out = runFixture("idle-send-changelog-start.ts", home, agentDir);
 			const parsed = JSON.parse(out.trim()) as {
 				renderers: string[];
 				sent: Array<{
@@ -196,37 +129,7 @@ console.log(JSON.stringify({ renderers, sent, widgets, warnings, handlers: [...h
 			mkdirSync(agentDir, { recursive: true });
 			mkdirSync(join(home, ".omp", "omp-config-update.lock"), { recursive: true });
 
-			const script = `
-import type { ExtensionAPI, ExtensionCommandContext } from "@oh-my-pi/pi-coding-agent";
-import { getAgentDir } from "@oh-my-pi/pi-utils/dirs";
-import ompConfigAutoupdate from ${JSON.stringify(AUTOUPDATE_EXT)};
-
-const commands = new Map<string, (args: string, ctx: ExtensionCommandContext) => Promise<void>>();
-const sent: Array<{ message: unknown; options: unknown }> = [];
-const pi = {
-	registerCommand: (name: string, spec: { handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }) => {
-		commands.set(name, spec.handler);
-	},
-	on: () => {},
-	sendMessage: (message: unknown, options?: unknown) => {
-		sent.push({ message, options });
-	},
-	logger: { info: () => {}, warn: () => {} },
-} as unknown as ExtensionAPI;
-const ctx = {
-	waitForIdle: async () => {},
-	ui: { notify: () => {} },
-} as unknown as ExtensionCommandContext;
-
-ompConfigAutoupdate(pi);
-await commands.get("omp-config-autoupdate")?.("run", ctx);
-console.log(JSON.stringify({ agentDir: getAgentDir(), sent }));
-`;
-			const out = execFileSync(process.execPath, ["-e", script], {
-				cwd: REPO_ROOT,
-				env: isolatedEnv(home, agentDir),
-				encoding: "utf8",
-			});
+			const out = runFixture("idle-send-autoupdate-command.ts", home, agentDir);
 			const parsed = JSON.parse(out.trim()) as {
 				agentDir: string;
 				sent: Array<{

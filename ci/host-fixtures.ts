@@ -1,9 +1,10 @@
-import type { ExtensionAgentIdentity, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAgentIdentity, ExtensionCommandContext, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
 import type { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { createNoOpUIContext } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/noop-ui-context";
 import type { AgentSessionHandle, AgentSessionManagerHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import { type ReadonlySessionManager, SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { logger } from "@oh-my-pi/pi-utils";
+import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 
 type LogMethods = Pick<typeof logger, "error" | "warn" | "info" | "debug">;
 type SessionMembers = {
@@ -34,6 +35,10 @@ export function inertTimer(): Timer {
 	const timer = setTimeout(() => {}, 0);
 	clearTimeout(timer);
 	return timer;
+}
+
+export function commandContext(ui: ExtensionUIContext, waitForIdle: ExtensionCommandContext["waitForIdle"]): ExtensionCommandContext {
+	return Object.assign(stubExtensionContext({ ui }), { waitForIdle }) as ExtensionCommandContext;
 }
 
 export function sessionHandle(members: SessionMembers): AgentSessionHandle {
