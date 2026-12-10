@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.6] - 2026-12-10
+
 ### Changed
 
 - Disabled the task completion probe for interactive subagents so running direct subagents no longer receive completion-probe requests that rewrote their prompt cache, and no model-written job widget is authored for them
