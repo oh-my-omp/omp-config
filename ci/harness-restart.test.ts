@@ -8,14 +8,13 @@ import { ExtensionRuntime, loadExtensionFromFactory } from "@oh-my-pi/pi-coding-
 import type { ExtensionRuntime as RuntimeActions } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
 import { InteractiveMode } from "@oh-my-pi/pi-coding-agent/modes/interactive-mode";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
-import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import { USER_INTERRUPT_LABEL } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { cfgTodoReminders } from "@oh-my-pi/pi-coding-agent/tools/settings";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import harnessRestart from "../agent/extensions/harness-restart/index.ts";
-import { inertTimer, loggerOf, MAIN_AGENT, uiContext } from "./host-fixtures.ts";
+import { inertTimer, loggerOf, MAIN_AGENT, sessionHandle, uiContext } from "./host-fixtures.ts";
 
 const TOOL = "harness_restart";
 
@@ -103,11 +102,6 @@ function healthyHost(): Host {
 		userMessageFailure: undefined,
 		setActiveToolsFailure: undefined,
 	};
-}
-
-function sessionHandle(members: { readonly sessionManager: SessionManager; readonly settings: Settings }): AgentSessionHandle {
-	// SAFETY: the todo-reminder hold reads only sessionManager and settings of the registered main session.
-	return members as unknown as AgentSessionHandle;
 }
 
 function customEntries(manager: SessionManager): CustomEntryView[] {

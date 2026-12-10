@@ -20,8 +20,8 @@ import { errorText } from "../agent/extensions/_shared/errors.ts";
 import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import type { CheckCard, WtCard } from "../agent/extensions/wt-tool/card.ts";
 import wtTool from "../agent/extensions/wt-tool/index.ts";
-import { inertTimer, loggerOf, MAIN_AGENT, sessionManagerOf, uiContext } from "./host-fixtures.ts";
-import { execIn, git, jobSnapshot, sessionHandle, sessionModesOf } from "./wt-test-host.ts";
+import { inertTimer, loggerOf, MAIN_AGENT, sessionHandle, sessionManagerOf, uiContext } from "./host-fixtures.ts";
+import { execIn, git, jobSnapshot, sessionModesOf } from "./wt-test-host.ts";
 
 type ToolName = "wt" | "wt_remove";
 type SendMessage = ExtensionAPI["sendMessage"];

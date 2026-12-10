@@ -1,9 +1,16 @@
 import type { ExtensionAgentIdentity, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
+import type { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { createNoOpUIContext } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/noop-ui-context";
+import type { AgentSessionHandle, AgentSessionManagerHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import { type ReadonlySessionManager, SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { logger } from "@oh-my-pi/pi-utils";
 
 type LogMethods = Pick<typeof logger, "error" | "warn" | "info" | "debug">;
+type SessionMembers = {
+	readonly sessionManager?: Partial<AgentSessionManagerHandle>;
+	readonly settings?: Settings;
+	readonly dispose?: AgentSessionHandle["dispose"];
+};
 
 export const MAIN_AGENT: ExtensionAgentIdentity = { kind: "main", id: "main", name: "main", depth: 0 };
 
@@ -27,4 +34,9 @@ export function inertTimer(): Timer {
 	const timer = setTimeout(() => {}, 0);
 	clearTimeout(timer);
 	return timer;
+}
+
+export function sessionHandle(members: SessionMembers): AgentSessionHandle {
+	// SAFETY: the code under test reads only these members of a registered session; the rest of the handle is never touched.
+	return members as unknown as AgentSessionHandle;
 }
