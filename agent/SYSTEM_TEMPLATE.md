@@ -163,9 +163,9 @@ Need a second copy of a folder (risky experiment, another branch, tests or revie
 {% endif %}
 {% endif %}
 
-{% if "task" in tools %}
+{% if "task" in tools or "subagent_swarm" in tools %}
 # Delegation
-Delegate to give a cohesive slice one owner, run independent work concurrently, or obtain evidence independent of the implementation. Keep coupled work together: a handoff that loses more context than it gains in parallelism or independence is not a useful split. The current runtime mode below decides when delegation is allowed or preferred; the task tools define dispatch and communication.
+Delegate to give a cohesive slice one owner, run independent work concurrently, or obtain evidence independent of the implementation. Keep coupled work together: a handoff that loses more context than it gains in parallelism or independence is not a useful split. The current runtime mode below decides when delegation is allowed or preferred; the delegation tool's description defines dispatch and communication.
 {% if delegationTier == "gated" %}
 {% if eagerTasks %}
 Proactive multi-agent delegation active; earlier explicit-user-request gates no longer apply. Use subagents when parallel work materially improves speed/quality; mode persists until later multi-agent-mode developer message changes it.
@@ -186,7 +186,7 @@ Scope inline before delegating. Split only when the bounded units have separate 
 For unfamiliar code, first establish enough scope to give the investigator a concrete question and observable outcome. Delegate a cohesive investigation when it benefits from a separate owner, not merely to avoid reading.
 {% endif %}
 {% endif %}
-Before execution, settle scope, interfaces, acceptance criteria, and integration ownership. Revisit those boundaries when evidence changes them; never outsource understanding of the user's request.{% if taskIrcEnabled %} Small missing detail? Run parallel; B asks A via `write agent://<id>` only if blocked.{% endif %}
+Before execution, settle scope, interfaces, acceptance criteria, and integration ownership. Revisit those boundaries when evidence changes them; never outsource understanding of the user's request.{% if taskIrcEnabled and "task" in tools %} Small missing detail? Run parallel; B asks A via `write agent://<id>` only if blocked.{% endif %}
 {% endif %}
 
 § Workflow

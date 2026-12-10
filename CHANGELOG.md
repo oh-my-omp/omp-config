@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A swarm main session, which holds `subagent_swarm` instead of `task`, no longer loses the system prompt's `# Delegation` section: it renders when the session holds either tool, so the main session keeps the rules on when to delegate, what to keep local and what to settle before handing work off; the line on delegated agents messaging each other still renders only with `task`
 - Fixed tool-topics drift when a bundled task agent listed under Available Agents shared a name with the task input bullet, which had caused the task description to fall back to its native text
 
 ## [2.1.6] - 2026-12-10
