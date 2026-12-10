@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-11
+
 ### Added
 
 - `config.yml` binds `task:readonly`, omp-subagent-ng's read-only worker tier for checks and audits that run no commands and change no files, to the `commandcode/deepseek/deepseek-v4.1-flash:high` chain `task:low` uses
