@@ -11,8 +11,8 @@ import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import type { WtCard } from "../agent/extensions/wt-tool/card.ts";
 import wtTool from "../agent/extensions/wt-tool/index.ts";
-import { inertTimer, loggerOf, MAIN_AGENT, sessionManagerOf, uiContext } from "./host-fixtures.ts";
-import { execIn, git, jobSnapshot, sessionHandle, sessionModesOf } from "./wt-test-host.ts";
+import { inertTimer, loggerOf, MAIN_AGENT, sessionHandle, sessionManagerOf, uiContext } from "./host-fixtures.ts";
+import { execIn, git, jobSnapshot, sessionModesOf } from "./wt-test-host.ts";
 
 type Sent = Exclude<Parameters<ExtensionAPI["sendMessage"]>[0], string>;
 type Scene = { readonly root: string; readonly mainDir: string; readonly worktree: string; readonly registered: string[] };
