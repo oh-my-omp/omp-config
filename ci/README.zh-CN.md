@@ -9,7 +9,7 @@
 - **非目标**：让模型执行任务或调用工具；验证付费 helper 的判定（`task-split-check`、`task-completion-judge`）；TUI 专属行为；在 CI 中运行。
 - **输入**：仓库工作区（被检查对象），npm 上的 `@oh-my-pi/pi-coding-agent`，`install-plugins.sh` 声明的插件，以及仅在 live 模式下使用的 Kilo 网关匿名免费模型。
 
-实现：`ci/check.ts`，手动运行的入口；不属于 `bun test`，也不在任何 workflow 中运行。本目录另有两个独立的手动节点 [delete-guard Windows 验收](#delete-guard-windows-验收) 与 [windows-accept 入口](#windows-accept-入口)，见文末。
+实现：`ci/check.ts`，手动运行的入口；不属于 `bun test`，也不在任何 workflow 中运行。在 `bun run test` 中运行真实 omp 的 [Trace 测试](#trace-测试) 见 workflow 一节之后。本目录另有两个独立的手动节点 [delete-guard Windows 验收](#delete-guard-windows-验收) 与 [windows-accept 入口](#windows-accept-入口)，见文末。
 
 ## 问题
 
@@ -161,6 +161,16 @@ CI_KEEP_ROOT=1 bun ci/check.ts       # 保留临时根目录以便排查
 
 - `push`、`pull_request` 与未设置 `report_issue` 的手动触发：结果只写进步骤摘要，不触碰任何 Issue；
 - 设置 `report_issue` 的手动触发：汇报器在 workflow 的 `issues: write` 权限下用 `${{ github.token }}` 维护本仓库唯一一条 `repo` 作用域追踪 Issue——按正文标记 `<!-- omomp-upstream-check:v1:repo -->` 查找。该 Issue 的开/更/关生命周期，以及 `oh-my-omp/shared` 自身每日检查在本仓库登记的 Issue，见 shared README。
+
+## Trace 测试
+
+`ci/omp-config-trace.test.ts` 在 `bun run test` 中运行，因此 `omomp-check` workflow 也会运行它。它在一次性的 HOME 与工作目录里以 RPC 模式启动 `node_modules` 中的 `omp`，只加载 `append-system-model` 与 `system-prompt-replace`（`--no-extensions` 加 `-e`），模型指向本机回环上的脚本化 chat-completions 服务器（`ci/omp-trace-harness.ts`）。会话发送两个 prompt，在两者之间修改工作目录中的 `APPEND-SYSTEM-*.md` 片段；一条 `.omp/REPLACE-SYSTEM-*.yml` 规则改写 OMP system prompt 中的一行。
+
+- **真实部分**：omp 的扩展加载、钩子顺序、会话持久化、消息转换、OpenAI 兼容的线上编码，以及一次 `read` 工具调用。
+- **替换部分**：只有模型 provider，它按固定脚本应答，并记录每个请求体。
+- **Oracle**（作用于记录下来的请求）：前缀（每个请求逐字节重复上一个请求的工具与消息，只在末尾追加）；投递（片段以 system 消息之外的隐藏块到达模型，每次变化只投递一次，修改后以取代块到达）；替换（每条 system 消息恰好带一次规则的改写）。
+- **反例**：同样的运行再加一个 `ci/fixtures/` 中的 fixture 扩展。`trace-tamper-history.ts` 在每个请求里改写已投递的块，`trace-tamper-drop.ts` 把它从上下文中删掉，`trace-tamper-system.ts` 在每个 prompt 改动 system prompt；测试断言每个 fixture 造成的确切违规，精确到请求与消息。
+- **盲区**：provider 自身的行为（prompt 缓存、服务端归一化、限流）；真实模型的回复；机器上应用的配置（`SYSTEM_TEMPLATE.md`、其余扩展、插件）及随附的 `REPLACE-SYSTEM-default.yml` 规则，其目标不在 OMP 原生 prompt 中；TUI 模式。这些由 `ci/check.ts` 与 `sandbox/README.zh-CN.md` 的沙箱运行覆盖。
 
 ## delete-guard Windows 验收
 

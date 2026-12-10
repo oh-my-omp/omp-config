@@ -9,7 +9,7 @@ This node designs omp-config's configuration check: in a throwaway environment i
 - **Non-goals**: having the model carry out tasks or call tools; verifying the verdicts of paid helpers (`task-split-check`, `task-completion-judge`); TUI-only behavior; running in CI.
 - **Inputs**: the repository working tree (the thing checked), `@oh-my-pi/pi-coding-agent` on npm, the plugins declared in `install-plugins.sh`, and, in live mode only, the Kilo gateway's anonymous free model.
 
-Implementation: `ci/check.ts`, a manual entry; it is not part of `bun test` or of any workflow. Two separate manual nodes in this directory, the [delete-guard Windows acceptance](#delete-guard-windows-acceptance) and the [windows-accept entry](#windows-accept-entry), are described at the end.
+Implementation: `ci/check.ts`, a manual entry; it is not part of `bun test` or of any workflow. The [trace test](#trace-test), which runs real omp inside `bun run test`, is described after the workflow. Two separate manual nodes in this directory, the [delete-guard Windows acceptance](#delete-guard-windows-acceptance) and the [windows-accept entry](#windows-accept-entry), are described at the end.
 
 ## Problem
 
@@ -161,6 +161,16 @@ The failure feedback is split by event:
 
 - On `push`, `pull_request` and a dispatch without `report_issue`, the result goes to the step summary only; no issue is touched.
 - On a dispatch with `report_issue`, the reporter maintains this repository's single `repo`-scope tracking issue — found by the body marker `<!-- omomp-upstream-check:v1:repo -->` — using `${{ github.token }}` under the workflow's `issues: write` permission. The open/update/close lifecycle, and the issues that `oh-my-omp/shared`'s own daily check files in this repository, are documented in the shared README.
+
+## Trace test
+
+`ci/omp-config-trace.test.ts` runs within `bun run test`, so the `omomp-check` workflow runs it too. It starts the `omp` binary from `node_modules` in RPC mode in a throwaway HOME and working directory, loads only `append-system-model` and `system-prompt-replace` (`--no-extensions` plus `-e`), and points the model at a scripted chat-completions server on the loopback (`ci/omp-trace-harness.ts`). The session sends two prompts and edits the working directory's `APPEND-SYSTEM-*.md` fragment between them; a `.omp/REPLACE-SYSTEM-*.yml` rule rewrites one line of OMP's system prompt.
+
+- **Real**: omp's extension loading, hook order, session persistence, message conversion, OpenAI-compatible wire encoding, and one `read` tool call.
+- **Substituted**: only the model provider, which answers from a fixed script and records every request body.
+- **Oracles** over the recorded requests: prefix (every request repeats the previous one's tools and messages byte for byte and only appends); delivery (the fragment reaches the model as a hidden block outside the system message, once per change, and the edit arrives as a superseding block); replace (every system message carries the rule's rewrite exactly once).
+- **Counterexamples**: the same run with one fixture extension from `ci/fixtures/` added. `trace-tamper-history.ts` rewrites the delivered block on every request, `trace-tamper-drop.ts` drops it from the context, and `trace-tamper-system.ts` changes the system prompt at every prompt; the tests assert the exact violations each one causes, naming the request and message.
+- **Blind spots**: the provider's own behavior (prompt caching, server-side normalization, rate limits); real model replies; the machine's applied configuration (`SYSTEM_TEMPLATE.md`, the other extensions, plugins) and its shipped `REPLACE-SYSTEM-default.yml` rules, whose targets are not in OMP's stock prompt; TUI mode. `ci/check.ts` and the sandbox runs of `sandbox/README.md` cover them.
 
 ## delete-guard Windows acceptance
 
