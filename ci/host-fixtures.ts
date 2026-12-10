@@ -4,7 +4,7 @@ import { createNoOpUIContext } from "@oh-my-pi/pi-coding-agent/extensibility/ext
 import type { AgentSessionHandle, AgentSessionManagerHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import { type ReadonlySessionManager, SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { logger } from "@oh-my-pi/pi-utils";
-import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
+import { stubExtensionContext, UnstubbedHostMember } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 
 type LogMethods = Pick<typeof logger, "error" | "warn" | "info" | "debug">;
 type SessionMembers = {
@@ -38,7 +38,17 @@ export function inertTimer(): Timer {
 }
 
 export function commandContext(ui: ExtensionUIContext, waitForIdle: ExtensionCommandContext["waitForIdle"]): ExtensionCommandContext {
-	return Object.assign(stubExtensionContext({ ui }), { waitForIdle }) as ExtensionCommandContext;
+	const unstubbed = (member: string) => (): never => {
+		throw new UnstubbedHostMember("ExtensionCommandContext", member);
+	};
+	return Object.assign(stubExtensionContext({ ui }), {
+		waitForIdle,
+		newSession: unstubbed("newSession"),
+		branch: unstubbed("branch"),
+		navigateTree: unstubbed("navigateTree"),
+		switchSession: unstubbed("switchSession"),
+		reload: unstubbed("reload"),
+	});
 }
 
 export function sessionHandle(members: SessionMembers): AgentSessionHandle {
