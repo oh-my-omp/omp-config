@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `config.yml` binds `task:readonly`, omp-subagent-ng's read-only worker tier for checks and audits that run no commands and change no files, to the `commandcode/deepseek/deepseek-v4.1-flash:high` chain `task:low` uses
+
+### Changed
+
+- `config.yml` sets `task.agentSoftRequestBudget` to 120 requests per run for `task:low`; the subagent docs describe `task:low` as the default leaf tier for bounded mechanical edits, doc updates from settled facts, cast, lint and type migrations and routine checks, and `task:mid` as the escalation tier for cross-file synthesis, subtle root-cause debugging and real runtime end-to-end verification, every tier keeping its thinking level
+
 ### Fixed
 
 - A swarm main session, which holds `subagent_swarm` instead of `task`, no longer loses the system prompt's `# Delegation` section: it renders when the session holds either tool, so the main session keeps the rules on when to delegate, what to keep local and what to settle before handing work off; the line on delegated agents messaging each other still renders only with `task`

@@ -49,8 +49,11 @@ task:
     task:high: anthropic/claude-opus-5-5:high
     task:mid: commandcode/deepseek/deepseek-v4.1-flash:high
     task:low: commandcode/deepseek/deepseek-v4.1-flash:high
+    task:readonly: commandcode/deepseek/deepseek-v4.1-flash:high
     reviewer: "@slow"
     task:free: commandcode/deepseek/deepseek-v4.1-flash:low
+  agentSoftRequestBudget:
+    task:low: 120
   agentPrewalk:
     {}
   isolation:
