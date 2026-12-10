@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import deleteGuard from "../agent/extensions/delete-guard/index.ts";
 import { classifyPosix } from "../agent/extensions/delete-guard/posix.ts";
+import { loggerOf } from "./host-fixtures.ts";
 
 const verdictOf = (command: string) => classifyPosix(command, 0);
 const ruleOf = (command: string): string => {
@@ -220,21 +223,30 @@ describe("deno and unknown options", () => {
 	});
 });
 
+type HostHandler = (event: unknown, ctx: ExtensionContext) => unknown;
+
 type Handler = (event: { toolName: string; input: unknown }) => Promise<{ block: true; reason: string } | undefined>;
 
+const blockOutput = z.object({ block: z.literal(true), reason: z.string() });
+
 function toolCallHandler(): Handler {
-	let handler: Handler | undefined;
-	const pi = {
-		on: (event: string, h: Handler) => {
-			if (event === "tool_call") handler = h;
+	let hostHandler: HostHandler | undefined;
+	const pi = stubExtensionApi({
+		on<F extends HostHandler>(event: string, handler: F) {
+			if (event === "tool_call") hostHandler = handler;
 		},
 		registerTool: () => {},
 		getActiveTools: () => ["bash", "delete"],
-		logger: { warn: () => {} },
+		logger: loggerOf(),
+	});
+	deleteGuard(pi);
+	const registered = hostHandler;
+	if (registered === undefined) throw new Error("no tool_call handler registered");
+	const ctx = stubExtensionContext({});
+	return async (event) => {
+		const result = await registered(event, ctx);
+		return result === undefined ? undefined : blockOutput.parse(result);
 	};
-	deleteGuard(pi as unknown as Parameters<typeof deleteGuard>[0]);
-	if (handler === undefined) throw new Error("no tool_call handler registered");
-	return handler;
 }
 
 describe("tool_call hook on interpreter calls", () => {

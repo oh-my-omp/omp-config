@@ -2,12 +2,16 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import toolPolicyNag from "../agent/extensions/tool-policy-nag/index.ts";
+import { loggerOf, MAIN_AGENT, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
 const STATE_ENTRY_TYPE = "mouriya.omp.tool-policy-nag.state";
 const PROMPT = "form lane nag";
 
-type Handler = (event: unknown, ctx: unknown) => unknown;
+type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
 const temps: string[] = [];
 
@@ -37,24 +41,31 @@ function loadNag() {
 	const handlers = new Map<string, Handler[]>();
 	const states: unknown[] = [];
 	const notices: string[] = [];
-	const pi = {
-		on: (name: string, handler: Handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
+	const pi = stubExtensionApi({
+		on<F extends Handler>(name: string, handler: F) {
+			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
+		},
 		appendEntry: (type: string, data: unknown) => {
 			if (type === STATE_ENTRY_TYPE) states.push(data);
 		},
 		getActiveTools: () => ["bash", "read"],
-		sendUserMessage: () => {},
-		logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
-	};
-	toolPolicyNag(pi as unknown as Parameters<typeof toolPolicyNag>[0]);
-	const ctx = {
+		sendUserMessage: async () => {},
+		logger: loggerOf(),
+		events: new EventBus(),
+	});
+	toolPolicyNag(pi);
+	const ctx = stubExtensionContext({
 		cwd,
-		agent: { kind: "main" },
+		agent: MAIN_AGENT,
 		hasUI: true,
 		isIdle: () => false,
-		sessionManager: { getBranch: () => [], getSessionFile: () => undefined },
-		ui: { notify: (text: string) => notices.push(text) },
-	};
+		sessionManager: sessionManagerOf(cwd, { getBranch: () => [], getSessionFile: () => undefined }),
+		ui: uiContext({
+			notify: (text) => {
+				notices.push(text);
+			},
+		}),
+	});
 	const emit = async (name: string, event: unknown): Promise<unknown[]> => {
 		const results: unknown[] = [];
 		for (const handler of handlers.get(name) ?? []) results.push(await handler(event, ctx));

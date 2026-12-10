@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import deleteGuard from "../agent/extensions/delete-guard/index.ts";
 import { classifyPosix } from "../agent/extensions/delete-guard/posix.ts";
 import { parsePosix } from "../agent/extensions/delete-guard/posix-parse.ts";
+import { loggerOf } from "./host-fixtures.ts";
 
 const ruleOf = (command: string): string => {
 	const verdict = classifyPosix(command, 0);
@@ -221,21 +224,35 @@ describe("compound commands after reserved words", () => {
 	);
 });
 
+type HostHandler = (event: unknown, ctx: ExtensionContext) => unknown;
+
 type Handler = (event: { toolName: string; input: unknown }) => Promise<{ block: true; reason: string } | undefined>;
 
+const blockOutput = z.object({ block: z.literal(true), reason: z.string() });
+
 function loadHook(activeTools: readonly string[]): { readonly handler: Handler; readonly warnings: unknown[] } {
-	let handler: Handler | undefined;
+	let hostHandler: HostHandler | undefined;
 	const warnings: unknown[] = [];
-	const pi = {
-		on: (event: string, h: Handler) => {
-			if (event === "tool_call") handler = h;
+	const pi = stubExtensionApi({
+		on<F extends HostHandler>(event: string, handler: F) {
+			if (event === "tool_call") hostHandler = handler;
 		},
 		registerTool: () => {},
 		getActiveTools: () => [...activeTools],
-		logger: { warn: (...args: unknown[]) => warnings.push(args) },
+		logger: loggerOf({
+			warn: (...args: unknown[]) => {
+				warnings.push(args);
+			},
+		}),
+	});
+	deleteGuard(pi);
+	const registered = hostHandler;
+	if (registered === undefined) throw new Error("no tool_call handler registered");
+	const ctx = stubExtensionContext({});
+	const handler: Handler = async (event) => {
+		const result = await registered(event, ctx);
+		return result === undefined ? undefined : blockOutput.parse(result);
 	};
-	deleteGuard(pi as unknown as Parameters<typeof deleteGuard>[0]);
-	if (handler === undefined) throw new Error("no tool_call handler registered");
 	return { handler, warnings };
 }
 

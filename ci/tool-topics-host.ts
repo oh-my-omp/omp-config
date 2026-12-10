@@ -1,36 +1,32 @@
 import { afterEach, beforeEach } from "bun:test";
 import { tmpdir } from "node:os";
 import type { AgentTool } from "@oh-my-pi/pi-agent-core";
-import type {
-	BeforeAgentStartEvent,
-	BeforeAgentStartEventResult,
-	ExtensionAPI,
-	ExtensionContext,
-	ExtensionHandler,
-	ReadonlySessionManager,
-	ToolInfo,
-	ToolResultEvent,
-	ToolResultEventResult,
-	TurnStartEvent,
+import {
+	type BeforeAgentStartEvent,
+	type ExtensionAPI,
+	type ExtensionContext,
+	type ToolInfo,
+	type ToolResultEvent,
+	type ToolResultEventResult,
+	type TurnStartEvent,
+	z,
 } from "@oh-my-pi/pi-coding-agent";
 import { InternalUrlRouter, type ResolveContext } from "@oh-my-pi/pi-coding-agent/internal-urls";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
 import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent/session/session-entries";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import { clearToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
 import toolTopics from "../agent/extensions/tool-topics/index.ts";
+import { loggerOf, MAIN_AGENT, sessionManagerOf } from "./host-fixtures.ts";
 
-interface HostEvents {
-	readonly tool_result: { readonly event: ToolResultEvent; readonly result: ToolResultEventResult };
-	readonly before_agent_start: { readonly event: BeforeAgentStartEvent; readonly result: BeforeAgentStartEventResult };
-	readonly turn_start: { readonly event: TurnStartEvent; readonly result: undefined };
-}
+type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
-type HostEventName = keyof HostEvents;
+type Handlers = Map<string, Handler[]>;
 
-type HostHandler<K extends HostEventName> = ExtensionHandler<HostEvents[K]["event"], HostEvents[K]["result"]>;
+const toolResultOutput = z.object({ additionalContext: z.string() });
 
-type HostHandlers = { [K in HostEventName]: HostHandler<K>[] };
+const beforeAgentStartOutput = z.object({ systemPrompt: z.array(z.string()) });
 
 type DeliveredEntry = Extract<SessionEntry, { type: "message" }>;
 
@@ -86,14 +82,9 @@ export function injectedTopics(result: ToolResultEventResult | undefined): strin
 	return [...(result?.additionalContext ?? "").matchAll(INJECTED_TOPIC)].map((match) => match[1] ?? "");
 }
 
-async function emit<K extends HostEventName>(
-	handlers: HostHandlers,
-	name: K,
-	event: HostEvents[K]["event"],
-	ctx: ExtensionContext,
-): Promise<HostEvents[K]["result"][]> {
-	const results: HostEvents[K]["result"][] = [];
-	for (const handler of handlers[name]) {
+async function emit(handlers: Handlers, name: string, event: unknown, ctx: ExtensionContext): Promise<unknown[]> {
+	const results: unknown[] = [];
+	for (const handler of handlers.get(name) ?? []) {
 		const result = await handler(event, ctx);
 		if (result !== undefined) results.push(result);
 	}
@@ -121,41 +112,36 @@ function deliveredEntry(id: string, parentId: string | null, text: string): Deli
 
 export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolTopicsHost {
 	const { sessionId, agentId = "Main", activeTools = [] } = options;
-	const handlers: HostHandlers = { tool_result: [], before_agent_start: [], turn_start: [] };
+	const handlers: Handlers = new Map();
 	const entries: DeliveredEntry[] = [];
 	const warnings: LoggedWarning[] = [];
 	let toolCalls = 0;
 	let turns = 0;
 
-	function on<K extends HostEventName>(event: K, handler: HostHandler<K>): void {
-		handlers[event].push(handler);
-	}
-
-	const logger: Pick<ExtensionAPI["logger"], "warn" | "info" | "error"> = {
-		warn: (message, meta) => {
-			warnings.push({ message, meta });
+	const pi = stubExtensionApi({
+		on<F extends Handler>(event: string, handler: F) {
+			handlers.set(event, [...(handlers.get(event) ?? []), handler]);
 		},
-		info: () => {},
-		error: () => {},
-	};
-	const piMembers = {
-		on,
-		logger,
+		logger: loggerOf({
+			warn: (message, meta) => {
+				warnings.push({ message, meta });
+			},
+		}),
 		getAllTools: (): ToolInfo[] => activeTools.map(toolInfo),
 		getActiveTools: (): string[] => [...activeTools],
-	};
-	// SAFETY: tool-topics reads only on, logger.warn/info/error, getAllTools and getActiveTools from the extension API
-	const pi = piMembers as unknown as ExtensionAPI;
+	});
 
-	const sessionManager: Pick<ReadonlySessionManager, "getLeafId" | "getEntry"> & Partial<Pick<ReadonlySessionManager, "getSessionId">> = {
-		getLeafId: () => entries.at(-1)?.id ?? null,
-		getEntry: (id) => entries.find((entry) => entry.id === id),
-		...(sessionId === undefined ? {} : { getSessionId: () => sessionId }),
-	};
-	const agent: ExtensionContext["agent"] = { kind: "main", id: agentId, name: "main", depth: 0 };
-	const ctxMembers = { cwd: tmpdir(), hasUI: false, agent, sessionManager };
-	// SAFETY: tool-topics reads only cwd, hasUI, agent.kind, agent.id and sessionManager.getLeafId/getEntry/getSessionId/getSessionFile from the context
-	const ctx = ctxMembers as unknown as ExtensionContext;
+	const cwd = tmpdir();
+	const ctx = stubExtensionContext({
+		cwd,
+		hasUI: false,
+		agent: { ...MAIN_AGENT, id: agentId },
+		sessionManager: sessionManagerOf(cwd, {
+			getLeafId: () => entries.at(-1)?.id ?? null,
+			getEntry: (id) => entries.find((entry) => entry.id === id),
+			...(sessionId === undefined ? {} : { getSessionId: () => sessionId }),
+		}),
+	});
 
 	async function toolResult({ toolName, text, input = {}, isError = false }: ToolCall): Promise<ToolResultEventResult | undefined> {
 		toolCalls += 1;
@@ -169,12 +155,13 @@ export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolT
 			details: undefined,
 		};
 		const [result] = await emit(handlers, "tool_result", event, ctx);
-		return result;
+		return result === undefined ? undefined : toolResultOutput.parse(result);
 	}
 
 	async function completeTurn(result: ToolResultEventResult | undefined): Promise<void> {
 		turns += 1;
-		await emit(handlers, "turn_start", { type: "turn_start", turnIndex: turns, timestamp: 0 }, ctx);
+		const event: TurnStartEvent = { type: "turn_start", turnIndex: turns, timestamp: 0 };
+		await emit(handlers, "turn_start", event, ctx);
 		if (result?.additionalContext === undefined) return;
 		entries.push(deliveredEntry(`entry-${entries.length}`, entries.at(-1)?.id ?? null, result.additionalContext));
 	}
@@ -195,7 +182,7 @@ export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolT
 		async beforeAgentStart(systemPrompt) {
 			const event: BeforeAgentStartEvent = { type: "before_agent_start", reason: "prompt", prompt: "", systemPrompt: [...systemPrompt] };
 			const [result] = await emit(handlers, "before_agent_start", event, ctx);
-			return result?.systemPrompt;
+			return result === undefined ? undefined : beforeAgentStartOutput.parse(result).systemPrompt;
 		},
 	};
 }
