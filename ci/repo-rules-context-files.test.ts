@@ -2,9 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAgentIdentity, ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
 import { disableProvider, enableProvider, isProviderEnabled } from "@oh-my-pi/pi-coding-agent/capability";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
+import { loggerOf, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -45,7 +48,7 @@ function makeRepo(): string {
 }
 
 interface Session {
-	readonly ctx: { cwd: string; agent: { kind: "main" | "sub"; id: string; name: string } };
+	readonly ctx: { cwd: string; agent: ExtensionAgentIdentity };
 	readonly prompt: () => Promise<string>;
 	readonly afterTool: () => Promise<string>;
 }
@@ -60,11 +63,10 @@ function textOf(result: unknown): string {
 
 function startSession(cwd: string, kind: "main" | "sub"): Session {
 	const handlers = new Map<string, Handler[]>();
-	// SAFETY: repo-rules and its shared helpers reach only the ExtensionAPI members stubbed here.
-	const pi = {
-		events: {},
-		logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
-		on(name: string, handler: Handler) {
+	const pi = stubExtensionApi({
+		events: new EventBus(),
+		logger: loggerOf(),
+		on<F extends Handler>(name: string, handler: F) {
 			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
 		},
 		registerCommand: () => {},
@@ -72,32 +74,26 @@ function startSession(cwd: string, kind: "main" | "sub"): Session {
 		registerMessageRenderer: () => {},
 		appendEntry: () => {},
 		sendMessage: () => {},
-		sendUserMessage: () => {},
+		sendUserMessage: async () => {},
 		getActiveTools: () => [],
 		getAllTools: () => [],
-	} as unknown as ExtensionAPI;
+	});
 	repoRules(pi);
-	const state = { cwd, agent: { kind, id: `${kind}-1`, name: kind } };
-	// SAFETY: repo-rules reads only cwd, agent, sessionManager, hasUI, isIdle, getSystemPrompt and ui from its context.
-	const ctx = {
+	const state: Session["ctx"] = { cwd, agent: { kind, id: `${kind}-1`, name: kind, depth: 0 } };
+	const ctx = stubExtensionContext({
 		get cwd() {
 			return state.cwd;
 		},
 		get agent() {
 			return state.agent;
 		},
-		sessionManager: {
-			getCwd: () => state.cwd,
-			getBranch: () => [],
-			getEntries: () => [],
-			getLeafId: () => null,
-			getSessionFile: () => undefined,
-		},
+		model: undefined,
+		sessionManager: sessionManagerOf(cwd, { getCwd: () => state.cwd }),
 		hasUI: false,
 		isIdle: () => true,
 		getSystemPrompt: () => [],
-		ui: { notify: () => {}, confirm: async () => false },
-	} as unknown as ExtensionContext;
+		ui: uiContext(),
+	});
 	const emit = async (name: string, event: unknown): Promise<string> => {
 		const texts: string[] = [];
 		for (const handler of handlers.get(name) ?? []) texts.push(textOf(await handler(event, ctx)));

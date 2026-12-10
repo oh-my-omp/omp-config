@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { FileOperations } from "@oh-my-pi/pi-agent-core";
+import { DEFAULT_COMPACTION_SETTINGS, type FileOperations } from "@oh-my-pi/pi-agent-core";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -8,34 +8,30 @@ import type {
 	SessionCompactingEvent,
 	SessionCompactingResult,
 } from "@oh-my-pi/pi-coding-agent";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { COMPACT_REGISTRY_SYMBOL, isCompacting } from "../agent/extensions/_shared/omomp-shared/compact-handoff.ts";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import langNag from "../agent/extensions/lang-nag/index.ts";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
 import toolPolicyNag from "../agent/extensions/tool-policy-nag/index.ts";
 import turnJudge from "../agent/extensions/turn-judge/index.ts";
 import { registerWatchdog } from "../agent/extensions/watchdog-agent/runtime.ts";
+import { loggerOf, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
-type HookHandler = (event: unknown, ctx: unknown) => unknown;
+type HookHandler = (event: unknown, ctx: ExtensionContext) => unknown;
 
 interface MockHost {
 	readonly pi: ExtensionAPI;
 	readonly handlers: Map<string, HookHandler[]>;
-	emit<T>(eventName: string, event: unknown, ctx: unknown): Promise<T[]>;
+	emit<T>(eventName: string, event: unknown, ctx: ExtensionContext): Promise<T[]>;
 }
 
 function createMockHost(): MockHost {
 	const handlers = new Map<string, HookHandler[]>();
-	const events = {};
-	const logger = {
-		info: () => {},
-		warn: () => {},
-		error: () => {},
-		debug: () => {},
-	};
-	const pi = {
-		events,
-		logger,
-		on(eventName: string, handler: HookHandler) {
+	const pi = stubExtensionApi({
+		events: new EventBus(),
+		logger: loggerOf(),
+		on<F extends HookHandler>(eventName: string, handler: F) {
 			const list = handlers.get(eventName) ?? [];
 			list.push(handler);
 			handlers.set(eventName, list);
@@ -45,15 +41,15 @@ function createMockHost(): MockHost {
 		registerMessageRenderer: () => {},
 		appendEntry: () => {},
 		sendMessage: () => {},
-		sendUserMessage: () => {},
+		sendUserMessage: async () => {},
 		getActiveTools: () => [],
 		getAllTools: () => [],
-	} as unknown as ExtensionAPI;
+	});
 
 	return {
 		pi,
 		handlers,
-		async emit<T>(eventName: string, event: unknown, ctx: unknown): Promise<T[]> {
+		async emit<T>(eventName: string, event: unknown, ctx: ExtensionContext): Promise<T[]> {
 			const results: T[] = [];
 			for (const handler of handlers.get(eventName) ?? []) {
 				const value = await handler(event, ctx);
@@ -65,22 +61,15 @@ function createMockHost(): MockHost {
 }
 
 function createMockCtx(cwd: string): ExtensionContext {
-	const sessionManager = {
-		getCwd: () => cwd,
-		getBranch: () => [],
-		getEntries: () => [],
-		getLeafId: () => null,
-		getSessionFile: () => undefined,
-	};
-	return {
+	return stubExtensionContext({
 		cwd,
-		agent: { kind: "main", id: "main-1", name: "main" },
-		sessionManager,
+		agent: { kind: "main", id: "main-1", name: "main", depth: 0 },
+		sessionManager: sessionManagerOf(cwd),
 		hasUI: false,
 		isIdle: () => true,
 		getSystemPrompt: () => [],
-		ui: { notify: () => {}, confirm: async () => false },
-	} as unknown as ExtensionContext;
+		ui: uiContext(),
+	});
 }
 
 function resetRegistry(): void {
@@ -108,7 +97,7 @@ describe("omp-config compact-handoff integration", () => {
 			edited: new Set(["/repo/src/existing.ts?q=foo"]),
 		};
 
-		const beforeEvent = {
+		const beforeEvent: SessionBeforeCompactEvent = {
 			type: "session_before_compact",
 			preparation: {
 				messagesToSummarize: [],
@@ -118,10 +107,11 @@ describe("omp-config compact-handoff integration", () => {
 				isSplitTurn: false,
 				firstKeptEntryId: "entry-1",
 				tokensBefore: 100_000,
+				settings: DEFAULT_COMPACTION_SETTINGS,
 			},
 			branchEntries: [],
 			signal: new AbortController().signal,
-		} as unknown as SessionBeforeCompactEvent;
+		};
 
 		await host.emit("session_before_compact", beforeEvent, ctx);
 		expect(isCompacting(ctx.sessionManager)).toBe(true);
@@ -130,10 +120,11 @@ describe("omp-config compact-handoff integration", () => {
 		expect(fileOps.edited.has("src/existing.ts")).toBe(true);
 		expect(fileOps.written.has("src/new.ts")).toBe(true);
 
-		const compactingEvent = {
+		const compactingEvent: SessionCompactingEvent = {
 			type: "session.compacting",
 			sessionId: "sess-1",
-		} as unknown as SessionCompactingEvent;
+			messages: [],
+		};
 		const results = await host.emit<SessionCompactingResult>("session.compacting", compactingEvent, ctx);
 		expect(results.length).toBe(1);
 
@@ -156,7 +147,7 @@ describe("omp-config compact-handoff integration", () => {
 		expect(extraContext).toContain("noise-guard [omp-config/watchdog-agent]");
 		expect(extraContext).toContain("noise-guard [omp-config/lang-nag]");
 
-		const compactEvent = {
+		const compactEvent: SessionCompactEvent = {
 			type: "session_compact",
 			compactionEntry: {
 				type: "compaction",
@@ -168,7 +159,7 @@ describe("omp-config compact-handoff integration", () => {
 				tokensBefore: 100_000,
 			},
 			fromExtension: false,
-		} as unknown as SessionCompactEvent;
+		};
 		await host.emit("session_compact", compactEvent, ctx);
 		expect(isCompacting(ctx.sessionManager)).toBe(false);
 	});

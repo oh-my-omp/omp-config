@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createMockModel, registerMockApi } from "@oh-my-pi/pi-ai/providers/mock";
-import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { ModelRegistry } from "@oh-my-pi/pi-coding-agent/config/model-registry";
+import { createExtensionModelQuery } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/model-api";
 import { AuthStorage } from "@oh-my-pi/pi-coding-agent/session/auth-storage";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import { runObserver } from "../agent/extensions/watchdog-agent/review.ts";
 import { parseWatchdogFile } from "../agent/extensions/watchdog-agent/spec.ts";
+import { loggerOf, sessionManagerOf } from "./host-fixtures.ts";
 
 type Logged = { readonly level: "info" | "warn"; readonly message: string };
 
@@ -35,20 +37,24 @@ function observerSpec() {
 async function observe(reply: string) {
 	const model = createMockModel({ handler: { content: [reply] } });
 	const logged: Logged[] = [];
-	// SAFETY: runObserver only calls pi.logger.info and pi.logger.warn.
-	const pi = {
-		logger: {
-			info: (message: string) => logged.push({ level: "info", message }),
-			warn: (message: string) => logged.push({ level: "warn", message }),
-		},
-	} as unknown as ExtensionAPI;
-	// SAFETY: runObserver and its helper session read only these members of the watched session's context.
-	const ctx = {
+	const pi = stubExtensionApi({
+		logger: loggerOf({
+			info: (message) => logged.push({ level: "info", message }),
+			warn: (message) => logged.push({ level: "warn", message }),
+		}),
+	});
+	const ctx = stubExtensionContext({
 		cwd: root,
 		modelRegistry: registry,
-		models: { resolve: (selector: string) => (selector === "mock/mock-model" ? model : undefined), current: () => undefined },
-		sessionManager: { getSessionId: () => "watched-session", getCwd: () => root },
-	} as unknown as ExtensionContext;
+		models: Object.assign(
+			createExtensionModelQuery(registry, undefined, () => undefined),
+			{
+				resolve: (selector: string) => (selector === "mock/mock-model" ? model : undefined),
+				current: () => undefined,
+			},
+		),
+		sessionManager: sessionManagerOf(root, { getSessionId: () => "watched-session" }),
+	});
 	const verdict = await runObserver(pi, ctx, observerSpec(), "user: decide the storage layout", new AbortController().signal);
 	return { verdict, logged, calls: model.calls.length };
 }

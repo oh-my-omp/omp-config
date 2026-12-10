@@ -2,9 +2,12 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionContext, ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
 import { touchedFiles } from "../agent/extensions/repo-rules/touched.ts";
+import { loggerOf, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -30,12 +33,17 @@ interface Session {
 	readonly afterTool: (event: ToolResultEvent) => Promise<string>;
 }
 
-function startSession(): Session {
+interface Host {
+	readonly handlers: Map<string, Handler[]>;
+	readonly ctx: ExtensionContext;
+}
+
+function hostOf(artifactsDir: string): Host {
 	const handlers = new Map<string, Handler[]>();
-	const pi = {
-		events: {},
-		logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
-		on(name: string, handler: Handler) {
+	const pi = stubExtensionApi({
+		events: new EventBus(),
+		logger: loggerOf(),
+		on<F extends Handler>(name: string, handler: F) {
 			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
 		},
 		registerCommand: () => {},
@@ -43,28 +51,26 @@ function startSession(): Session {
 		registerMessageRenderer: () => {},
 		appendEntry: () => {},
 		sendMessage: () => {},
-		sendUserMessage: () => {},
+		sendUserMessage: async () => {},
 		getActiveTools: () => [],
 		getAllTools: () => [],
-	} as unknown as ExtensionAPI;
+	});
 	repoRules(pi);
-	const ctx = {
+	const ctx = stubExtensionContext({
 		cwd: repo,
-		agent: { kind: "main", id: "main-1", name: "main" },
-		sessionManager: {
-			getCwd: () => repo,
-			getBranch: () => [],
-			getEntries: () => [],
-			getLeafId: () => null,
-			getSessionFile: () => undefined,
-			getArtifactsDir: () => sessionArtifacts,
-			getSessionId: () => "s1",
-		},
+		agent: { kind: "main", id: "main-1", name: "main", depth: 0 },
+		model: undefined,
+		sessionManager: sessionManagerOf(repo, { getArtifactsDir: () => artifactsDir, getSessionId: () => "s1" }),
 		hasUI: false,
 		isIdle: () => true,
 		getSystemPrompt: () => [],
-		ui: { notify: () => {}, confirm: async () => false },
-	} as unknown as ExtensionContext;
+		ui: uiContext(),
+	});
+	return { handlers, ctx };
+}
+
+function startSession(): Session {
+	const { handlers, ctx } = hostOf(sessionArtifacts);
 	const emit = async (name: string, event: unknown): Promise<unknown[]> => {
 		const results: unknown[] = [];
 		for (const handler of handlers.get(name) ?? []) results.push(await handler(event, ctx));
@@ -163,40 +169,7 @@ describe("repo-rules path-scoped rules for session-internal local:// URIs", () =
 		symlinkSync(sessionArtifacts, linkedArtifacts);
 		const fileInRealLocal = join(realLocal, "linked.md");
 		writeFileSync(fileInRealLocal, "z");
-		const handlers = new Map<string, Handler[]>();
-		const pi = {
-			events: {},
-			logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
-			on(name: string, handler: Handler) {
-				handlers.set(name, [...(handlers.get(name) ?? []), handler]);
-			},
-			registerCommand: () => {},
-			registerTool: () => {},
-			registerMessageRenderer: () => {},
-			appendEntry: () => {},
-			sendMessage: () => {},
-			sendUserMessage: () => {},
-			getActiveTools: () => [],
-			getAllTools: () => [],
-		} as unknown as ExtensionAPI;
-		repoRules(pi);
-		const ctx = {
-			cwd: repo,
-			agent: { kind: "main", id: "main-1", name: "main" },
-			sessionManager: {
-				getCwd: () => repo,
-				getBranch: () => [],
-				getEntries: () => [],
-				getLeafId: () => null,
-				getSessionFile: () => undefined,
-				getArtifactsDir: () => linkedArtifacts,
-				getSessionId: () => "s1",
-			},
-			hasUI: false,
-			isIdle: () => true,
-			getSystemPrompt: () => [],
-			ui: { notify: () => {}, confirm: async () => false },
-		} as unknown as ExtensionContext;
+		const { handlers, ctx } = hostOf(linkedArtifacts);
 		expect(touchedFiles(toolResult("bash", { command: "cat local://linked.md" }, {}), repo, realLocal)).toEqual([]);
 		for (const event of [
 			toolResult("edit", { path: "local://linked.md" }, { path: fileInRealLocal, diff: "" }),
