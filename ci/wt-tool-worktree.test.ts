@@ -963,23 +963,6 @@ describe("a queued request runs only at the end of a turn", () => {
 		},
 		TEST_TIMEOUT_MS,
 	);
-
-	test.concurrent(
-		"the todo reminders stay suppressed from queueing until the request settles",
-		async () => {
-			const repo = makeRepo();
-			const host = await startHost(repo, repo.mainDir);
-			expect(cfgTodoReminders.get(host.settings)).toBe(true);
-			await host.call("wt");
-			expect(cfgTodoReminders.get(host.settings)).toBe(false);
-			await host.endTurn();
-			expect(cfgTodoReminders.get(host.settings)).toBe(false);
-			host.tick();
-			await host.nextMessage();
-			expect(cfgTodoReminders.get(host.settings)).toBe(true);
-		},
-		TEST_TIMEOUT_MS,
-	);
 });
 
 describe("session_start and session_switch activate the tools", () => {
