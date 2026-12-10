@@ -179,6 +179,48 @@ describe("tool-topics prompt indexing for 19.1.0 tool commands", () => {
 		);
 	});
 
+	test("looks native bullets up only inside the native Inputs section", () => {
+		const surface = ["Spawn tasks.", "# Inputs", "{{native-bullet?:task}}", "", "{{native:Available Agents}}"].join("\n");
+		const docs: ToolDocs = { tool: "task", surface, topics: [] };
+		const description = (inputs: readonly string[]): string =>
+			[
+				"namespace functions {",
+				"// Spawn `tasks[]`.",
+				"//",
+				"// # Inputs",
+				...inputs.map((line) => `// ${line}`),
+				"//",
+				"// # Available Agents",
+				"// - `task`: General-purpose subagent",
+				"// - `task:mid`: worker",
+				"type task = (_: {}) => any;",
+				"} // namespace functions",
+			].join("\n");
+
+		const single = indexPrompt([description(["- `task`: self-contained.", "  - Children start blank."])], ["task"]).description("task");
+		if (single.kind !== "found") throw new Error("expected found");
+		expect(toolLines(single.description, docs, ["task"])).toEqual({
+			kind: "ok",
+			lines: [
+				"Spawn tasks.",
+				"# Inputs",
+				"- `task`: self-contained.",
+				"  - Children start blank.",
+				"",
+				"# Available Agents",
+				"- `task`: General-purpose subagent",
+				"- `task:mid`: worker",
+			],
+		});
+
+		const repeated = indexPrompt([description(["- `task`: self-contained.", "- `task`: again."])], ["task"]).description("task");
+		if (repeated.kind !== "found") throw new Error("expected found");
+		expect(toolLines(repeated.description, docs, ["task"])).toEqual({
+			kind: "drift",
+			reason: "native section(s) not found exactly once: bullet:task",
+		});
+	});
+
 	test("renders surface conditions against the active tools before expanding native slots", () => {
 		const surface = [
 			"Spawn tasks.",

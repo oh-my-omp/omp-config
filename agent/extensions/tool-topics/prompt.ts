@@ -52,6 +52,7 @@ const NATIVE = /\{\{native(\?)?:([^}]+)\}\}/g;
 const NATIVE_BULLET = /\{\{native-bullet\?:([^}]+)\}\}/g;
 const STANDALONE_OPTIONAL = /^\{\{(?:native\?:[^}]+|native-bullet\?:[^}]+)\}\}$/;
 const NATIVE_SLOT = /\{\{native(?:-bullet)?\??:[^}]+\}\}/g;
+const INPUTS_HEADING = "Inputs";
 const NAMESPACE_OPEN = "namespace functions {";
 const NAMESPACE_CLOSE = "} // namespace functions";
 const TOOL_COMMANDS_HEADING = "# Tool Commands";
@@ -200,7 +201,12 @@ export function indexPrompt(blocks: readonly string[], tools: readonly string[])
 
 type NativeLookup = { readonly kind: "found"; readonly text: string } | { readonly kind: "absent" } | { readonly kind: "duplicate" };
 
-function nativeSection(description: Description, heading: string): NativeLookup {
+type SectionRange =
+	| { readonly kind: "found"; readonly start: number; readonly end: number }
+	| { readonly kind: "absent" }
+	| { readonly kind: "duplicate" };
+
+function sectionRange(description: Description, heading: string): SectionRange {
 	let start = -1;
 	let level = 0;
 	for (let index = 0; index < description.length; index++) {
@@ -211,28 +217,36 @@ function nativeSection(description: Description, heading: string): NativeLookup 
 		level = match[1]?.length ?? 0;
 	}
 	if (start < 0) return { kind: "absent" };
-	const lines = [lineAt(description, start)];
-	for (let index = start + 1; index < description.length; index++) {
-		const line = lineAt(description, index);
-		const match = HEADING.exec(line);
+	let end = start + 1;
+	for (; end < description.length; end++) {
+		const match = HEADING.exec(lineAt(description, end));
 		if (match !== null && (match[1]?.length ?? 0) <= level) break;
-		lines.push(line);
 	}
+	return { kind: "found", start, end };
+}
+
+function nativeSection(description: Description, heading: string): NativeLookup {
+	const range = sectionRange(description, heading);
+	if (range.kind !== "found") return range;
+	const lines: string[] = [];
+	for (let index = range.start; index < range.end; index++) lines.push(lineAt(description, index));
 	while (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
 	return { kind: "found", text: lines.join("\n") };
 }
 
 function nativeBullet(description: Description, name: string): NativeLookup {
+	const inputs = sectionRange(description, INPUTS_HEADING);
+	if (inputs.kind !== "found") return inputs;
 	const prefix = `- \`${name}\`:`;
 	let start = -1;
-	for (let index = 0; index < description.length; index++) {
+	for (let index = inputs.start + 1; index < inputs.end; index++) {
 		if (!lineAt(description, index).startsWith(prefix)) continue;
 		if (start >= 0) return { kind: "duplicate" };
 		start = index;
 	}
 	if (start < 0) return { kind: "absent" };
 	const lines = [lineAt(description, start)];
-	for (let index = start + 1; index < description.length; index++) {
+	for (let index = start + 1; index < inputs.end; index++) {
 		const line = lineAt(description, index);
 		if (line === "" || line.startsWith("#") || line.startsWith("- ")) break;
 		lines.push(line);
