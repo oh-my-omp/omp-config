@@ -1,5 +1,7 @@
 import { z } from "@oh-my-pi/omptype/zod";
-import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@oh-my-pi/pi-coding-agent";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
+import { loggerOf, MAIN_AGENT, uiContext } from "./host-fixtures.ts";
 
 const snapshotSchema = z
 	.object({
@@ -75,14 +77,23 @@ function parseScenario(args: string[]): Scenario {
 	}
 }
 
-const REGISTRY = [
-	{ name: "read", sourceInfo: { source: "builtin" } },
-	{ name: "bash", sourceInfo: { source: "builtin" } },
-	{ name: "ast_grep", sourceInfo: { source: "builtin" } },
-	{ name: "ast_edit", sourceInfo: { source: "builtin" } },
-	{ name: "zz_ext", sourceInfo: { source: "extension" } },
-	{ name: "B_ext", sourceInfo: { source: "extension" } },
-	{ name: "a_ext", sourceInfo: { source: "extension" } },
+function toolInfo(name: string, source: "builtin" | "extension"): ToolInfo {
+	return {
+		name,
+		description: name,
+		parameters: {},
+		sourceInfo: { path: `<${source}:${name}>`, source, scope: "user", origin: "top-level" },
+	};
+}
+
+const REGISTRY: ToolInfo[] = [
+	toolInfo("read", "builtin"),
+	toolInfo("bash", "builtin"),
+	toolInfo("ast_grep", "builtin"),
+	toolInfo("ast_edit", "builtin"),
+	toolInfo("zz_ext", "extension"),
+	toolInfo("B_ext", "extension"),
+	toolInfo("a_ext", "extension"),
 ];
 
 function pristineSessions(): Session[] {
@@ -144,12 +155,16 @@ async function runSession(astTopLevel: (pi: ExtensionAPI) => void, spec: Session
 	const failAt = (at: NonNullable<Session["failure"]>["at"]) => {
 		if (spec.failure?.at === at) throw spec.failure.thrown;
 	};
-	const pi = {
-		on: (event: string, handler: Handler) => {
+	const pi = stubExtensionApi({
+		on<F extends Handler>(event: string, handler: F) {
 			events.push(event);
 			handlers.push(handler);
 		},
-		logger: { warn: (message: string, meta: unknown) => logged.push({ message, meta }) },
+		logger: loggerOf({
+			warn: (message, meta) => {
+				logged.push({ message, meta });
+			},
+		}),
 		getActiveTools: () => {
 			failAt("getActiveTools");
 			return [...spec.active];
@@ -159,19 +174,17 @@ async function runSession(astTopLevel: (pi: ExtensionAPI) => void, spec: Session
 			applied.push(names);
 			failAt("setActiveTools");
 		},
-		// SAFETY: the extension calls only on, logger.warn, getActiveTools, getAllTools and setActiveTools on its ExtensionAPI.
-	} as unknown as ExtensionAPI;
-	const ctx = {
-		agent: { kind: spec.agent },
+	});
+	const ctx = stubExtensionContext({
+		agent: { ...MAIN_AGENT, kind: spec.agent },
 		hasUI: spec.hasUI,
-		ui: {
-			notify: (message: string, level: string) => {
-				notices.push({ message, level });
+		ui: uiContext({
+			notify: (message, level) => {
+				notices.push({ message, level: level ?? "info" });
 				failAt("notify");
 			},
-		},
-		// SAFETY: the extension reads only agent.kind, hasUI and ui.notify from its context.
-	} as unknown as ExtensionContext;
+		}),
+	});
 	astTopLevel(pi);
 	const factoryLogged = logged.splice(0);
 	const after = snapshot();

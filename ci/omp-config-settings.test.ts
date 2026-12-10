@@ -129,7 +129,8 @@ function applyRun(
 	if (result.status !== 0 && result.stdout.trim() === "") throw new Error(`updater failed: ${result.stderr}`);
 	const report: unknown = JSON.parse(result.stdout);
 	if (!isMapping(report)) throw new Error("no report");
-	return { status: result.status, report: report as unknown as ApplyReport }; // the updater's own --json output
+	// SAFETY: the updater's own --json output is JSON.stringify of its ApplyReport; omp-config-update.ts keeps its report schema private and no exported parser exists.
+	return { status: result.status, report: report as unknown as ApplyReport };
 }
 
 function applyCli(

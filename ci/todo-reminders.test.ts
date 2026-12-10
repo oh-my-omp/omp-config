@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Agent } from "@oh-my-pi/pi-agent-core";
 import type { AssistantMessage } from "@oh-my-pi/pi-ai";
 import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
@@ -30,7 +31,7 @@ function makeTracker(settings: Settings): { tracker: TodoTracker; scheduled: str
 	const manager = SessionManager.inMemory("/tmp/omp-config-todo-reminders");
 	const scheduled: string[] = [];
 	const host: TodoTrackerHost = {
-		agent: { appendMessage: () => {} } as unknown as TodoTrackerHost["agent"],
+		agent: new Agent(),
 		sessionManager: manager,
 		settings,
 		model: () => undefined,

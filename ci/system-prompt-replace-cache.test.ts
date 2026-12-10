@@ -2,8 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext, ToolResultEvent, TurnStartEvent } from "@oh-my-pi/pi-coding-agent";
+import type { BeforeAgentStartEvent, ExtensionContext, ToolResultEvent, TurnStartEvent } from "@oh-my-pi/pi-coding-agent";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import systemPromptReplace from "../agent/extensions-last/system-prompt-replace/index.ts";
+import { loggerOf, MAIN_AGENT, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -36,40 +38,26 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 	const handlers = new Map<string, Handler[]>();
 	const notices: string[] = [];
 	let prompt = initialPrompt;
-	const logger: Pick<ExtensionAPI["logger"], "info" | "warn" | "error" | "debug"> = {
-		info: () => {},
-		warn: () => {},
-		error: () => {},
-		debug: () => {},
-	};
-	// SAFETY: the extension calls only on and logger.warn on its ExtensionAPI; logger is typed from the host's own logger.
-	const pi = {
-		logger,
-		on(name: string, handler: Handler) {
+	const pi = stubExtensionApi({
+		logger: loggerOf(),
+		on<F extends Handler>(name: string, handler: F) {
 			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
 		},
-	} as unknown as ExtensionAPI;
+	});
 	systemPromptReplace(pi);
-	const agent: ExtensionContext["agent"] = { kind: "main", id: "main", name: "main", depth: 0 };
-	const ui: Pick<ExtensionContext["ui"], "notify"> = {
-		notify: (message) => {
-			notices.push(message);
-		},
-	};
-	const sessionManager: Pick<ExtensionContext["sessionManager"], "getEntries" | "getLeafId"> = {
-		getEntries: () => [],
-		getLeafId: () => null,
-	};
-	// SAFETY: the hooks read only cwd, agent, model, hasUI, ui.notify, getSystemPrompt and the session manager's entries and leaf; each member is typed from the host's ExtensionContext.
-	const ctx = {
+	const ctx = stubExtensionContext({
 		cwd,
-		agent,
+		agent: MAIN_AGENT,
 		model: undefined,
-		sessionManager,
+		sessionManager: sessionManagerOf(cwd, { getEntries: () => [], getLeafId: () => null }),
 		getSystemPrompt: () => [...prompt],
 		hasUI: true,
-		ui,
-	} as unknown as ExtensionContext;
+		ui: uiContext({
+			notify: (message) => {
+				notices.push(message);
+			},
+		}),
+	});
 	const emit = async (name: string, event: unknown): Promise<unknown> => {
 		let last: unknown;
 		for (const handler of handlers.get(name) ?? []) last = await handler(event, ctx);

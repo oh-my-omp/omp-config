@@ -2,9 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import type * as ChildMemoryWarning from "../agent/extensions/child-memory-warning/index.ts";
 import { DarwinProcesses } from "../agent/extensions/child-memory-warning/native.ts";
+import { loggerOf, uiContext } from "./host-fixtures.ts";
 
 const TICK_MS = 20;
 const TICK_LIMIT = 500;
@@ -135,20 +137,21 @@ async function boot(cwd: string) {
 		return wait(`${count} more ticks`, () => ticks >= mark + count);
 	};
 	const log = (message: string) => logs.push(message);
-	// SAFETY: the extension calls only on, logger and sendUserMessage on its ExtensionAPI.
-	const pi = {
-		logger: { info: log, warn: log, error: log, debug: () => {} },
-		on(name: string, handler: Handler) {
+	const pi = stubExtensionApi({
+		logger: loggerOf({ info: log, warn: log, error: log }),
+		on<F extends Handler>(name: string, handler: F) {
 			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
 		},
-		sendUserMessage: (text: string, options: unknown) => sent.push({ text, options }),
-	} as unknown as ExtensionAPI;
-	// SAFETY: the extension reads only cwd, agent, isIdle, ui.notify, setInterval and clearTimer from its context.
-	const ctx = {
+		async sendUserMessage(content, options) {
+			const text = typeof content === "string" ? content : content.map((part) => (part.type === "text" ? part.text : "")).join("");
+			sent.push({ text, options });
+		},
+	});
+	const ctx = stubExtensionContext({
 		cwd,
-		agent: { kind: "main", id: "main-1", name: "main" },
+		agent: { kind: "main", id: "main-1", name: "main", depth: 0 },
 		isIdle: () => true,
-		ui: { notify: (text: string, level: unknown) => notes.push({ text, level }) },
+		ui: uiContext({ notify: (text, level) => notes.push({ text, level }) }),
 		setInterval: (callback: () => void) => {
 			const timer = setInterval(() => {
 				ticks += 1;
@@ -162,7 +165,7 @@ async function boot(cwd: string) {
 			cleared += 1;
 			clearInterval(timer);
 		},
-	} as unknown as ExtensionContext;
+	});
 	extension.default(pi);
 	const emit = async (name: string) => {
 		for (const handler of handlers.get(name) ?? []) await handler({ type: name }, ctx);
