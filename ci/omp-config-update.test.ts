@@ -21,7 +21,15 @@ afterAll(() => {
 	for (const dir of roots) rmSync(dir, { recursive: true, force: true });
 });
 
-const GIT_ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+const GIT_ENV = {
+	...process.env,
+	GIT_AUTHOR_NAME: "t",
+	GIT_AUTHOR_EMAIL: "t@t",
+	GIT_COMMITTER_NAME: "t",
+	GIT_COMMITTER_EMAIL: "t@t",
+	GIT_CONFIG_GLOBAL: "/dev/null",
+	GIT_CONFIG_NOSYSTEM: "1",
+};
 
 function git(cwd: string, ...args: string[]): void {
 	const result = spawnSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV });
