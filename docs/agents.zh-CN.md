@@ -11,7 +11,7 @@
 
 ## 子代理定义与模型绑定
 
-子代理的职责、工具限制和 `spawns` 列表写在 omp-subagent-ng 的 `agents/<name>.md` 中，这些定义的 `description` 不写模型；具体模型链写在 `agent/config.yml` 的 `task.agentModelOverrides` 下（修改模型绑定若改变了档位或成本量级，需同步更新下表）。`config.yml` 设置了 `task.structured: true`：每个 task 子代理都必须通过 `yield` 交付结果，omp-subagent-ng 的 `task-completion-judge` 拦截的也是这次调用。除 `reviewer` 外每个定义都声明同一个 `output` schema `{ report: string }`，父会话收到的结果在 `report` 里；`reviewer` 保留内置的裁决 schema（`overall_correctness`、`explanation`、`confidence`、可选 `findings`）；调用方传的 `outputSchema` 仍会在该次调用中覆盖它。
+子代理的职责、工具限制和 `spawns` 列表写在 omp-subagent-ng 的 `agents/<name>.md` 中，这些定义的 `description` 不写模型；具体模型链写在 `agent/config.yml` 的 `task.agentModelOverrides` 下（修改模型绑定若改变了档位或成本量级，需同步更新下表）。`config.yml` 设置了 `task.structured: true`：每个 task 子代理都必须通过 `yield` 交付结果，omp-subagent-ng 的 `task-completion-judge` 拦截的也是这次调用。除 `reviewer` 外每个定义都声明同一个 `output` schema `{ report: string }`，父会话收到的结果在 `report` 里；`reviewer` 保留内置的裁决 schema（`overall_correctness`、`explanation`、`confidence`、可选 `findings`）；调用方传的 `outputSchema` 仍会在该次调用中覆盖它；[tool-topics](extensions.zh-CN.md#tool-topics) 渲染的 `task` 说明要求调用方传一个：用带类型的结构（裁决枚举、逐项检查的布尔值、`{ file, line, claim, verified }` 记录）配合 `schemaMode: "strict"`，而不是散文 `report`。
 
 | 子代理 | 模型 | `config.yml` 绑定的模型链 | 允许派生 (`spawns`) / 工具 (`tools`) | 职责与限制 |
 |---|---|---|---|---|

@@ -15,12 +15,14 @@ Choose and dispatch agents according to each agent's definition text (its descri
 Always set `agent` explicitly inside each `tasks[]` item; never rely on the default and never put `agent` at the top level. User says `parallel` or `parallelize` → use task subagents, not merely parallel tool calls.
 Concurrent writers MUST use `isolated: true`, with non-overlapping file/state ownership and one integration owner. Research-only agents stay shared so they remain reachable. Use repository-relative paths for isolated assignments; identify pre-existing parent changes. Siblings coordinate via `write agent://<id>`. Set interfaces in `context`.
 Tasks NEVER run full builds or whole test suites mid-flight; you run those once at the join. A check scoped to the task's own files that finishes in seconds is fine.
+Give each item one question or one change and a typed `outputSchema`; a later question goes to a new narrow call, not to a finished agent as more work (`help://task/follow-up`).
 User-tagged model agents `m<N>` (`<model agent="m<N>" name="…"/>`) are pinned models, not specialists; spawn one only when the user names it.
 
 # Inputs
 `name`: CamelCase ≤32, unique within the call, auto-generated if omitted; address the agent by name.
 `solutionSpace`: describe how open-ended the child's problem is: whether the fix or design is given, or which causes or designs remain open. Volume of work does not widen it; NEVER mention sibling agents or coordination. (`one fix: rename, names given`; `one fix: slice end in paginate`; `single-flight cache load; races easy to miss`; `several retry API shapes; error classes to choose`; `deadlock cause open, no repro`)
 `isolated`: own worktree; successful changes merge back into the parent.
+`outputSchema`: the shape of the child's `yield` for this call (JTD or JSON Schema), replacing the agent's own output schema; pass `schemaMode: "strict"` with it. Ask for data you act on, not an essay: an enum per verdict, a boolean per check, an array of records per finding, e.g. `{"properties":{"verdict":{"enum":["pass","fail"]},"claims":{"elements":{"properties":{"file":{"type":"string"},"line":{"type":"uint32"},"claim":{"type":"string"},"verified":{"type":"boolean"}}}}}}`. Text a reader needs in full goes to `local://<name>.md`, named in a string field.
 {% if "eval" in tools %}
 `tools`: only names of functions you registered in an `eval` cell with `@tool` (Python) or `tool(fn, {…})` (JS); the child may call them and they run in your kernel (`help://eval/tools`). NEVER list built-in tools (`read`, `grep`, `glob`, `bash`, `ast_grep`, …): a child's built-in tools come from its agent definition, not from `tools`.
 {% endif %}
