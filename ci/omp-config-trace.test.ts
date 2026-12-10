@@ -1,17 +1,33 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type OmpTrace, type ScriptedTurn, type ServedRequest, traceOmp, wireMessage } from "./omp-trace-harness.ts";
+import {
+	modelsYaml,
+	type OmpRun,
+	prefixViolations,
+	runOmpRpc,
+	SCRIPTED_PROVIDER,
+	type ScriptedTurn,
+	type ServedRequest,
+	startScriptedProvider,
+	wireMessage,
+} from "../agent/extensions/_shared/omomp-shared/omp-trace.ts";
 
-type Oracle = "prefix" | "delivery" | "replace";
+type Oracle = "delivery" | "replace";
 
 type Violation = { readonly oracle: Oracle; readonly at: string; readonly detail: string };
 
+type Trace = { readonly run: OmpRun; readonly main: readonly ServedRequest[] };
+
+const OMP = join(import.meta.dir, "..", "node_modules", ".bin", "omp");
 const APPEND = join(import.meta.dir, "..", "agent", "extensions", "append-system-model", "index.ts");
 const REPLACE = join(import.meta.dir, "..", "agent", "extensions-last", "system-prompt-replace", "index.ts");
 const TAMPER_HISTORY = join(import.meta.dir, "fixtures", "trace-tamper-history.ts");
 const TAMPER_DROP = join(import.meta.dir, "fixtures", "trace-tamper-drop.ts");
 const TAMPER_SYSTEM = join(import.meta.dir, "fixtures", "trace-tamper-system.ts");
+const MAIN = "main";
+const AUX = "aux";
+const AUX_MODEL = `${SCRIPTED_PROVIDER}/${AUX}`;
 const SOURCE_TAG = '<system-reminder source="omp-config/append-system-model">';
 const SUPERSEDE = "This reminder supersedes every earlier reminder from omp-config/append-system-model; only this one applies.";
 const FIRST = "TRACE-FRAGMENT-FIRST";
@@ -20,23 +36,23 @@ const TARGET = "You are omp's trusted coding assistant.";
 const REPLACED = "TRACE-REPLACED-SYSTEM-LINE";
 const RUN_TIMEOUT_MS = 30_000;
 const SCRIPT: readonly ScriptedTurn[] = [
-	{ text: "", calls: [{ name: "read", arguments: { path: "notes.txt" } }] },
+	{ calls: [{ name: "read", arguments: { path: "notes.txt" } }] },
 	{ text: "done one" },
 	{ text: "done two" },
 ];
 const EXPECTED_BLOCKS: readonly number[] = [1, 1, 2];
 
 const workspaces: string[] = [];
-let clean: OmpTrace | undefined;
-let history: OmpTrace | undefined;
-let dropped: OmpTrace | undefined;
-let drift: OmpTrace | undefined;
+let clean: Trace | undefined;
+let history: Trace | undefined;
+let dropped: Trace | undefined;
+let drift: Trace | undefined;
 
 function fragmentText(body: string): string {
 	return `---\ntarget: main\n---\n${body}\n`;
 }
 
-function traced(extensions: readonly string[]): Promise<OmpTrace> {
+async function traced(extensions: readonly string[]): Promise<Trace> {
 	const cwd = mkdtempSync("/tmp/omp-config-trace-work-");
 	workspaces.push(cwd);
 	mkdirSync(join(cwd, ".git"));
@@ -47,65 +63,55 @@ function traced(extensions: readonly string[]): Promise<OmpTrace> {
 		join(cwd, ".omp", "REPLACE-SYSTEM-trace.yml"),
 		`- literal: ${JSON.stringify(TARGET)}\n  replace: ${JSON.stringify(`${TARGET} ${REPLACED}`)}\n`,
 	);
-	return traceOmp({
-		cwd,
-		extensions: [APPEND, ...extensions, REPLACE],
-		script: SCRIPT,
-		steps: [
-			{ prompt: "first prompt" },
-			{ prompt: "second prompt", before: () => writeFileSync(join(cwd, "APPEND-SYSTEM-trace.md"), fragmentText(SECOND)) },
-		],
-		timeoutMs: RUN_TIMEOUT_MS,
-	});
+	const provider = startScriptedProvider({ kind: "by-model", turns: { [MAIN]: SCRIPT } });
+	try {
+		const run = await runOmpRpc({
+			omp: OMP,
+			modelsYaml: modelsYaml(provider.baseUrl, [{ id: MAIN }, { id: AUX }]),
+			model: `${SCRIPTED_PROVIDER}/${MAIN}`,
+			extensions: [APPEND, ...extensions, REPLACE],
+			cwd,
+			config: {
+				modelRoles: {
+					default: AUX_MODEL,
+					smol: AUX_MODEL,
+					slow: AUX_MODEL,
+					plan: AUX_MODEL,
+					commit: AUX_MODEL,
+					title: AUX_MODEL,
+					task: AUX_MODEL,
+				},
+				async: { enabled: false },
+			},
+			steps: [
+				{ prompt: "first prompt" },
+				{ prompt: "second prompt", before: () => writeFileSync(join(cwd, "APPEND-SYSTEM-trace.md"), fragmentText(SECOND)) },
+			],
+			timeoutMs: RUN_TIMEOUT_MS,
+		});
+		return { run, main: provider.requests.filter((request) => request.model === MAIN) };
+	} finally {
+		await provider.stop();
+	}
 }
 
-function finished(trace: OmpTrace | undefined): OmpTrace {
+function finished(trace: Trace | undefined): Trace {
 	if (trace === undefined) throw new Error("the omp runs did not finish");
 	return trace;
 }
 
-function firstChangedLine(before: string, after: string): string {
-	const left = before.split("\n");
-	const right = after.split("\n");
-	const index = left.findIndex((line, at) => line !== right[at]);
-	const at = index < 0 ? left.length : index;
-	return `${JSON.stringify(left[at] ?? "")} -> ${JSON.stringify(right[at] ?? "")}`;
-}
-
-function prefixViolations(requests: readonly ServedRequest[]): Violation[] {
-	const violations: Violation[] = [];
-	for (const [index, request] of requests.entries()) {
-		const previous = requests[index - 1];
-		if (previous === undefined) continue;
-		if (!Bun.deepEquals(previous.body.tools, request.body.tools)) {
-			violations.push({ oracle: "prefix", at: `request ${index + 1} tools`, detail: "the tool list changed" });
-		}
-		const before = previous.body.messages;
-		const after = request.body.messages;
-		const changed = before.findIndex((message, at) => !Bun.deepEquals(message, after[at]));
-		if (changed >= 0) {
-			violations.push({
-				oracle: "prefix",
-				at: `request ${index + 1} message ${changed}`,
-				detail: firstChangedLine(wireMessage(before[changed]).text, wireMessage(after[changed]).text),
-			});
-		}
-	}
-	return violations;
-}
-
 function blocksOf(request: ServedRequest | undefined): string[] {
-	return (request?.body.messages ?? [])
-		.map(wireMessage)
-		.filter((message) => message.role !== "system" && message.text.includes(SOURCE_TAG))
-		.map((message) => message.text);
+	return (request?.messages ?? []).flatMap((message) => {
+		const wire = wireMessage(message);
+		return wire !== undefined && wire.role !== "system" && wire.text.includes(SOURCE_TAG) ? [wire.text] : [];
+	});
 }
 
 function deliveryViolations(requests: readonly ServedRequest[]): Violation[] {
 	const violations: Violation[] = [];
 	for (const [index, request] of requests.entries()) {
 		const at = `request ${index + 1}`;
-		if (wireMessage(request.body.messages[0]).text.includes(SOURCE_TAG)) {
+		if (wireMessage(request.messages[0])?.text.includes(SOURCE_TAG) === true) {
 			violations.push({ oracle: "delivery", at, detail: "the system message carries the block" });
 		}
 		const count = blocksOf(request).length;
@@ -127,7 +133,7 @@ function deliveryViolations(requests: readonly ServedRequest[]): Violation[] {
 
 function replaceViolations(requests: readonly ServedRequest[]): Violation[] {
 	return requests.flatMap((request, index) => {
-		const system = wireMessage(request.body.messages[0]);
+		const system = wireMessage(request.messages[0]) ?? { role: "unreadable", text: "" };
 		const count = system.text.split(REPLACED).length - 1;
 		if (system.role === "system" && count === 1 && system.text.includes(`${TARGET} ${REPLACED}`)) return [];
 		return [{ oracle: "replace", at: `request ${index + 1}`, detail: `the ${system.role} message carries the rewrite ${count} times` }];
@@ -148,16 +154,17 @@ afterAll(() => {
 });
 
 describe("real omp with append-system-model and system-prompt-replace over a scripted provider", () => {
-	test("both prompts settle with only scripted model calls, no extension error and a clean exit", () => {
-		const trace = finished(clean);
-		expect({ completed: trace.completed, exitCode: trace.exitCode, stderr: trace.stderr }).toEqual({
-			completed: 2,
-			exitCode: 0,
+	test("both prompts settle with only scripted model calls, no extension error, no stray stdout and a clean exit", () => {
+		const { run, main } = finished(clean);
+		expect({ outcome: run.outcome, exit: run.exit, stderr: run.stderr, strayLines: run.strayLines }).toEqual({
+			outcome: { kind: "settled" },
+			exit: { kind: "exited", code: 0 },
 			stderr: "",
+			strayLines: [],
 		});
-		expect(trace.frames.filter((frame) => frame.type === "prompt_result").map((frame) => frame.status)).toEqual(["completed", "completed"]);
-		expect(trace.frames.filter((frame) => frame.type === "extension_error")).toEqual([]);
-		expect(trace.main.map((request) => request.scripted)).toEqual(SCRIPT.map(() => true));
+		expect(run.frames.filter((frame) => frame.type === "prompt_result").map((frame) => frame.status)).toEqual(["completed", "completed"]);
+		expect(run.frames.filter((frame) => frame.type === "extension_error")).toEqual([]);
+		expect(main.map((request) => request.reply.kind)).toEqual(SCRIPT.map(() => "scripted"));
 	});
 
 	test("every model request is a byte-identical extension of the one before", () => {
@@ -176,11 +183,11 @@ describe("real omp with append-system-model and system-prompt-replace over a scr
 describe("tampered runs turn the oracles red at the tampered spot", () => {
 	test("a context hook that rewrites the delivered block per request breaks the prefix at that block on every later request", () => {
 		const { main } = finished(history);
-		const blockAt = (main[0]?.body.messages ?? []).findIndex((message) => wireMessage(message).text.includes(SOURCE_TAG));
+		const blockAt = (main[0]?.messages ?? []).findIndex((message) => wireMessage(message)?.text.includes(SOURCE_TAG) === true);
 		expect(blockAt).toBeGreaterThan(0);
 		expect(prefixViolations(main)).toEqual([
-			{ oracle: "prefix", at: `request 2 message ${blockAt}`, detail: `"${FIRST} (request 1)" -> "${FIRST} (request 2)"` },
-			{ oracle: "prefix", at: `request 3 message ${blockAt}`, detail: `"${FIRST} (request 2)" -> "${FIRST} (request 3)"` },
+			{ kind: "message-changed", request: 2, message: blockAt, before: `${FIRST} (request 1)`, after: `${FIRST} (request 2)` },
+			{ kind: "message-changed", request: 3, message: blockAt, before: `${FIRST} (request 2)`, after: `${FIRST} (request 3)` },
 		]);
 	});
 
@@ -197,7 +204,7 @@ describe("tampered runs turn the oracles red at the tampered spot", () => {
 	test("a system prompt that drifts per prompt breaks the prefix at the system message of the next prompt", () => {
 		const { main } = finished(drift);
 		expect(prefixViolations(main)).toEqual([
-			{ oracle: "prefix", at: "request 3 message 0", detail: '"TRACE-DRIFT prompt 1" -> "TRACE-DRIFT prompt 2"' },
+			{ kind: "message-changed", request: 3, message: 0, before: "TRACE-DRIFT prompt 1", after: "TRACE-DRIFT prompt 2" },
 		]);
 		expect(replaceViolations(main)).toEqual([]);
 	});
