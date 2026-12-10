@@ -9,6 +9,7 @@
 		"host-stub.ts",
 		"i18n.ts",
 		"internal-url.ts",
+		"omp-trace.ts",
 		"tool-entry.ts"
 	]
 }
