@@ -30,7 +30,10 @@ function hostTaskDescription(steps: boolean): string {
 			evalToolsEnabled: true,
 			isolationEnabled: true,
 			applyIsolatedChanges: true,
-			agents: [{ name: "task:mid", description: "Worker for one slice." }],
+			agents: [
+				{ name: "task", description: "General-purpose subagent with full capabilities for delegated multi-step tasks" },
+				{ name: "task:mid", description: "Worker for one slice." },
+			],
 		},
 		{ lenient: true },
 	);
@@ -97,8 +100,17 @@ describe("SURFACE-task.md rendered against the session's active tools", () => {
 
 	test("native Available Agents is still forwarded and other surfaces still replace their descriptions", async () => {
 		const rendered = await renderedPrompt({ active: ["read", "task", "eval", "fork_task"], steps: false });
-		expect(taskDescription(rendered)).toContain("// # Available Agents\n// - `task:mid`: Worker for one slice.");
+		expect(taskDescription(rendered)).toContain(
+			"// # Available Agents\n// - `task`: General-purpose subagent with full capabilities for delegated multi-step tasks\n// - `task:mid`: Worker for one slice.",
+		);
 		expect(rendered).toContain("// `read` is an almost universal reading tool");
 		expect(rendered).not.toContain("// Session tool read.");
+	});
+
+	test("the bundled `task` agent listed under Available Agents does not collide with the `task` input", async () => {
+		const task = taskDescription(await renderedPrompt({ active: ["read", "task", "eval"], steps: false }));
+		expect(task).toContain("// # Delegation");
+		expect(task.split("// - `task`: self-contained").length).toBe(2);
+		expect(task).toContain("// - `task`: General-purpose subagent with full capabilities for delegated multi-step tasks");
 	});
 });

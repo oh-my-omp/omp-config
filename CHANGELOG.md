@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed tool-topics drift when a bundled task agent listed under Available Agents shared a name with the task input bullet, which had caused the task description to fall back to its native text
+
 ## [2.1.6] - 2026-12-10
 
 ### Changed
