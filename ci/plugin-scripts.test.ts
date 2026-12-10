@@ -55,7 +55,7 @@ function git(cwd: string, ...args: readonly string[]): string {
 
 function historyOnBase(...scripts: readonly string[]): string {
 	const repo = mkdtempSync(join(SCRATCH, "repo-"));
-	git(SCRATCH, "clone", "--quiet", "--no-checkout", "--local", ROOT, repo);
+	git(SCRATCH, "clone", "--quiet", "--no-checkout", "--shared", ROOT, repo);
 	git(repo, "reset", "--quiet", BASE);
 	for (const [index, script] of scripts.entries()) {
 		writeFileSync(join(repo, "install-plugins.sh"), script);
