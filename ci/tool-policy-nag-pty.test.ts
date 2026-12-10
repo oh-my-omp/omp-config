@@ -2,9 +2,13 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import toolPolicyNag from "../agent/extensions/tool-policy-nag/index.ts";
 import { type PtyHit, ptyEvalHit, ptyLineHit, ptyRefusal } from "../agent/extensions/tool-policy-nag/pty.ts";
 import { scanShell } from "../agent/extensions/tool-policy-nag/shell-parser.ts";
+import { loggerOf, MAIN_AGENT } from "./host-fixtures.ts";
 
 type PtyRuleId = PtyHit["rule"];
 
@@ -209,10 +213,16 @@ describe("pty lane gating and pty: true pass-through", () => {
 		for (const dir of temps) rmSync(dir, { recursive: true, force: true });
 	});
 
+	type HostHandler = (event: unknown, ctx: ExtensionContext) => unknown;
+
 	type ToolCallHandler = (
 		event: { toolName: string; toolCallId: string; input: unknown },
-		ctx: { cwd: string; agent: { kind: string } },
+		ctx: ExtensionContext,
 	) => Promise<{ block?: boolean; reason?: string } | undefined>;
+
+	const toolCallOutput = z.object({ block: z.boolean().optional(), reason: z.string().optional() });
+
+	const subagentContext = (cwd: string): ExtensionContext => stubExtensionContext({ cwd, agent: { ...MAIN_AGENT, kind: "sub" } });
 
 	function loadPtyHook(activeTools: readonly string[]): { readonly handler: ToolCallHandler; readonly cwd: string } {
 		const cwd = mkdtempSync(join(tmpdir(), "omp-pty-hook-"));
@@ -222,22 +232,28 @@ describe("pty lane gating and pty: true pass-through", () => {
 			join(cwd, ".omp/plugin-overrides.json"),
 			JSON.stringify({ settings: { "omp-config": { "tool-policy-nag.pty.enabled": true } } }),
 		);
-		let handler: ToolCallHandler | undefined;
-		const pi = {
-			on: (event: string, h: ToolCallHandler) => {
-				if (event === "tool_call") handler = h;
+		let hostHandler: HostHandler | undefined;
+		const pi = stubExtensionApi({
+			on<F extends HostHandler>(event: string, h: F) {
+				if (event === "tool_call") hostHandler = h;
 			},
 			getActiveTools: () => [...activeTools],
-			logger: { info: () => {}, warn: () => {} },
+			logger: loggerOf(),
+			events: new EventBus(),
+		});
+		toolPolicyNag(pi);
+		const registered = hostHandler;
+		if (registered === undefined) throw new Error("no tool_call handler registered");
+		const handler: ToolCallHandler = async (event, ctx) => {
+			const result = await registered(event, ctx);
+			return result === undefined ? undefined : toolCallOutput.parse(result);
 		};
-		toolPolicyNag(pi as unknown as Parameters<typeof toolPolicyNag>[0]);
-		if (handler === undefined) throw new Error("no tool_call handler registered");
 		return { handler, cwd };
 	}
 
 	test("blocks non-pty terminal bash calls and eval calls when write_stdin is active, and allows pty: true", async () => {
 		const { handler, cwd } = loadPtyHook(["bash", "eval", "write_stdin"]);
-		const ctx = { cwd, agent: { kind: "subagent" } };
+		const ctx = subagentContext(cwd);
 		for (const command of ["ssh host", "python3", "tail -f log"]) {
 			const blocked = await handler({ toolName: "bash", toolCallId: "t1", input: { command } }, ctx);
 			expect(blocked?.block).toBe(true);
@@ -255,7 +271,7 @@ describe("pty lane gating and pty: true pass-through", () => {
 
 	test("does not run when write_stdin is absent", async () => {
 		const { handler, cwd } = loadPtyHook(["bash"]);
-		const ctx = { cwd, agent: { kind: "subagent" } };
+		const ctx = subagentContext(cwd);
 		expect(await handler({ toolName: "bash", toolCallId: "t1", input: { command: "ssh host" } }, ctx)).toBeUndefined();
 	});
 });

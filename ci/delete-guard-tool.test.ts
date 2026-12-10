@@ -13,9 +13,15 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import * as path from "node:path";
+import type { AgentToolResult } from "@oh-my-pi/pi-coding-agent";
+import { ExtensionRuntime, loadExtensionFromFactory } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/loader";
+import type { ExtensionRuntime as RuntimeActions } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import { runDeletion, supportedPlatform, trashUnavailable } from "../agent/extensions/delete-guard/backends.ts";
 import deleteGuard from "../agent/extensions/delete-guard/index.ts";
 import { validateTargets } from "../agent/extensions/delete-guard/targets.ts";
+import { loggerOf } from "./host-fixtures.ts";
 
 let root: string;
 let cwd: string;
@@ -316,29 +322,27 @@ describe("runDeletion", () => {
 	});
 });
 
-type DeleteTool = {
-	readonly execute: (
-		id: string,
-		params: unknown,
-		signal: AbortSignal | undefined,
-		onUpdate: undefined,
-		ctx: { readonly cwd: string; readonly hasUI: boolean },
-	) => Promise<{ readonly content: readonly { readonly text: string }[]; readonly isError?: boolean }>;
-};
-
-function registeredDeleteTool(): DeleteTool {
-	let tool: DeleteTool | undefined;
-	const pi = {
-		on: () => {},
-		registerTool: (definition: DeleteTool) => {
-			tool = definition;
+async function registeredDeleteTool() {
+	const runtime: RuntimeActions = new ExtensionRuntime();
+	runtime.getActiveTools = () => ["bash", "delete"];
+	const extension = await loadExtensionFromFactory(
+		(api) => {
+			api.logger = loggerOf();
+			deleteGuard(api);
 		},
-		getActiveTools: () => ["bash", "delete"],
-		logger: { warn: () => {} },
-	};
-	deleteGuard(pi as unknown as Parameters<typeof deleteGuard>[0]);
+		cwd,
+		new EventBus(),
+		runtime,
+		"delete-guard",
+	);
+	const tool = extension.tools.get("delete")?.definition;
 	if (tool === undefined) throw new Error("delete tool was not registered");
 	return tool;
+}
+
+function firstText(result: AgentToolResult): string | undefined {
+	const part = result.content[0];
+	return part?.type === "text" ? part.text : undefined;
 }
 
 describe.skipIf(supportedPlatform(process.platform) === null)("delete tool", () => {
@@ -352,12 +356,16 @@ describe.skipIf(supportedPlatform(process.platform) === null)("delete tool", () 
 			writeFileSync(b, "b");
 			const controller = new AbortController();
 			controller.abort();
-			const result = await registeredDeleteTool().execute("call", { paths: ["a.txt", "b.txt"] }, controller.signal, undefined, {
-				cwd,
-				hasUI: false,
-			});
+			const tool = await registeredDeleteTool();
+			const result = await tool.execute(
+				"call",
+				{ paths: ["a.txt", "b.txt"] },
+				controller.signal,
+				undefined,
+				stubExtensionContext({ cwd, hasUI: false }),
+			);
 			expect(result.isError).toBe(true);
-			expect(result.content[0]?.text).toBe(
+			expect(firstText(result)).toBe(
 				[
 					"delete (trash): 2 of 2 failed; the ok lines took effect, so retry only the failed paths",
 					"failed a.txt: not attempted: the call was cancelled before this path",

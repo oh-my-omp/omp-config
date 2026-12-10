@@ -1,25 +1,32 @@
 import { describe, expect, test } from "bun:test";
-import type { CustomMessage, ExtensionAPI, MessageRenderer } from "@oh-my-pi/pi-coding-agent";
+import { tmpdir } from "node:os";
+import type { CustomMessage, MessageRenderer } from "@oh-my-pi/pi-coding-agent";
+import { ExtensionRuntime, loadExtensionFromFactory } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/loader";
+import type { ExtensionRuntime as RuntimeActions } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { resolveChildren, type UiKind, type UiNode } from "@oh-my-pi/pi-tui";
 import turnJudge from "../agent/extensions/turn-judge/index.ts";
 import { type PromptDetails, promptLine } from "../agent/extensions/turn-judge/message.ts";
+import { loggerOf } from "./host-fixtures.ts";
 
-function registeredRenderer(): MessageRenderer {
-	const renderers = new Map<string, MessageRenderer>();
-	// SAFETY: turnJudge only calls on, registerMessageRenderer, events and logger while it registers.
-	const pi = {
-		events: {},
-		on: () => {},
-		registerMessageRenderer: (customType: string, renderer: MessageRenderer) => {
-			renderers.set(customType, renderer);
+async function registeredRenderer(): Promise<MessageRenderer> {
+	const runtime: RuntimeActions = new ExtensionRuntime();
+	const extension = await loadExtensionFromFactory(
+		(api) => {
+			api.logger = loggerOf();
+			turnJudge(api);
 		},
-		logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
-	} as unknown as ExtensionAPI;
-	turnJudge(pi);
-	const renderer = renderers.get("turn-judge");
+		tmpdir(),
+		new EventBus(),
+		runtime,
+		"turn-judge",
+	);
+	const renderer = extension.messageRenderers.get("turn-judge");
 	if (renderer === undefined) throw new Error("turn-judge registered no message renderer");
 	return renderer;
 }
+
+const renderer = await registeredRenderer();
 
 function render(details: unknown, content = "TJ231-RULE-HELD"): readonly UiNode[] {
 	const message: CustomMessage<unknown> = {
@@ -32,7 +39,7 @@ function render(details: unknown, content = "TJ231-RULE-HELD"): readonly UiNode[
 		timestamp: 1_700_000_000_000,
 	};
 	const theme: Parameters<MessageRenderer>[2] = Object.create(null);
-	return resolveChildren(registeredRenderer()(message, { expanded: false }, theme))();
+	return resolveChildren(renderer(message, { expanded: false }, theme))();
 }
 
 function nodeOf<K extends UiKind>(node: UiNode | undefined, kind: K): UiNode<K> {
