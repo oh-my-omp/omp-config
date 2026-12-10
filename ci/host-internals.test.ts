@@ -23,30 +23,34 @@ import {
 	presentedText,
 } from "../agent/extensions/_shared/host-internals.ts";
 import { captureInteractiveMode } from "../agent/extensions/_shared/interactive-mode.ts";
+import { describeProbeGaps, type MemberKind, probeMembers } from "../agent/extensions/_shared/omomp-shared/host-probe.ts";
+import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
+import { sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
-function methodsOf(target: object, names: readonly string[]): Record<string, string> {
-	return Object.fromEntries(names.map((name) => [name, typeof Reflect.get(target, name)]));
-}
-
-function allFunctions(names: readonly string[]): Record<string, string> {
+function functions(names: readonly string[]): Readonly<Record<string, MemberKind>> {
 	return Object.fromEntries(names.map((name) => [name, "function"]));
 }
 
+function probeGaps(owner: string, target: object, expected: Readonly<Record<string, MemberKind>>): string {
+	return describeProbeGaps(owner, probeMembers(target, expected));
+}
+
 function interactiveContext(sessionId: string, setToolsExpanded: (expanded: boolean) => void): ExtensionContext {
-	const sessionManager = { getSessionId: () => sessionId };
-	// SAFETY: captureInteractiveMode reads only ui.getToolsExpanded, ui.setToolsExpanded and sessionManager.getSessionId.
-	return { sessionManager, ui: { getToolsExpanded: () => false, setToolsExpanded } } as unknown as ExtensionContext;
+	return stubExtensionContext({
+		sessionManager: sessionManagerOf(tmpdir(), { getSessionId: () => sessionId }),
+		ui: uiContext({ getToolsExpanded: () => false, setToolsExpanded }),
+	});
 }
 
 describe("host internals omp-config reaches into", () => {
 	test("InteractiveMode keeps the methods wt-tool and harness-restart capture and call", () => {
 		const names = ["setToolsExpanded", "showError", "showWarning", "showStatus", "present", "restart"];
-		expect(methodsOf(InteractiveMode.prototype, names)).toEqual(allFunctions(names));
+		expect(probeGaps("InteractiveMode.prototype", InteractiveMode.prototype, functions(names))).toBe("");
 		expect(typeof Object.getOwnPropertyDescriptor(InteractiveMode.prototype, "collabGuest")?.get).toBe("function");
 	});
 
 	test("the composer keeps addToHistory, which wt-tool silences while it runs /wt and /move", () => {
-		expect(typeof Composer.prototype.addToHistory).toBe("function");
+		expect(probeGaps("Composer.prototype", Composer.prototype, functions(["addToHistory"]))).toBe("");
 	});
 
 	test("the built-in slash dispatcher still runs /wt and /move", () => {
@@ -76,10 +80,8 @@ describe("host internals omp-config reaches into", () => {
 	});
 
 	test("tool-topics finds a tool session by getToolByName, the member the host help:// handler reads", async () => {
-		expect(methodsOf(AgentSession.prototype, ["getToolByName"])).toEqual(allFunctions(["getToolByName"]));
-		expect(methodsOf(SessionManager.prototype, ["getSessionId", "getSessionFile"])).toEqual(
-			allFunctions(["getSessionId", "getSessionFile"]),
-		);
+		expect(probeGaps("AgentSession.prototype", AgentSession.prototype, functions(["getToolByName"]))).toBe("");
+		expect(probeGaps("SessionManager.prototype", SessionManager.prototype, functions(["getSessionId", "getSessionFile"]))).toBe("");
 		const tool = { docTopics: () => ({ usage: "probe topic body" }) };
 		// SAFETY: the help:// handler reads only getToolByName and getEvalPreludes from its session.
 		const session = { getToolByName: (name: string) => (name === "probe" ? tool : undefined) } as unknown as NonNullable<
