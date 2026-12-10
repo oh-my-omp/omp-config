@@ -1,25 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import type { CustomMessage, ExtensionAPI, MessageRenderer } from "@oh-my-pi/pi-coding-agent";
+import type { CustomMessage, MessageRenderer } from "@oh-my-pi/pi-coding-agent";
+import { ExtensionRuntime, loadExtensionFromFactory } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/loader";
+import type { ExtensionRuntime as RuntimeActions } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { resolveChildren, type UiKind, type UiNode } from "@oh-my-pi/pi-tui";
 import wtTool from "../agent/extensions/wt-tool/index.ts";
 import { type WtOutcome, wtContent } from "../agent/extensions/wt-tool/message.ts";
 
-function registeredRenderer(): MessageRenderer {
-	const renderers = new Map<string, MessageRenderer>();
-	// SAFETY: wtTool only calls on, registerTool, registerMessageRenderer and logger while it registers.
-	const pi = {
-		on: () => {},
-		registerTool: () => {},
-		registerMessageRenderer: (customType: string, renderer: MessageRenderer) => {
-			renderers.set(customType, renderer);
-		},
-		logger: { info: () => {}, warn: () => {} },
-	} as unknown as ExtensionAPI;
-	wtTool(pi);
-	const renderer = renderers.get("wt-tool");
-	if (renderer === undefined) throw new Error("wt-tool registered no message renderer");
-	return renderer;
-}
+const runtime: RuntimeActions = new ExtensionRuntime();
+const extension = await loadExtensionFromFactory(wtTool, "/tmp", new EventBus(), runtime, "wt-tool");
 
 function message(outcome: WtOutcome | undefined): CustomMessage<unknown> {
 	return {
@@ -34,8 +23,10 @@ function message(outcome: WtOutcome | undefined): CustomMessage<unknown> {
 }
 
 function render(outcome: WtOutcome | undefined, expanded = false): UiNode | undefined {
+	const renderer = extension.messageRenderers.get("wt-tool");
+	if (renderer === undefined) throw new Error("wt-tool registered no message renderer");
 	const theme: Parameters<MessageRenderer>[2] = Object.create(null);
-	const [node] = resolveChildren(registeredRenderer()(message(outcome), { expanded }, theme))();
+	const [node] = resolveChildren(renderer(message(outcome), { expanded }, theme))();
 	return node;
 }
 

@@ -4,19 +4,26 @@ import { join } from "node:path";
 import type { AssistantMessage } from "@oh-my-pi/pi-ai";
 import type { AgentEndEvent, AgentToolResult, ExtensionAPI, ExtensionContext, ToolDefinition } from "@oh-my-pi/pi-coding-agent";
 import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
+import { ExtensionRuntime, loadExtensionFromFactory } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/loader";
+import type { ExtensionRuntime as RuntimeActions } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
 import { InteractiveMode } from "@oh-my-pi/pi-coding-agent/modes/interactive-mode";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
 import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import { USER_INTERRUPT_LABEL } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { cfgTodoReminders } from "@oh-my-pi/pi-coding-agent/tools/settings";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import harnessRestart from "../agent/extensions/harness-restart/index.ts";
+import { inertTimer, loggerOf, MAIN_AGENT, uiContext } from "./host-fixtures.ts";
 
 const TOOL = "harness_restart";
 
-type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 type Logged = { readonly message: string; readonly details: unknown };
-type UserMessage = { readonly text: string; readonly options: Parameters<ExtensionAPI["sendUserMessage"]>[1] };
+type UserMessage = {
+	readonly text: Parameters<ExtensionAPI["sendUserMessage"]>[0];
+	readonly options: Parameters<ExtensionAPI["sendUserMessage"]>[1];
+};
 type SentMessage = {
 	readonly message: Parameters<ExtensionAPI["sendMessage"]>[0];
 	readonly options: Parameters<ExtensionAPI["sendMessage"]>[1];
@@ -98,8 +105,9 @@ function healthyHost(): Host {
 	};
 }
 
-function mintTimer(): Timer {
-	return Object.create(null);
+function sessionHandle(members: { readonly sessionManager: SessionManager; readonly settings: Settings }): AgentSessionHandle {
+	// SAFETY: the todo-reminder hold reads only sessionManager and settings of the registered main session.
+	return members as unknown as AgentSessionHandle;
 }
 
 function customEntries(manager: SessionManager): CustomEntryView[] {
@@ -157,81 +165,82 @@ function createScene(manager: SessionManager = SessionManager.inMemory("/tmp/omp
 		collabGuest: { get: () => (host.collabGuest ? {} : undefined) },
 		restart: { value: () => restartThrough(scene) },
 	});
-	// SAFETY: harness-restart reads only these members of the extension context.
-	const ctx = {
+	const ctx = stubExtensionContext({
 		get mode() {
 			return host.mode;
 		},
 		get agent() {
-			return { kind: host.agentKind, id: "main", name: "main", depth: 0 };
+			return { ...MAIN_AGENT, kind: host.agentKind };
 		},
 		sessionManager: manager,
-		ui: {
+		ui: uiContext({
 			getToolsExpanded: () => false,
-			setToolsExpanded: (expanded: boolean) => exposeMode(host.capture, mode, expanded),
-			notify: (message: string, level?: string) => {
+			setToolsExpanded: (expanded) => exposeMode(host.capture, mode, expanded),
+			notify: (message, level) => {
 				notifications.push({ message, level });
 			},
-		},
+		}),
 		isIdle: () => host.idle,
 		hasPendingMessages: () => host.pending,
-		setTimeout: (callback: () => void) => {
-			const timer = mintTimer();
+		setTimeout: (callback) => {
+			const timer = inertTimer();
 			timers.set(timer, callback);
 			return timer;
 		},
-		clearTimer: (timer: Timer) => {
+		clearTimer: (timer) => {
 			timers.delete(timer);
 		},
-	} as unknown as ExtensionContext;
-	// SAFETY: the todo-reminder hold reads only sessionManager and settings of the registered main session.
-	const session = { sessionManager: manager, settings } as unknown as AgentSessionHandle;
-	AgentRegistry.global().register({ id: registryId, displayName: registryId, kind: "main", session, status: "idle" });
+	});
+	AgentRegistry.global().register({
+		id: registryId,
+		displayName: registryId,
+		kind: "main",
+		session: sessionHandle({ sessionManager: manager, settings }),
+		status: "idle",
+	});
 	const scene: Scene = { host, manager, settings, ctx, timers, notifications, restartSnapshots, registryId, current: undefined };
 	scenes.push(scene);
 	return scene;
 }
 
-function load(scene: Scene): Incarnation {
-	const handlers = new Map<string, Handler[]>();
-	const registered: ToolDefinition[] = [];
+async function load(scene: Scene): Promise<Incarnation> {
 	const userMessages: UserMessage[] = [];
 	const sentMessages: SentMessage[] = [];
 	const logged: Logged[] = [];
 	const activations: string[][] = [];
-	// SAFETY: harness-restart uses only on, registerTool, appendEntry, sendUserMessage, sendMessage, getActiveTools, getAllTools, setActiveTools and logger.warn.
-	const pi = {
-		on: (name: string, handler: Handler) => {
-			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
+	const runtime: RuntimeActions = new ExtensionRuntime();
+	runtime.appendEntry = (customType, data) => {
+		scene.manager.appendCustomEntry(customType, data);
+	};
+	runtime.sendUserMessage = async (text, options) => {
+		userMessages.push({ text, options });
+		if (scene.host.userMessageFailure !== undefined) throw scene.host.userMessageFailure;
+	};
+	runtime.sendMessage = (message, options) => {
+		sentMessages.push({ message, options });
+	};
+	runtime.getActiveTools = () => [...scene.host.activeTools];
+	runtime.getAllTools = () => [];
+	runtime.setActiveTools = async (names) => {
+		if (scene.host.setActiveToolsFailure !== undefined) throw scene.host.setActiveToolsFailure;
+		activations.push(names);
+		scene.host.activeTools = names;
+	};
+	const extension = await loadExtensionFromFactory(
+		(api) => {
+			api.logger = loggerOf({
+				warn: (message, details) => {
+					logged.push({ message, details });
+				},
+			});
+			harnessRestart(api);
 		},
-		registerTool: (definition: ToolDefinition) => {
-			registered.push(definition);
-		},
-		appendEntry: (customType: string, data?: unknown) => {
-			scene.manager.appendCustomEntry(customType, data);
-		},
-		sendUserMessage: async (text: string, options?: UserMessage["options"]) => {
-			userMessages.push({ text, options });
-			if (scene.host.userMessageFailure !== undefined) throw scene.host.userMessageFailure;
-		},
-		sendMessage: (message: SentMessage["message"], options?: SentMessage["options"]) => {
-			sentMessages.push({ message, options });
-		},
-		getActiveTools: () => [...scene.host.activeTools],
-		getAllTools: () => [],
-		setActiveTools: async (names: string[]) => {
-			if (scene.host.setActiveToolsFailure !== undefined) throw scene.host.setActiveToolsFailure;
-			activations.push(names);
-			scene.host.activeTools = names;
-		},
-		logger: {
-			warn: (message: string, details?: unknown) => {
-				logged.push({ message, details });
-			},
-		},
-	} as unknown as ExtensionAPI;
-	harnessRestart(pi);
-	const tool = registered.find((definition) => definition.name === TOOL);
+		scene.manager.getCwd(),
+		new EventBus(),
+		runtime,
+		"harness-restart",
+	);
+	const tool = extension.tools.get(TOOL)?.definition;
 	if (tool === undefined) throw new Error(`${TOOL} was not registered`);
 	const incarnation: Incarnation = {
 		tool,
@@ -240,7 +249,7 @@ function load(scene: Scene): Incarnation {
 		logged,
 		activations,
 		emit: async (name, event) => {
-			for (const handler of handlers.get(name) ?? []) await handler(event, scene.ctx);
+			for (const handler of extension.handlers.get(name) ?? []) await handler(event, scene.ctx);
 		},
 		call: (params) => tool.execute("call", params, undefined, undefined, scene.ctx),
 	};
@@ -362,7 +371,7 @@ describe("harness_restart refusals", () => {
 	for (const refusal of refusals) {
 		test(`refuses ${refusal.name}, takes no hold, writes nothing, and leaves the tool usable once the condition clears`, async () => {
 			const scene = createScene();
-			const incarnation = load(scene);
+			const incarnation = await load(scene);
 			refusal.arrange(scene.host);
 
 			const refused = await incarnation.call({ reason: "reload" });
@@ -381,7 +390,7 @@ describe("harness_restart refusals", () => {
 
 	test("refuses a repeated call in every phase of a queued restart and never takes a second hold", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		scene.host.restart = { kind: "stalls" };
 		const refusedIn = async (): Promise<string> => {
 			const refused = await incarnation.call({ reason: "again" });
@@ -407,7 +416,7 @@ describe("harness_restart refusals", () => {
 
 	test("a tool failure is returned as an error result and logged, not thrown into the host", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		scene.host.capture = "ui-throws";
 
 		const result = await incarnation.call({ reason: "x" });
@@ -422,7 +431,7 @@ describe("harness_restart refusals", () => {
 describe("harness_restart transitions", () => {
 	test("queued: the call answers Queued and takes the hold, but writes no marker and asks the host for nothing", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 
 		await queue(incarnation);
 
@@ -435,7 +444,7 @@ describe("harness_restart transitions", () => {
 
 	test("queued -> armed -> running: polls while the session is busy or has pending messages, then restarts exactly once with the marker already durable", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		scene.host.restart = { kind: "stalls" };
 		await arm(scene, incarnation, "reload plugins");
 
@@ -460,7 +469,7 @@ describe("harness_restart transitions", () => {
 
 	test("running: further turns and timers neither restart again nor release the hold", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		scene.host.restart = { kind: "stalls" };
 		await arm(scene, incarnation);
 		await fireTimers(scene);
@@ -477,7 +486,7 @@ describe("harness_restart transitions", () => {
 
 	test("armed -> queued on agent_start cancels the poll timer; the next terminal agent_end re-arms and restarts once", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		scene.host.restart = { kind: "stalls" };
 		await arm(scene, incarnation);
 
@@ -496,7 +505,7 @@ describe("harness_restart transitions", () => {
 
 	test("an agent_end that will continue keeps the restart queued; one that only awaits async work arms it", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		await queue(incarnation);
 
 		await endTurn(incarnation, { willContinue: true });
@@ -508,7 +517,7 @@ describe("harness_restart transitions", () => {
 
 	test("an agent_end without a queued restart does nothing", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 
 		await endTurn(incarnation);
 		await fireTimers(scene);
@@ -520,7 +529,7 @@ describe("harness_restart transitions", () => {
 
 	test("queued -> idle when the user interrupted the turn: nothing restarts, the user and the next turn are told, the tool works again", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		await queue(incarnation, "reload plugins");
 
 		await endTurn(incarnation, { messages: [assistant("stop"), assistant("aborted", USER_INTERRUPT_LABEL)] });
@@ -552,7 +561,7 @@ describe("harness_restart transitions", () => {
 	for (const { name, messages } of notInterrupts) {
 		test(`arms the restart after ${name}`, async () => {
 			const scene = createScene();
-			const incarnation = load(scene);
+			const incarnation = await load(scene);
 			await queue(incarnation);
 
 			await endTurn(incarnation, { messages });
@@ -581,7 +590,7 @@ describe("harness_restart transitions", () => {
 		for (const phase of phases) {
 			test(`${hook} while ${phase.name} drops the restart: no timer, hold released, tool usable again`, async () => {
 				const scene = createScene();
-				const incarnation = load(scene);
+				const incarnation = await load(scene);
 				await phase.reach(scene, incarnation);
 				expect(remindersOn(scene)).toBe(false);
 
@@ -660,7 +669,7 @@ describe("harness_restart todo-reminder hold", () => {
 	for (const exit of exits) {
 		test(`suppresses todo reminders from the call until ${exit.name}, then restores the default`, async () => {
 			const scene = createScene();
-			const incarnation = load(scene);
+			const incarnation = await load(scene);
 			expect(remindersOn(scene)).toBe(true);
 			await queue(incarnation);
 			expect(remindersOn(scene)).toBe(false);
@@ -674,7 +683,7 @@ describe("harness_restart todo-reminder hold", () => {
 
 	test("a refused call while a restart is queued neither takes nor leaks a hold", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		await queue(incarnation);
 		const refused = await incarnation.call({ reason: "again" });
 		expect(refused.isError).toBe(true);
@@ -686,7 +695,7 @@ describe("harness_restart todo-reminder hold", () => {
 
 	test("a session that already had a runtime todo-reminder override gets it back after the hold", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		cfgTodoReminders.override(scene.settings, true);
 		await queue(incarnation);
 		expect(remindersOn(scene)).toBe(false);
@@ -750,7 +759,7 @@ describe("harness_restart failed restarts", () => {
 	for (const failure of failures) {
 		test(`when ${failure.name}: the agent is told, the marker is consumed or never written, and the next start announces nothing`, async () => {
 			const scene = createScene();
-			const incarnation = load(scene);
+			const incarnation = await load(scene);
 			await arm(scene, incarnation, "reload plugins");
 			failure.arrange(scene.host);
 
@@ -773,7 +782,7 @@ describe("harness_restart failed restarts", () => {
 			}
 
 			Object.assign(scene.host, healthyHost());
-			const next = load(scene);
+			const next = await load(scene);
 			await startSession(next);
 			expect(next.userMessages).toEqual([]);
 			await queue(next, "idle again");
@@ -782,7 +791,7 @@ describe("harness_restart failed restarts", () => {
 
 	test("a failure notice the host refuses is logged and does not escape", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		await arm(scene, incarnation);
 		scene.host.restart = { kind: "returns" };
 		scene.host.userMessageFailure = new Error("session closed");
@@ -801,7 +810,7 @@ describe("harness_restart failed restarts", () => {
 describe("harness_restart marker and announcement", () => {
 	test("the marker is durable before restart() runs; the next session start announces it once and consumes it; later starts stay silent", async () => {
 		const scene = createScene();
-		const first = load(scene);
+		const first = await load(scene);
 
 		await restartAndReplaceProcess(scene, first, "plugins changed");
 
@@ -811,7 +820,7 @@ describe("harness_restart marker and announcement", () => {
 		expect(customEntries(scene.manager).map((entry) => entry.data)).toEqual([{ reason: "plugins changed", at: expect.any(Number) }]);
 		expect(remindersOn(scene)).toBe(true);
 
-		const second = load(scene);
+		const second = await load(scene);
 		await startSession(second);
 
 		const at = atOf(scene.restartSnapshots[0]?.[0]?.data);
@@ -827,7 +836,7 @@ describe("harness_restart marker and announcement", () => {
 		]);
 
 		await startSession(second);
-		const third = load(scene);
+		const third = await load(scene);
 		await startSession(third);
 		expect(second.userMessages).toHaveLength(1);
 		expect(third.userMessages).toEqual([]);
@@ -836,9 +845,9 @@ describe("harness_restart marker and announcement", () => {
 
 	test("a session switch into a session that carries the marker announces it once", async () => {
 		const scene = createScene();
-		await restartAndReplaceProcess(scene, load(scene), "switch target");
+		await restartAndReplaceProcess(scene, await load(scene), "switch target");
 
-		const next = load(scene);
+		const next = await load(scene);
 		await startSession(next, "session_switch");
 		await startSession(next, "session_switch");
 
@@ -848,14 +857,14 @@ describe("harness_restart marker and announcement", () => {
 
 	test("the reason is trimmed, and a call without one is announced as having none", async () => {
 		const trimmed = createScene();
-		await restartAndReplaceProcess(trimmed, load(trimmed), "  needs reload \n");
-		const afterTrimmed = load(trimmed);
+		await restartAndReplaceProcess(trimmed, await load(trimmed), "  needs reload \n");
+		const afterTrimmed = await load(trimmed);
 		await startSession(afterTrimmed);
 		expect(afterTrimmed.userMessages[0]?.text).toContain("Reason was: needs reload.");
 
 		const bare = createScene();
-		await restartAndReplaceProcess(bare, load(bare), undefined);
-		const afterBare = load(bare);
+		await restartAndReplaceProcess(bare, await load(bare), undefined);
+		const afterBare = await load(bare);
 		await startSession(afterBare);
 		expect(afterBare.userMessages[0]?.text).toContain("No reason was recorded.");
 		expect(afterBare.userMessages[0]?.text).not.toContain("Reason was");
@@ -863,41 +872,41 @@ describe("harness_restart marker and announcement", () => {
 
 	test("an announcement the host refuses is logged and the marker stays pending, so the next start delivers it once", async () => {
 		const scene = createScene();
-		await restartAndReplaceProcess(scene, load(scene), "retry me");
+		await restartAndReplaceProcess(scene, await load(scene), "retry me");
 
 		scene.host.userMessageFailure = new Error("not admitted");
-		const failing = load(scene);
+		const failing = await load(scene);
 		await startSession(failing);
 		expect(failing.userMessages).toHaveLength(1);
 		expect(failing.logged).toEqual([{ message: "harness-restart: completion notice failed", details: { error: "not admitted" } }]);
 		expect(customEntries(scene.manager)).toHaveLength(1);
 
 		scene.host.userMessageFailure = undefined;
-		const retrying = load(scene);
+		const retrying = await load(scene);
 		await startSession(retrying);
 		await startSession(retrying);
 		expect(retrying.userMessages).toHaveLength(1);
 		expect(retrying.userMessages[0]?.text).toContain("Reason was: retry me.");
 		expect(customEntries(scene.manager)).toHaveLength(2);
 
-		const after = load(scene);
+		const after = await load(scene);
 		await startSession(after);
 		expect(after.userMessages).toEqual([]);
 	});
 
 	test("a subagent session start neither announces nor consumes the marker; a main one outside the TUI announces but does not touch the tool set", async () => {
 		const scene = createScene();
-		await restartAndReplaceProcess(scene, load(scene), "main only");
+		await restartAndReplaceProcess(scene, await load(scene), "main only");
 
 		scene.host.agentKind = "sub";
-		const subagent = load(scene);
+		const subagent = await load(scene);
 		await startSession(subagent);
 		expect(subagent.userMessages).toEqual([]);
 		expect(customEntries(scene.manager)).toHaveLength(1);
 
 		scene.host.agentKind = "main";
 		scene.host.mode = "print";
-		const printing = load(scene);
+		const printing = await load(scene);
 		await startSession(printing);
 		expect(printing.userMessages).toHaveLength(1);
 		expect(printing.activations).toEqual([]);
@@ -906,7 +915,7 @@ describe("harness_restart marker and announcement", () => {
 
 	test("a fresh session announces nothing", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 
 		await startSession(incarnation);
 
@@ -929,10 +938,10 @@ describe("harness_restart marker and announcement", () => {
 	for (const boundary of boundaries) {
 		test(`${boundary.name} after the restart and before the announcement retires the marker`, async () => {
 			const scene = createScene();
-			await restartAndReplaceProcess(scene, load(scene), "stale");
+			await restartAndReplaceProcess(scene, await load(scene), "stale");
 			boundary.append(scene.manager);
 
-			const next = load(scene);
+			const next = await load(scene);
 			await startSession(next);
 
 			expect(next.userMessages).toEqual([]);
@@ -941,13 +950,13 @@ describe("harness_restart marker and announcement", () => {
 
 	test("a marker entry with malformed data is ignored", async () => {
 		const donor = createScene();
-		await restartAndReplaceProcess(donor, load(donor), "donor");
+		await restartAndReplaceProcess(donor, await load(donor), "donor");
 		const type = customEntries(donor.manager)[0]?.customType;
 		if (type === undefined) throw new Error("no marker type observed");
 
 		const scene = createScene();
 		scene.manager.appendCustomEntry(type, { reason: 7, at: "yesterday" });
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		await startSession(incarnation);
 
 		expect(incarnation.userMessages).toEqual([]);
@@ -960,7 +969,7 @@ describe("harness_restart marker and announcement", () => {
 		let manager = SessionManager.create(root, sessionDir);
 		try {
 			const first = createScene(manager);
-			await restartAndReplaceProcess(first, load(first), "disk round trip");
+			await restartAndReplaceProcess(first, await load(first), "disk round trip");
 			await manager.ensureOnDisk();
 			await manager.flush();
 			const file = manager.getSessionFile();
@@ -970,7 +979,7 @@ describe("harness_restart marker and announcement", () => {
 
 			manager = await SessionManager.open(file, sessionDir);
 			const second = createScene(manager);
-			const announcing = load(second);
+			const announcing = await load(second);
 			await startSession(announcing);
 			await manager.flush();
 			expect(announcing.userMessages).toHaveLength(1);
@@ -983,7 +992,7 @@ describe("harness_restart marker and announcement", () => {
 
 			manager = await SessionManager.open(file, sessionDir);
 			const third = createScene(manager);
-			const silent = load(third);
+			const silent = await load(third);
 			await startSession(silent);
 			expect(silent.userMessages).toEqual([]);
 		} finally {
@@ -1009,7 +1018,7 @@ function customLinesOf(file: string): CustomEntryView[] {
 describe("harness_restart activation", () => {
 	test("registers the tool inactive and essential, and activates it once for a main TUI session", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 
 		expect(incarnation.tool).toMatchObject({ name: TOOL, defaultInactive: true, loadMode: "essential", approval: "exec" });
 
@@ -1031,7 +1040,7 @@ describe("harness_restart activation", () => {
 		]) {
 			const scene = createScene();
 			arrange(scene.host);
-			const incarnation = load(scene);
+			const incarnation = await load(scene);
 
 			await startSession(incarnation);
 
@@ -1042,7 +1051,7 @@ describe("harness_restart activation", () => {
 
 	test("a session_start hook failure is logged and does not escape", async () => {
 		const scene = createScene();
-		const incarnation = load(scene);
+		const incarnation = await load(scene);
 		scene.host.setActiveToolsFailure = new Error("registry closed");
 
 		await startSession(incarnation);

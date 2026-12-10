@@ -1,30 +1,23 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@oh-my-pi/pi-coding-agent";
+import type { ToolDefinition } from "@oh-my-pi/pi-coding-agent";
+import { ExtensionRuntime, loadExtensionFromFactory } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/loader";
+import type { ExtensionRuntime as RuntimeActions } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
 import { type LegacyToolRenderer, legacyParts, legacyView } from "@oh-my-pi/pi-coding-agent/ui/tools/legacy";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { resolveChildren, setNativeRenderingForTest, type UiKind, type UiNode } from "@oh-my-pi/pi-tui";
 import { LANGUAGE_ENV } from "../agent/extensions/_shared/i18n.ts";
+import { stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import type { CheckCard, WtCard } from "../agent/extensions/wt-tool/card.ts";
 import wtTool from "../agent/extensions/wt-tool/index.ts";
+import { MAIN_AGENT } from "./host-fixtures.ts";
 
 type AnyTool = ToolDefinition & { readonly mergeCallAndResult?: boolean };
 
-function registeredTools(): ReadonlyMap<string, AnyTool> {
-	const tools = new Map<string, AnyTool>();
-	// SAFETY: wtTool only calls on, registerTool, registerMessageRenderer and logger while it registers.
-	const pi = {
-		on: () => {},
-		registerTool: (tool: AnyTool) => {
-			tools.set(tool.name, tool);
-		},
-		registerMessageRenderer: () => {},
-		logger: { info: () => {}, warn: () => {} },
-	} as unknown as ExtensionAPI;
-	wtTool(pi);
-	return tools;
-}
+const runtime: RuntimeActions = new ExtensionRuntime();
+const extension = await loadExtensionFromFactory(wtTool, "/tmp", new EventBus(), runtime, "wt-tool");
 
 function toolNamed(name: "wt" | "wt_remove"): AnyTool {
-	const tool = registeredTools().get(name);
+	const tool = extension.tools.get(name)?.definition;
 	if (tool === undefined) throw new Error(`${name} was not registered`);
 	return tool;
 }
@@ -260,7 +253,7 @@ describe("wt and wt_remove tool cards", () => {
 	});
 
 	test("the tool itself returns the same model text with a typed details variant", async () => {
-		const ctx = { mode: "print", agent: { kind: "main" } } as unknown as ExtensionContext;
+		const ctx = stubExtensionContext({ mode: "print", agent: MAIN_AGENT });
 		const result = await toolNamed("wt_remove").execute("call-1", {}, undefined, undefined, ctx);
 		expect(result.content).toEqual([{ type: "text", text: "wt_remove: only the main session of the interactive TUI can use this tool." }]);
 		expect(result.isError).toBe(true);
