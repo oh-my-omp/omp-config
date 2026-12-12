@@ -14,5 +14,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["agent/**/*.ts", "ci/**/*.ts", "sandbox/**/*.ts"]
+	"include": ["agent/**/*.ts", "ci/**/*.ts", "sandbox/**/*.ts", "tests/**/*.ts"]
 }
