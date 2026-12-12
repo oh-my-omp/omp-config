@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Added the shared copy of `ui-e2e.ts` from oh-my-omp/shared@d4eb741 and the UI E2E suite `tests/ui-e2e.suite.ts`, which shared's `e2e.ts` runs by hand over every extension UI surface (the `input-polish` preview, the `omomp-changelog` start message and `/omomp-changelog`, `/omp-config-autoupdate`, the `turn-judge` prompt message, `/watchdog`, the `wt` and `wt_remove` cards and the `wt-tool` reports) in omp's TUI and in headless Tern; `bun run test` and the `omomp-check` workflow do not run it ([#620](https://github.com/oh-my-omp/omp-config/issues/620))
+
 ## [2.2.0] - 2026-12-11
 
 ### Added

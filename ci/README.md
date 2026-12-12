@@ -9,7 +9,7 @@ This node designs omp-config's configuration check: in a throwaway environment i
 - **Non-goals**: having the model carry out tasks or call tools; verifying the verdicts of paid helpers (`task-split-check`, `task-completion-judge`); TUI-only behavior; running in CI.
 - **Inputs**: the repository working tree (the thing checked), `@oh-my-pi/pi-coding-agent` on npm, the plugins declared in `install-plugins.sh`, and, in live mode only, the Kilo gateway's anonymous free model.
 
-Implementation: `ci/check.ts`, a manual entry; it is not part of `bun test` or of any workflow. The [trace test](#trace-test), which runs real omp inside `bun run test`, is described after the workflow. Two separate manual nodes in this directory, the [delete-guard Windows acceptance](#delete-guard-windows-acceptance) and the [windows-accept entry](#windows-accept-entry), are described at the end.
+Implementation: `ci/check.ts`, a manual entry; it is not part of `bun test` or of any workflow. The [trace test](#trace-test), which runs real omp inside `bun run test`, is described after the workflow, followed by the [UI E2E suite](#ui-e2e-suite), a manual entry that drives the extensions' UI surfaces in omp's TUI and in headless Tern. Two separate manual nodes in this directory, the [delete-guard Windows acceptance](#delete-guard-windows-acceptance) and the [windows-accept entry](#windows-accept-entry), are described at the end.
 
 ## Problem
 
@@ -130,7 +130,7 @@ The check does not cover:
 - tool calls and subagent dispatch paths (the behavior of tools such as `todo-ng`'s `todo` and its reminders, `isolation-nudge`, `task-split-check`, `task-completion-judge` and `ctx`);
 - the model's wording and helper verdicts: in local mode every reply is scripted;
 - the availability and credentials of the paid models themselves;
-- TUI-only behavior (`input-polish`'s keys and preview picker, `omp-thinking-translator`'s rendering);
+- TUI-only behavior (`input-polish`'s keys and preview picker, `omp-thinking-translator`'s rendering); the [UI E2E suite](#ui-e2e-suite) drives this repository's UI surfaces;
 - the networked path of automatic update (`auto`, `/omp-config-autoupdate run`) and the maintenance commands (`/update-omp`, `/sync-omp-config`, `/migrate-omp-keys`);
 - skills: the check runs with `skills.enabled: false`, so neither the skills plugins ship nor omp's skill description compression is exercised;
 - `omp-light.exe` on Windows.
@@ -177,6 +177,28 @@ The failure feedback is split by event:
   - Model capability paths: the scripted models declare no reasoning, a 200k context window and the `openai` thinking dialect, so OMP's reasoning and thinking handling, capability probes and compaction thresholds for real models are not exercised.
   - Provider failures: the scripted server never fails, so OMP's retry, rate-limit and error handling is not exercised.
   - Stream decoding: replies use the harness's fixed SSE shape, so a provider changing its stream format in a way OMP misreads is not seen.
+
+## UI E2E suite
+
+`tests/ui-e2e.suite.ts` drives every UI surface that `oh-my-omp/shared`'s surface gate finds under `agent/extensions/` (message renderers, tool cards, widgets, slash commands) in a real omp, once in omp's TUI and once in headless Tern, and checks what each one renders. It is a manual entry: neither `bun run test` nor the `omomp-check` workflow runs it.
+
+- **Command**: after `bun install` here, from this repository's root, `bun ../shared/e2e.ts . --require-tern`, where `../shared` is a checkout of `oh-my-omp/shared` with its dependencies installed. `--gate-only` runs only the surface gate, `--backend tui|tern` one backend, `--filter <text>` the scenarios whose id holds the text. It needs `omp` and `tern` on `PATH` and writes its logs, screens and Tern screenshots under `/tmp/omomp-ui-e2e-logs/` (`--log-dir`).
+- **Gate**: each surface the gate finds is covered by a scenario in both backends, and each cover names a surface that exists; a new or renamed surface fails the run until a scenario covers it. This repository has no `omp.extensions` manifest, so each scenario lists the extension it loads in `extensions`.
+- **Isolation**: every run has its own temporary home, agent directory, `XDG_*` directories and working directory, `auth.encrypt: false`, `--offline` and a scripted model on the loopback; it never reads or writes `~/.omp`. A scenario's fixture prepares what it needs before omp starts: a `WATCHDOG-*.md` file, a git repository or a linked worktree, an omomp member plugin with its changelog and a `seen.json` marker under the run's home, or a session file the run resumes.
+- **Environment**: the TUI backend passes the calling shell's environment on apart from Tern's socket variables. Run it outside a Tern pane, or with `TERM_PROGRAM` and the `TERN_*` variables unset: otherwise omp also writes Tern's native frames into the TUI backend's terminal, and the screen holds their text.
+
+|Scenario|Surfaces|Drives and checks|
+|---|---|---|
+|`watchdog-command`|`/watchdog`|List, `off <name> session`, list again: the notices in order and in notice style; no model request; the watchdog file is unchanged|
+|`omp-config-autoupdate-command`|`/omp-config-autoupdate`|Status, `on`, status: the notices in order; no model request; the switch lands in the run's plugin settings. `run` is not driven, because it fetches GitHub|
+|`input-polish-preview-tui`, `input-polish-preview-tern`|`input-polish` widget|The key on a draft opens the preview with the polished draft, Enter sends the polished draft as the prompt, the key on a second draft opens the preview again with the draft dimmed under it. Tern uses `alt+enter`, because headless Tern sends an Option+letter chord as the plain letter|
+|`omomp-changelog-start-and-command`|`omomp-changelog-start` message, `/omomp-changelog`|An upgraded member shows the summary start message and advances the marker; `/omomp-changelog last` shows only the latest release day|
+|`omomp-changelog-start-expanded`|`omomp-changelog-start` message|`startup.changelogMode: expanded` shows the release days with their categories and entries|
+|`turn-judge-replayed-prompt`|`turn-judge` message|A resumed session holding a prompt with two judgments renders both heads and their markdown; the next request carries both prompts|
+|`wt-create`|`wt` tool card, `wt-tool` message|`wt` queues `/wt`, the session moves into a new worktree under the run's home, and the created report renders|
+|`wt-remove`|`wt_remove` tool card, `wt-tool` message|The check card (SAFE and its confirm value), the confirmed call with that value, the removal report; the worktree directory is gone and its branch kept|
+
+- **Blind spots**: real model replies and the role models' wording; the networked `/omp-config-autoupdate run` and startup auto-update; the default `alt+s` key in Tern; `turn-judge`'s judging itself, whose prompt the suite replays.
 
 ## delete-guard Windows acceptance
 
