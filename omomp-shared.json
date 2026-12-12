@@ -10,6 +10,7 @@
 		"i18n.ts",
 		"internal-url.ts",
 		"omp-trace.ts",
-		"tool-entry.ts"
+		"tool-entry.ts",
+		"ui-e2e.ts"
 	]
 }
