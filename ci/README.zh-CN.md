@@ -9,7 +9,7 @@
 - **非目标**：让模型执行任务或调用工具；验证付费 helper 的判定（`task-split-check`、`task-completion-judge`）；TUI 专属行为；在 CI 中运行。
 - **输入**：仓库工作区（被检查对象），npm 上的 `@oh-my-pi/pi-coding-agent`，`install-plugins.sh` 声明的插件，以及仅在 live 模式下使用的 Kilo 网关匿名免费模型。
 
-实现：`ci/check.ts`，手动运行的入口；不属于 `bun test`，也不在任何 workflow 中运行。在 `bun run test` 中运行真实 omp 的 [Trace 测试](#trace-测试) 见 workflow 一节之后。本目录另有两个独立的手动节点 [delete-guard Windows 验收](#delete-guard-windows-验收) 与 [windows-accept 入口](#windows-accept-入口)，见文末。
+实现：`ci/check.ts`，手动运行的入口；不属于 `bun test`，也不在任何 workflow 中运行。在 `bun run test` 中运行真实 omp 的 [Trace 测试](#trace-测试) 见 workflow 一节之后，其后是 [UI E2E 套件](#ui-e2e-套件)：在 omp TUI 与无头 Tern 中驱动各扩展 UI 表面的手动入口。本目录另有两个独立的手动节点 [delete-guard Windows 验收](#delete-guard-windows-验收) 与 [windows-accept 入口](#windows-accept-入口)，见文末。
 
 ## 问题
 
@@ -130,7 +130,7 @@ flowchart TB
 - 工具调用与 subagent 派发路径（`todo-ng` 的 `todo` 及其提醒、`isolation-nudge`、`task-split-check`、`task-completion-judge`、`ctx` 等工具的行为）；
 - 模型的措辞与 helper 的判定：本地模式下每条回复都是脚本给出的；
 - 付费模型本身的可用性和凭据；
-- TUI 专属行为（`input-polish` 的按键与预览 picker，`omp-thinking-translator` 的渲染）；
+- TUI 专属行为（`input-polish` 的按键与预览 picker，`omp-thinking-translator` 的渲染）；本仓库的 UI 表面由 [UI E2E 套件](#ui-e2e-套件) 驱动；
 - 自动更新的联网路径（`auto`、`/omp-config-autoupdate run`）和维护命令（`/update-omp`、`/sync-omp-config`、`/migrate-omp-keys`）；
 - skills：检查以 `skills.enabled: false` 运行，插件自带的 skills 与 omp 的 skill 描述压缩都不经过；
 - Windows 的 `omp-light.exe`。
@@ -177,6 +177,28 @@ CI_KEEP_ROOT=1 bun ci/check.ts       # 保留临时根目录以便排查
   - 模型能力路径：脚本化模型声明不推理、200k 上下文窗口和 `openai` 思考方言，因此 OMP 对真实模型的推理与思考处理、能力探测和压缩阈值都没有被执行。
   - provider 故障：脚本化服务器从不失败，因此 OMP 的重试、限流与错误处理没有被执行。
   - 流解码：回复使用 harness 固定的 SSE 形状，provider 改变流格式而 OMP 读错的情况看不到。
+
+## UI E2E 套件
+
+`tests/ui-e2e.suite.ts` 在真实 omp 中驱动 `oh-my-omp/shared` 表面门禁在 `agent/extensions/` 下找到的每个 UI 表面（消息渲染器、工具卡片、widget、斜杠命令），omp TUI 与无头 Tern 各跑一遍，并检查每个表面渲染出的内容。它是手动入口：`bun run test` 与 `omomp-check` workflow 都不运行它。
+
+- **命令**：在本仓库执行过 `bun install` 后，于本仓库根目录运行 `bun ../shared/e2e.ts . --require-tern`，其中 `../shared` 是装好了自身依赖的 `oh-my-omp/shared` 检出。`--gate-only` 只跑表面门禁，`--backend tui|tern` 只跑一个后端，`--filter <text>` 只跑 id 含该文本的场景。需要 `PATH` 上有 `omp` 与 `tern`；日志、屏幕与 Tern 截图写在 `/tmp/omomp-ui-e2e-logs/` 下（`--log-dir`）。
+- **门禁**：门禁找到的每个表面都由某个场景在两个后端覆盖，每条覆盖声明都指向存在的表面；新增或改名的表面在有场景覆盖之前使运行失败。本仓库没有 `omp.extensions` 清单，因此每个场景在 `extensions` 中列出它加载的扩展。
+- **隔离**：每次运行有自己的临时 home、agent 目录、`XDG_*` 目录与工作目录，`auth.encrypt: false`、`--offline`，以及本机回环上的脚本化模型；从不读写 `~/.omp`。场景的 fixture 在 omp 启动前准备它需要的东西：一个 `WATCHDOG-*.md` 文件、一个 git 仓库或链接工作树、运行 home 下带 changelog 与 `seen.json` 标记的 omomp 成员插件，或运行要恢复的会话文件。
+- **环境**：TUI 后端把调用方 shell 的环境变量原样传下去，只去掉 Tern 的 socket 变量。请在 Tern 窗格之外运行，或先取消 `TERM_PROGRAM` 与 `TERN_*` 变量：否则 omp 还会把 Tern 原生帧写进 TUI 后端的终端，屏幕上会出现它们的文本。
+
+|场景|表面|驱动与检查|
+|---|---|---|
+|`watchdog-command`|`/watchdog`|列表、`off <name> session`、再列一次：通知按顺序出现且为通知样式；没有模型请求；watchdog 文件不变|
+|`omp-config-autoupdate-command`|`/omp-config-autoupdate`|状态、`on`、状态：通知按顺序出现；没有模型请求；开关写进本次运行的插件设置。不驱动 `run`，因为它会访问 GitHub|
+|`input-polish-preview-tui`、`input-polish-preview-tern`|`input-polish` widget|在草稿上按快捷键打开带润色稿的预览，Enter 把润色稿作为 prompt 发出，在第二份草稿上再按快捷键重新打开预览，其下的草稿变暗。Tern 使用 `alt+enter`，因为无头 Tern 把 Option+字母组合键作为单个字母发送|
+|`omomp-changelog-start-and-command`|`omomp-changelog-start` 消息、`/omomp-changelog`|升级过的成员显示摘要式启动消息并推进标记；`/omomp-changelog last` 只显示最近一个发布日|
+|`omomp-changelog-start-expanded`|`omomp-changelog-start` 消息|`startup.changelogMode: expanded` 显示各发布日及其分类与条目|
+|`turn-judge-replayed-prompt`|`turn-judge` 消息|恢复的会话中带两条判断的提示渲染出两个标题及其 markdown；下一个请求带上两条提示|
+|`wt-create`|`wt` 工具卡片、`wt-tool` 消息|`wt` 排队 `/wt`，会话移入运行 home 下的新工作树，创建报告渲染出来|
+|`wt-remove`|`wt_remove` 工具卡片、`wt-tool` 消息|检查卡片（SAFE 及其确认值）、带该值的确认调用、移除报告；工作树目录被删除，分支保留|
+
+- **盲区**：真实模型的回复与角色模型的措辞；联网的 `/omp-config-autoupdate run` 与启动时自动更新；Tern 中默认的 `alt+s` 快捷键；`turn-judge` 的判断本身，套件只重放其提示。
 
 ## delete-guard Windows 验收
 
