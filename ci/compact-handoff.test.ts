@@ -15,6 +15,7 @@ import langNag from "../agent/extensions/lang-nag/index.ts";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
 import toolPolicyNag from "../agent/extensions/tool-policy-nag/index.ts";
 import turnJudge from "../agent/extensions/turn-judge/index.ts";
+import waitGuard from "../agent/extensions/wait-guard/index.ts";
 import { registerWatchdog } from "../agent/extensions/watchdog-agent/runtime.ts";
 import { loggerOf, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
@@ -87,6 +88,7 @@ describe("omp-config compact-handoff integration", () => {
 		turnJudge(host.pi);
 		registerWatchdog(host.pi);
 		langNag(host.pi);
+		waitGuard(host.pi);
 
 		expect(host.handlers.get("session.compacting")?.length).toBe(1);
 
@@ -146,6 +148,7 @@ describe("omp-config compact-handoff integration", () => {
 		expect(extraContext).toContain("noise-guard [omp-config/turn-judge]");
 		expect(extraContext).toContain("noise-guard [omp-config/watchdog-agent]");
 		expect(extraContext).toContain("noise-guard [omp-config/lang-nag]");
+		expect(extraContext).toContain("noise-guard [omp-config/wait-guard]");
 
 		const compactEvent: SessionCompactEvent = {
 			type: "session_compact",
