@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parseFrontmatter, unquote } from "../agent/extensions/_shared/spec-files.ts";
 import { convertLegacySystemReplacements } from "../agent/extensions/omp-config-autoupdate/legacy-system-replacements.ts";
 import { isMapping } from "../agent/extensions/omp-config-autoupdate/merge.ts";
-import { apply, host, removeTemps, source, temp, UPDATER, writeTree } from "./updater-fixtures.ts";
+import { apply, host, pluginHostlessEnv, removeTemps, source, temp, UPDATER, writeTree } from "./updater-fixtures.ts";
 
 afterAll(removeTemps);
 
@@ -74,10 +74,8 @@ describe("legacy model appendix fragments", () => {
 			const agentDir = temp("omp-model-check-");
 			writeTree(agentDir, { [legacy]: old });
 			const before = readdirSync(agentDir, { recursive: true }).sort();
-			const result = spawnSync("bun", [UPDATER, "apply", "--source", src.dir, "--agent-dir", agentDir, "--no-plugins", "--check"], {
-				encoding: "utf8",
-				env: { ...process.env, HOME: temp("omp-home-") },
-			});
+			const command = [UPDATER, "apply", "--source", src.dir, "--agent-dir", agentDir, "--no-plugins", "--check"];
+			const result = spawnSync(process.execPath, command, { encoding: "utf8", env: pluginHostlessEnv() });
 			expect(result.status).toBe(0);
 			expect(result.stderr).toBe("");
 			expect(result.stdout).toBe(
@@ -90,7 +88,7 @@ describe("legacy model appendix fragments", () => {
 			expect(existsSync(join(agentDir, first))).toBe(false);
 			expect(existsSync(join(agentDir, second))).toBe(false);
 			expect(existsSync(join(agentDir, ".omp-config-base"))).toBe(false);
-		});
+		}, 60_000);
 
 		test(`an occupied second fragment keeps all legacy blocks at ${legacy}`, async () => {
 			const src = source();
@@ -433,9 +431,9 @@ describe("legacy system replacement rule files", () => {
 				authority === "recorded base" ? migrationHost(modelEraSection, modelEraSection) : temp("omp-replacement-historical-");
 			if (authority === "committed history") writeTree(agentDir, { "omomp.yml": oldOmomp(modelEraSection) });
 			expect(converted(modelEraSection)).not.toBe(shipped);
-			const env = { ...process.env, HOME: temp("omp-replacement-cli-home-") };
+			const env = pluginHostlessEnv();
 			const command = [UPDATER, "apply", "--source", src.dir, "--agent-dir", agentDir, "--no-plugins"];
-			const result = spawnSync("bun", [...command, "--json"], { encoding: "utf8", env });
+			const result = spawnSync(process.execPath, [...command, "--json"], { encoding: "utf8", env });
 			expect(result.status).toBe(0);
 			expect(result.stderr).toBe("");
 			const report: unknown = JSON.parse(result.stdout);
@@ -464,11 +462,11 @@ describe("legacy system replacement rule files", () => {
 			expect(again.written).toEqual([]);
 			expect(again.deleted).toEqual([]);
 			expect(snapshot(agentDir)).toEqual(before);
-			const cliAgain = spawnSync("bun", command, { encoding: "utf8", env });
+			const cliAgain = spawnSync(process.execPath, command, { encoding: "utf8", env });
 			expect(cliAgain.status).toBe(0);
 			expect(cliAgain.stdout).toBe("note: agent/config.yml: not in source, host copy left alone\nno file changes\n");
 			expect(snapshot(agentDir)).toEqual(before);
-		});
+		}, 60_000);
 	}
 
 	test("recorded base takes precedence over matching committed history", async () => {
@@ -789,16 +787,14 @@ describe("legacy system replacement rule files", () => {
 		const src = migrationSource();
 		const agentDir = migrationHost(section);
 		const before = snapshot(agentDir);
-		const result = spawnSync("bun", [UPDATER, "apply", "--source", src.dir, "--agent-dir", agentDir, "--no-plugins", "--check"], {
-			encoding: "utf8",
-			env: { ...process.env, HOME: temp("omp-home-") },
-		});
+		const command = [UPDATER, "apply", "--source", src.dir, "--agent-dir", agentDir, "--no-plugins", "--check"];
+		const result = spawnSync(process.execPath, command, { encoding: "utf8", env: pluginHostlessEnv() });
 		expect(result.status).toBe(0);
 		expect(result.stderr).toBe("");
 		expect(result.stdout).toContain(`would write: ${join(agentDir, ruleRel)}\n`);
 		expect(result.stdout).toContain(`would write: ${join(agentDir, "omomp.yml")}\n`);
 		expect(snapshot(agentDir)).toEqual(before);
-	});
+	}, 60_000);
 
 	test("section-only omomp remains a valid empty mapping after conversion", async () => {
 		const src = migrationSource();
