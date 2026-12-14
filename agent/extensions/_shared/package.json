@@ -117,6 +117,23 @@
 				"step": 0.5,
 				"description": "Physical footprint (phys_footprint, GiB) of one child process that raises an alert"
 			},
+			"wait-guard.enabled": {
+				"type": "boolean",
+				"default": true,
+				"description": "Interrupt continuous wait calls once wait-guard.maxSeconds elapses and require inspection for slowness, network issues, or hangs"
+			},
+			"wait-guard.maxSeconds": {
+				"type": "number",
+				"default": 300,
+				"min": 1,
+				"step": 30,
+				"description": "Maximum continuous wait duration in seconds across one or more back-to-back wait calls before forcing wait to return and requiring inspection"
+			},
+			"wait-guard.instruction": {
+				"type": "string",
+				"default": "连续 wait 已达上限，必须立刻检查现场（read proc://、read history://<id>、日志、进程与网络状态），不要继续盲目 wait 或直接结束本轮。性能过慢、网络异常、卡死都是故障，查明原因并处置后再决定是否继续等待。",
+				"description": "Mandatory inspection directive sent when continuous wait time reaches wait-guard.maxSeconds"
+			},
 			"omp-config-autoupdate.enabled": {
 				"type": "boolean",
 				"default": false,

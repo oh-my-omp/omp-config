@@ -26,6 +26,7 @@
 | 16 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 是 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
 | 17 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
 | 18 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
+| 19 | `wait-guard` | [wait-guard](#wait-guard) | 主 + 子 | 是 | `wait-guard.enabled`、`wait-guard.maxSeconds`、`wait-guard.instruction` | 在本机或项目中定制连续 `wait` 最长时间与超时后的强制排查指令 |
 
 ---
 
@@ -172,6 +173,16 @@ cwd: /absolute/path/to/leader-checkout
 - 读取 `proc_pid_rusage` 的 `ri_phys_footprint`（含压缩与换出内存），用 `PID + 内核启动时间` 标识进程。追踪当前 OMP 进程归属的后代 OS 子进程及由后代组长创建的进程组；父进程退出后变成孤儿（`PPID === 1`）的已观测后代继续追踪至退出。在进程内运行的子代理——主线程，或在并发子代理超过 8 个且 `task.workerThreads` 大于 0 时进入 worker 线程——与 OMP 进程共享内存，不在监控范围内。
 - 首次采样读取 `child-memory-warning.thresholdGiB` 设置（`omp-config`；manifest 默认 `4`；项目 `.omp/plugin-overrides.json` 的同名项优先于机器值），之后只在异步 `stat` 显示插件 lockfile 或该覆盖文件有变化、或会话 cwd 改变时重读。值读不出或无效时继续追踪进程但暂停告警，每种新配置问题记一次 warning。
 - 任一归属进程的 `phys_footprint` 超过阈值时，按进程身份告警一次（弹主 UI warning，并向主会话发一条含 PID、PPID、是否孤儿、GiB/bytes、阈值与 240 字命令行的 `attribution: "agent"` 消息），不发信号杀进程。
+
+### wait-guard
+
+源码：`agent/extensions/wait-guard/`。主会话与子代理、完整模式与轻量模式均启用。
+
+限制单次或多次连续 `wait` 的累计最长等待时间，避免模型在长缓存窗口（如主会话 30 分钟）或连续超时循环中面对性能过慢、网络异常或卡死任务一直死等：
+
+- 读取 `omp-config` 的 `wait-guard.enabled`（默认 `true`）、`wait-guard.maxSeconds`（默认 `300`，正秒数）与 `wait-guard.instruction` 设置（项目 `.omp/plugin-overrides.json` 优先于机器值），仅在设置文件或会话 `cwd` 变化时重读；设置无效时按问题警告一次并暂停守卫。
+- 跨连续未结清的 `wait` 调用累计等待时长（含带增量 `hasNewOutput` 输出行的超时快照、空 job 的回复/服务超时以及非本扩展触发的外部打断）。无论第 1 次还是第 N 次调用 `wait`，只要累计时间达到 `maxSeconds`，就向运行中的 `wait` 发送 `omp-config/wait-guard` 的 `aside` 消息（`attribution: "agent"`，以 warning section 渲染）强制打断并让 `wait` 立即返回；若 `wait` 在同一时刻已自然超时返回，则在 `tool_result` 附加 `additionalContext`。指令要求模型立刻检查，明确指出性能过慢、网络异常与卡死都属于故障。
+- 达限后进入强制检查状态：在至少一次实质检查/处置工具（除 `wait`、`todo`、`think` 外的工具）执行完成、某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩之前，在 `tool_call` 中拦截后续 `wait`（包括与尚未完成检查工具同批并发的 `wait`）。若会话活动工具中除 `wait`/`todo`/`think`/`yield` 外没有任何可用检查工具，则不死锁拦截，而是按新窗口放行。同时向 `_shared/omomp-shared/compact-handoff.ts` 注册 `StatelessNoiseGuard`，将瞬时超时提醒排除出压缩摘要。
 
 ### input-polish
 
