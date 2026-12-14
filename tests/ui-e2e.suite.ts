@@ -81,6 +81,16 @@ async function ternShows(screen: TernScreen, selector: string, needle: string): 
 	}
 }
 
+async function ternNotice(screen: TernScreen, needle: string): Promise<TernMatchedElement> {
+	const notice = await ternShows(screen, ".sf-row > .sf-text", needle);
+	const [x, y, , height] = notice.computed.rect;
+	const icon = (await screen.dump(".sf-row > .sf-icon")).find(
+		(node) => node.visible && Math.abs(node.rect[1] - y) < height && node.rect[0] < x,
+	);
+	assert.ok(icon !== undefined, `the Tern notice ${JSON.stringify(needle)} carries no tone icon`);
+	return notice;
+}
+
 function ternBelow(upper: TernMatchedElement, lower: TernMatchedElement): void {
 	assert.ok(
 		upper.tree.rect[1] < lower.tree.rect[1],
@@ -346,8 +356,8 @@ export default defineUiE2eSuite({
 				}
 			},
 			async assertTern({ screen }) {
-				const toast = await ternShows(screen, ".toast span", WATCHDOG_OFF);
-				assert.match(toast.tree.text, / \/\S+\/work\/\.omp\//, "the Tern toast does not name the watchdog file");
+				const notice = await ternNotice(screen, WATCHDOG_OFF);
+				assert.match(notice.tree.text, / \/\S+\/work\/\.omp\//, "the Tern notice does not name the watchdog file");
 			},
 		},
 		{
@@ -397,10 +407,10 @@ export default defineUiE2eSuite({
 				}
 			},
 			async assertTern({ screen }) {
-				const toast = await ternShows(screen, ".toast span", AUTOUPDATE_ON);
+				const notice = await ternNotice(screen, AUTOUPDATE_ON);
 				assert.ok(
-					toast.tree.text.includes("/omp-config-autoupdate run updates now"),
-					`the Tern toast lost the run hint: ${toast.tree.text}`,
+					notice.tree.text.includes("/omp-config-autoupdate run updates now"),
+					`the Tern notice lost the run hint: ${notice.tree.text}`,
 				);
 			},
 		},
