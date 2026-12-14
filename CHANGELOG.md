@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-14
+
 ### Removed
 
 - `install-plugins.sh` no longer lists `omp-dispatch`: Dispatch moved into [mouriya-s-lab/trusted-iteration](https://github.com/mouriya-s-lab/trusted-iteration) as the `ti` omp profile and its repository is archived, so the updater no longer refreshes an installed `omp-dispatch`; install Dispatch from a trusted-iteration checkout instead
