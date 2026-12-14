@@ -105,6 +105,18 @@ function ternDistinct(left: TernMatchedElement, right: TernMatchedElement): void
 	);
 }
 
+async function ternWithin(screen: TernScreen, selector: string, label: string, ...parts: readonly TernMatchedElement[]): Promise<void> {
+	const regions = (await screen.dump(selector)).filter((node) => node.visible);
+	assert.equal(regions.length, 1, `Tern shows ${regions.length} ${label} (${selector}), expected 1`);
+	const [region] = regions;
+	for (const part of parts) {
+		assert.ok(
+			region !== undefined && part.computed.nth.startsWith(`${region.nth}>`),
+			`Tern renders ${JSON.stringify(part.tree.text)} outside the ${label} (${part.computed.nth})`,
+		);
+	}
+}
+
 async function git(context: UiE2eFixtureContext, cwd: string, args: readonly string[]): Promise<string> {
 	const child = Bun.spawn(["git", "-c", "user.name=ui-e2e", "-c", "user.email=ui-e2e@example.invalid", ...args], {
 		cwd,
@@ -286,6 +298,62 @@ function turnJudgeSession(cwd: string): string {
 					{ judge: "e2e-tests", rule: "untested", scores: [{ question: "tested", p: 0.1 }], prompt: JUDGE_SECOND_PROMPT },
 				],
 			},
+		},
+	];
+	return `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`;
+}
+
+const WAIT_SESSION = "wait-guard-session.jsonl";
+const WAIT_HEAD = "wait-guard: continuous wait hit 5m (6m12s, 3 calls) — inspection required";
+const WAIT_INSTRUCTION = "Check the e2e build log and process state before waiting again.";
+const WAIT_REPLY = "Waiting for the e2e build to finish.";
+const WAIT_RAW = "raw directive text";
+const WAIT_DIRECTIVE = `<wait-guard>\n${WAIT_RAW} that only the model sees\n</wait-guard>`;
+
+function waitGuardSession(cwd: string): string {
+	const at = (second: number): string => new Date(Date.UTC(2026, 11, 14, 0, 0, second)).toISOString();
+	const usage = {
+		input: 1,
+		output: 1,
+		cacheRead: 0,
+		cacheWrite: 0,
+		totalTokens: 2,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+	};
+	const entries = [
+		{ type: "session", version: 3, id: "01a26a27-0000-7000-8000-00000000e2e2", timestamp: at(0), cwd },
+		{
+			type: "message",
+			id: "e2e10001",
+			parentId: null,
+			timestamp: at(1),
+			message: { role: "user", content: [{ type: "text", text: "Wait for the e2e build." }], timestamp: Date.parse(at(1)) },
+		},
+		{
+			type: "message",
+			id: "e2e10002",
+			parentId: "e2e10001",
+			timestamp: at(2),
+			message: {
+				role: "assistant",
+				content: [{ type: "text", text: WAIT_REPLY }],
+				api: "openai-completions",
+				provider: "scripted",
+				model: "main",
+				usage,
+				stopReason: "stop",
+				timestamp: Date.parse(at(2)),
+			},
+		},
+		{
+			type: "custom_message",
+			id: "e2e10003",
+			parentId: "e2e10002",
+			timestamp: at(3),
+			customType: "omp-config/wait-guard",
+			content: WAIT_DIRECTIVE,
+			display: true,
+			details: { waitedMs: 372_000, maxMs: 300_000, streakCalls: 3, instruction: WAIT_INSTRUCTION, delivery: "interrupt" },
 		},
 	];
 	return `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`;
@@ -674,6 +742,60 @@ export default defineUiE2eSuite({
 				ternBelow(emphasis, second);
 				ternBelow(second, secondPrompt);
 				ternDistinct(first, inject);
+			},
+		},
+		{
+			id: "wait-guard-timeout-notice",
+			covers: [{ kind: "message-renderer", file: `${EXTENSIONS}/wait-guard/index.ts`, name: "omp-config/wait-guard" }],
+			extensions: [`${EXTENSIONS}/wait-guard/index.ts`],
+			session: { kind: "resume", file: WAIT_SESSION },
+			async fixture(context) {
+				await writeFile(path.join(context.cwd, WAIT_SESSION), waitGuardSession(context.cwd));
+				return undefined;
+			},
+			provider: { kind: "by-model", turns: {} },
+			steps: [{ kind: "expect-text", text: WAIT_HEAD }],
+			activationMarkers: [WAIT_HEAD, WAIT_INSTRUCTION],
+			assertCommon({ requests }) {
+				assert.equal(requests.length, 0, "replaying the wait-guard notice reached the model");
+			},
+			assertTui({ screen }) {
+				const reply = tuiShows(screen, WAIT_REPLY);
+				const head = tuiShows(screen, WAIT_HEAD);
+				const body = tuiShows(screen, WAIT_INSTRUCTION);
+				tuiBelow(screen, reply, head);
+				tuiBelow(screen, head, body);
+				assert.ok(head.dominantStyle.bold, `the wait-guard head is not bold\n${screen.dumpAnnotated()}`);
+				assert.notEqual(head.dominantStyle.fg.kind, "default", `the wait-guard head lost its warning tone\n${screen.dumpAnnotated()}`);
+				assert.notEqual(
+					tuiColorKey(head.dominantStyle.fg),
+					tuiColorKey(body.dominantStyle.fg),
+					`the wait-guard head is colored like its instruction\n${screen.dumpAnnotated()}`,
+				);
+				assert.ok(
+					tuiStylesDiffer(head.dominantStyle, body.dominantStyle),
+					`the wait-guard head (${tuiStyleKey(head.dominantStyle)}) is styled like its instruction (${tuiStyleKey(body.dominantStyle)})`,
+				);
+				assert.equal(screen.findText(WAIT_RAW).length, 0, `the wait-guard directive was printed raw\n${screen.dumpAnnotated()}`);
+			},
+			async assertTern({ screen }) {
+				const reply = await ternShows(screen, "p", WAIT_REPLY);
+				const head = await ternShows(screen, ".sf-t-strong", WAIT_HEAD);
+				const body = await ternShows(screen, "p", WAIT_INSTRUCTION);
+				await ternWithin(screen, ".sf-main", "transcript", reply, head, body);
+				await ternWithin(screen, '.sf-section[data-tone="warning"]', "warning-toned section", head, body);
+				ternBelow(reply, head);
+				ternBelow(head, body);
+				ternDistinct(head, body);
+				assert.ok(
+					head.computed.fontWeight !== body.computed.fontWeight || head.computed.color !== body.computed.color,
+					`the wait-guard head (${ternStyleKey(head.computed)}) is painted like its instruction (${ternStyleKey(body.computed)})`,
+				);
+				assert.equal(
+					(await screen.tree()).filter((node) => node.text.includes(WAIT_RAW)).length,
+					0,
+					"Tern printed the wait-guard directive raw",
+				);
 			},
 		},
 		{
