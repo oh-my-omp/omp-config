@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type ApplyReport, applySnapshot } from "../agent/extensions/omp-config-autoupdate/omp-config-update.ts";
@@ -69,10 +69,19 @@ export function host(agentDir: string, rel: string): string {
 	return readFileSync(join(agentDir, rel), "utf8");
 }
 
+const GIT = Bun.which("git");
+
+export function pluginHostlessEnv(): NodeJS.ProcessEnv {
+	if (GIT === null) throw new Error("git is not on PATH");
+	const bin = temp("omp-hostless-bin-");
+	symlinkSync(GIT, join(bin, "git"));
+	return { ...process.env, HOME: temp("omp-home-"), PATH: bin };
+}
+
 export function resolveIds(src: string, agentDir: string, ids: readonly string[]): string {
-	const result = spawnSync("bun", [UPDATER, "resolve", "--source", src, "--agent-dir", agentDir, ...ids], {
+	const result = spawnSync(process.execPath, [UPDATER, "resolve", "--source", src, "--agent-dir", agentDir, ...ids], {
 		encoding: "utf8",
-		env: { ...process.env, HOME: temp("omp-home-") },
+		env: pluginHostlessEnv(),
 	});
 	if (result.status !== 0) throw new Error(`resolve failed: ${result.stdout}${result.stderr}`);
 	return result.stdout;
