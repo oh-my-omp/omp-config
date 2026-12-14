@@ -32,6 +32,7 @@ export function sessionModesOf(vibe: () => boolean): ExtensionSessionModes {
 		vibe: { status: vibe() ? "active" : "inactive" },
 		goal: { status: "inactive" },
 		loop: { status: "inactive" },
+		precise: { status: "inactive" },
 	});
 	return {
 		getState: state,
