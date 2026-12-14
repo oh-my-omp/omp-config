@@ -161,6 +161,7 @@ last-loaded one). `bun run check` enforces format, lint and types; the gate
 bun install          # dev dependencies (types only; runtime uses the copies inside omp)
 bun run check        # biome check . && tsc --noEmit -p tsconfig.json
 bun deps.ts gate <omp-config>  # the gate; run in an oh-my-omp/shared checkout with its deps installed, after this repo's bun install and host upgrade
+bun e2e.ts <omp-config> --require-tern  # UI E2E suite tests/ui-e2e.suite.ts in omp's TUI and headless Tern; run in an oh-my-omp/shared checkout with its deps installed, by hand only
 bun run test         # bun test ci
 bun run format       # biome check --write .
 bun ci/check.ts      # configuration check in a throwaway HOME against a local scripted model (exit 0 clean, 1 diagnostics); --live calls the free model (exit 2 when it is unavailable)
@@ -182,5 +183,9 @@ Slash commands: `README.md#commands`.
    effects. Quit omp and stop the holder with Ctrl-C.
 3. Inside the sandbox: `omp config list --json`, `omp plugin list --json`;
    on the host: `git status --short`.
+4. A change to a message renderer, tool card, widget or slash command of an
+   extension passes `bun e2e.ts <omp-config> --require-tern`
+   (`ci/README.md#ui-e2e-suite`); a new or renamed surface gets its scenario
+   in `tests/ui-e2e.suite.ts`.
 
 Without runtime verification, say so; a clean parse or `cmp` is not proof.
