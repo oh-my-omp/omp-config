@@ -787,9 +787,10 @@ export default defineUiE2eSuite({
 				ternBelow(reply, head);
 				ternBelow(head, body);
 				ternDistinct(head, body);
-				assert.ok(
-					head.computed.fontWeight !== body.computed.fontWeight || head.computed.color !== body.computed.color,
-					`the wait-guard head (${ternStyleKey(head.computed)}) is painted like its instruction (${ternStyleKey(body.computed)})`,
+				assert.notEqual(
+					head.computed.fontWeight,
+					body.computed.fontWeight,
+					`the wait-guard head (${ternStyleKey(head.computed)}) is weighted like its instruction (${ternStyleKey(body.computed)})`,
 				);
 				assert.equal(
 					(await screen.tree()).filter((node) => node.text.includes(WAIT_RAW)).length,
