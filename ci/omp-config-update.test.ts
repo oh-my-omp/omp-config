@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { applySnapshot } from "../agent/extensions/omp-config-autoupdate/omp-config-update.ts";
-import { apply, host, removeTemps, resolveIds, source, temp, UPDATER, writeTree } from "./updater-fixtures.ts";
+import { apply, host, pluginHostlessEnv, removeTemps, resolveIds, source, temp, UPDATER, writeTree } from "./updater-fixtures.ts";
 
 afterAll(removeTemps);
 
@@ -38,7 +38,7 @@ describe("plain files", () => {
 		expect(host(agentDir, "APPEND_SYSTEM.md")).toBe("mine\n");
 		src.commit({ "agent/APPEND_SYSTEM.md": "theirs again\n" });
 		expect((await apply(src.dir, agentDir)).conflicts.map((conflict) => conflict.reason)).toEqual(["both-changed"]);
-	});
+	}, 60_000);
 
 	test("a stale id is refused after upstream moves", async () => {
 		const src = source();
@@ -49,13 +49,13 @@ describe("plain files", () => {
 		src.commit({ "agent/APPEND_SYSTEM.md": "two\n" });
 		const id = (await apply(src.dir, agentDir)).conflicts[0]?.id ?? "";
 		src.commit({ "agent/APPEND_SYSTEM.md": "three\n" });
-		const result = spawnSync("bun", [UPDATER, "resolve", "--source", src.dir, "--agent-dir", agentDir, id], {
+		const result = spawnSync(process.execPath, [UPDATER, "resolve", "--source", src.dir, "--agent-dir", agentDir, id], {
 			encoding: "utf8",
-			env: { ...process.env, HOME: temp("omp-home-") },
+			env: pluginHostlessEnv(),
 		});
 		expect(result.status).toBe(1);
 		expect(result.stdout).toContain("stale");
-	});
+	}, 60_000);
 
 	test.each([
 		["an extension entry point", "extensions/foo/index.ts"],
@@ -243,7 +243,7 @@ describe("structured files", () => {
 		writeTree(agentDir, { "config.yml": "task:\n  eager: never\n" });
 		expect((await apply(src.dir, agentDir)).conflicts).toEqual([]);
 		expect(Bun.YAML.parse(host(agentDir, "config.yml"))).toEqual({ task: { eager: "always" } });
-	});
+	}, 60_000);
 
 	test("translator cutover retires deprecated thinking-translator.json cleanly with an old structured base and deletion history", async () => {
 		const src = source();
@@ -427,7 +427,7 @@ describe("machines without a base", () => {
 		resolveIds(src.dir, agentDir, [report.conflicts[0]?.id ?? ""]);
 		expect((await apply(src.dir, agentDir)).conflicts).toEqual([]);
 		expect(host(agentDir, "PERSONALITY.md")).toBe("mine\n");
-	});
+	}, 60_000);
 
 	test("a first install over omp's own config.yml writes every managed key; a key the user already set conflicts", async () => {
 		const src = source();

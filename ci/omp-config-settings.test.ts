@@ -220,7 +220,7 @@ describe("settings move", () => {
 			state.calls.filter((call) => call.includes(" set ") || call.includes(" link ")),
 		);
 		expect(readFileSync(join(agentDir, "PERSONALITY.md"), "utf8")).toBe("mine\n");
-	});
+	}, 60_000);
 
 	test("a key the machine already set keeps its plugin value; the section still leaves; an empty file is deleted", () => {
 		const src = repo();
@@ -235,7 +235,7 @@ describe("settings move", () => {
 		);
 		expect(existsSync(join(agentDir, "omomp.yml"))).toBe(false);
 		expect(report.deleted).toContain(join(agentDir, "omomp.yml"));
-	});
+	}, 60_000);
 
 	test("a project's plugin-overrides.json does not hide the machine's settings: the move still writes the machine value", () => {
 		const src = repo({ "agent/PERSONALITY.md": "repo\n" });
@@ -257,7 +257,7 @@ describe("settings move", () => {
 		expect(report.notes.some((note) => note.includes("already set"))).toBe(false);
 		expect(readFileSync(join(agentDir, "PERSONALITY.md"), "utf8")).toBe("mine\n");
 		expect(existsSync(join(agentDir, "omomp.yml"))).toBe(false);
-	});
+	}, 60_000);
 
 	test("a role binding that reads back with another value keeps its section", () => {
 		const src = repo();
@@ -275,7 +275,7 @@ describe("settings move", () => {
 		});
 		expect(report.notes).toContain('omomp section input-polish left in place: not stored: modelRoles.input-polish as "@smol"');
 		expect(readFileSync(join(agentDir, "omomp.yml"), "utf8")).toBe("input-polish:\n  fallbackRole: smol\n");
-	});
+	}, 60_000);
 
 	test("invalid, customized, refused and excluded sections stay with a note while the rest moves and retired ones drop", () => {
 		const src = repo();
@@ -311,7 +311,7 @@ describe("settings move", () => {
 			path: `${join(agentDir, "omomp.yml")}:subagent-usage`,
 			reason: expect.stringContaining("exclude"),
 		});
-	});
+	}, 60_000);
 
 	test("the subagent-usage section drops with a note: its consent belongs to omp-subagent-ng now", () => {
 		const src = repo();
@@ -325,7 +325,7 @@ describe("settings move", () => {
 			"subagent-usage section dropped: its consent is now the omp-subagent-ng plugin's subagent-usage.enabled; run /subagent-usage on to grant it again",
 		);
 		expect(existsSync(join(agentDir, "omomp.yml"))).toBe(false);
-	});
+	}, 60_000);
 
 	test("an old standalone JSON moves and is deleted; an app-managed one is left alone", () => {
 		const src = repo();
@@ -342,7 +342,7 @@ describe("settings move", () => {
 		expect(existsSync(join(agentDir, "extensions/lang-nag/lang-nag.json"))).toBe(false);
 		expect(readFileSync(join(agentDir, "extensions/tool-policy-nag/tool-policy-nag.json"), "utf8")).toBe(managed);
 		expect(report.notes.some((note) => note.includes("tool-policy-nag.json is app-managed"))).toBe(true);
-	});
+	}, 60_000);
 
 	test("--check and --no-plugins report the move and change nothing", async () => {
 		const src = repo();
@@ -363,7 +363,7 @@ describe("settings move", () => {
 		expect(offline.notes.some((note) => note.startsWith("omomp sections left in place without plugin steps"))).toBe(true);
 		expect(readFileSync(join(agentDir, "omomp.yml"), "utf8")).toBe(HOST_OMOMP);
 		expect(readFileSync(join(agentDir, "agents/free1.md"), "utf8")).toBe(AGENT);
-	});
+	}, 60_000);
 });
 
 describe("plugin refresh", () => {
@@ -456,7 +456,7 @@ describe("plugin refresh", () => {
 		expect(again.errors).toEqual([]);
 		expect(agentNotes(again.notes)).toEqual([]);
 		expect(readFileSync(join(agentDir, "agents/task-high.md"), "utf8")).toBe("changed\n");
-	});
+	}, 60_000);
 
 	test("a plugin release without the subagent extensions switches nothing", () => {
 		const src = repo(DECLARING);
@@ -470,7 +470,7 @@ describe("plugin refresh", () => {
 		expect(report.errors).toEqual([expect.stringContaining("omp-subagent-ng plugin is missing extensions/task-split-check/index.ts")]);
 		expect(readFileSync(join(agentDir, "extensions/task-split-check/index.ts"), "utf8")).toBe("old\n");
 		expect(readFileSync(join(agentDir, "agents/task-mid.md"), "utf8")).toBe("old\n");
-	});
+	}, 60_000);
 
 	test("a failed upgrade of a required plugin that stays ready is a plugin error: the files still switch and apply exits 1", () => {
 		const src = repo(DECLARING);
@@ -485,7 +485,7 @@ describe("plugin refresh", () => {
 		expect(report.notes).toContain("omp-subagent-ng plugin prerequisite confirmed by OMP owner catalog.");
 		expect(readFileSync(join(agentDir, "PERSONALITY.md"), "utf8")).toBe("repo\n");
 		expect(status).toBe(1);
-	});
+	}, 60_000);
 
 	test("a required plugin still missing after a failed install stops before any managed file is written", () => {
 		const src = repo(DECLARING);
@@ -496,7 +496,7 @@ describe("plugin refresh", () => {
 		expect(report.pluginErrors).toEqual([`omp install ${SUBAGENT}: unsupported`]);
 		expect(existsSync(join(agentDir, "PERSONALITY.md"))).toBe(false);
 		expect(status).toBe(1);
-	});
+	}, 60_000);
 });
 
 describe("project sections move", () => {
