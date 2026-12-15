@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-15
+
 ### Added
 
 - Added `wait-guard` extension that caps cumulative wait time per session, blocks further waits once the budget is exhausted while inspection tools are available, and configurable via `wait-guard.enabled`, `wait-guard.maxSeconds`, and `wait-guard.instruction`
