@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Updated the shared copy of `tool-entry.ts` to oh-my-omp/shared@cdfac9e.
 - Moved delete, wt, and harness_restart tool guidance into help topics with shorter tool descriptions
 
 ## [2.3.1] - 2026-12-15
