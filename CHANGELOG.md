@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-15
+
 ### Changed
 
 - `tool-policy-nag` keeps OMP's `bashInterceptor` as configured under both detectors, in main and sub sessions, instead of turning it off under `detector: heuristic`
