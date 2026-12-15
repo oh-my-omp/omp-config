@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `tool-policy-nag` keeps OMP's `bashInterceptor` as configured under both detectors, in main and sub sessions, instead of turning it off under `detector: heuristic`
+- With the interceptor on, `bash` calls it lets through are judged by the `form`, `intent` and `risk` lanes again; calls OMP's approval gate refuses get no intent judgment
+
 ## [2.3.0] - 2026-12-15
 
 ### Added
