@@ -1,4 +1,11 @@
-import { type AgentEndEvent, type AgentToolResult, type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
+import {
+	type AgentEndEvent,
+	type AgentToolResult,
+	type ExtensionAPI,
+	type ExtensionContext,
+	type ToolDefinition,
+	z,
+} from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { isUserInterruptAbort } from "../_shared/host-internals.ts";
 import { tr } from "../_shared/i18n.ts";
@@ -13,15 +20,24 @@ const NOTICE_TYPE = "mouriya.omp.harness-restart.notice";
 const IDLE_POLL_MS = 50;
 
 const DESCRIPTION = [
-	"Restart the omp harness itself with the same launch flags, resuming this session: the human's /restart.",
-	"Use it when new config, extensions or plugins need a restart to load, or the harness is in a bad state.",
-	"The restart happens after your turn ends: end your turn right after the call, without further tool calls.",
-	"After the restart the session opens with a message that the restart completed and why.",
-	"Optional `reason`: one line, recorded durably and repeated back after the restart.",
+	"Restart omp and resume this session, to load new config, extensions or plugins, or to recover.",
+	"",
+	"Topics — read the one a call needs before making it:",
+	`- \`help://${TOOL}/lifecycle\` — before calling, to know when the restart runs and what follows it`,
 ].join("\n");
 
+const TOPICS: Readonly<Record<string, string>> = {
+	lifecycle: [
+		`# ${TOOL} lifecycle`,
+		"",
+		"- It is the human's `/restart`: the omp harness itself restarts with the same launch flags and resumes this session. Use it when new config, extensions or plugins need a restart to load, or when the harness is in a bad state.",
+		"- The restart happens after your turn ends: end your turn right after the call, without further tool calls.",
+		"- After the restart the session opens with a message that the restart completed and why.",
+	].join("\n"),
+};
+
 const params = z.object({
-	reason: z.string().optional().describe("One line: why the restart is needed. Repeated back after the restart."),
+	reason: z.string().optional().describe("One line: why the restart is needed. Recorded durably and repeated back after the restart."),
 });
 
 type Marker = { readonly reason: string; readonly at: number };
@@ -212,23 +228,23 @@ export default function harnessRestart(pi: ExtensionAPI): void {
 	pi.on("session_shutdown", (_event, ctx) => guardHook(pi, "session_shutdown", () => reset(runtime, ctx)));
 	pi.on("agent_start", (_event, ctx) => guardHook(pi, "agent_start", () => disarm(runtime, ctx)));
 	pi.on("agent_end", (event, ctx) => guardHook(pi, "agent_end", () => onAgentEnd(runtime, event, ctx)));
-	pi.registerTool(
-		omompTool({
-			name: TOOL,
-			label: tr("Harness Restart", "重启 Harness"),
-			description: DESCRIPTION,
-			approval: "exec",
-			loadMode: "essential",
-			defaultInactive: true,
-			parameters: params,
-			async execute(_toolCallId, toolParams: z.infer<typeof params>, _signal, _onUpdate, ctx) {
-				try {
-					return restart(runtime, ctx, toolParams.reason);
-				} catch (error) {
-					pi.logger.warn("harness-restart: tool failed", { error: errorText(error) });
-					return { content: [{ type: "text", text: errorText(error) }], isError: true };
-				}
-			},
-		}),
-	);
+	const tool = {
+		name: TOOL,
+		label: tr("Harness Restart", "重启 Harness"),
+		description: DESCRIPTION,
+		docTopics: () => TOPICS,
+		approval: "exec",
+		loadMode: "essential",
+		defaultInactive: true,
+		parameters: params,
+		async execute(_toolCallId, toolParams: z.infer<typeof params>, _signal, _onUpdate, ctx) {
+			try {
+				return restart(runtime, ctx, toolParams.reason);
+			} catch (error) {
+				pi.logger.warn("harness-restart: tool failed", { error: errorText(error) });
+				return { content: [{ type: "text", text: errorText(error) }], isError: true };
+			}
+		},
+	} satisfies ToolDefinition<typeof params> & { docTopics(): Readonly<Record<string, string>> };
+	pi.registerTool(omompTool(tool));
 }
