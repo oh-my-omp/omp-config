@@ -1,4 +1,4 @@
-import { type AgentToolResult, type ExtensionAPI, z } from "@oh-my-pi/pi-coding-agent";
+import { type AgentToolResult, type ExtensionAPI, type ToolDefinition, z } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { omompTool } from "../_shared/omomp-shared/tool-entry.ts";
@@ -10,15 +10,42 @@ import { absurd } from "./verdict.ts";
 const DELETE_TOOL = "delete";
 
 const DELETE_DESCRIPTION = [
-	"Delete files and directories given as literal paths. This is the way to delete: bash deletion commands (`rm`, `unlink`, `rmdir`, `shred`, `find -delete`, …) and eval deletion APIs (`shutil.rmtree`, `os.remove`, `fs.rmSync`, `Bun.file().delete()`, …) are refused.",
-	'Leave `mode` unset: the default `"trash"` moves each path to the system trash, where the user can restore it. `mode: "permanent"` deletes recursively and cannot be undone; set it only when the user explicitly asks for unrecoverable deletion. "Delete", "remove", "clean up" or a request phrased as `rm -rf` is not such a request. Every permanent call asks the user to confirm the listed paths; without that confirmation (declined, or no UI as in subagents and headless runs) nothing is deleted.',
-	"Paths are taken literally: no `~`, environment variable or glob expansion; relative paths resolve against the session cwd. List every path explicitly.",
-	"Every path is checked before anything is touched; one bad path refuses the whole call. Refused: empty paths, paths starting with `~`, paths that do not exist, the filesystem root, the home directory and its ancestors, the session cwd and its ancestors (also when reached through a symbolic link or another spelling), and paths whose `..`, `.` or trailing `/` passes through a symbolic link. A symbolic link is deleted as the link itself.",
-	"The result reports each path: where it was moved, or why it failed.",
+	"Delete files and directories at literal paths; use it instead of any shell or eval deletion.",
+	"",
+	"Topics — read the one a call needs before making it:",
+	`- \`help://${DELETE_TOOL}/shell-deletion\` — when about to delete through \`bash\` or \`eval\`, or after such a call was refused`,
+	`- \`help://${DELETE_TOOL}/permanent\` — before setting \`mode\` to "permanent"`,
+	`- \`help://${DELETE_TOOL}/path-checks\` — before listing paths, or when a call was refused or reported failures`,
 ].join("\n");
 
+const DELETE_TOPICS: Readonly<Record<string, string>> = {
+	"shell-deletion": [
+		`# Deleting through ${DELETE_TOOL}`,
+		"",
+		`- \`${DELETE_TOOL}\` is the way to delete. Bash deletion commands (\`rm\`, \`unlink\`, \`rmdir\`, \`shred\`, \`find -delete\`, …) and eval deletion APIs (\`shutil.rmtree\`, \`os.remove\`, \`fs.rmSync\`, \`Bun.file().delete()\`, …) are refused before they run.`,
+	].join("\n"),
+	permanent: [
+		"# Permanent deletion",
+		"",
+		"- Permanent deletion is recursive and cannot be undone; the trash, the default, lets the user restore what was deleted.",
+		"- Every permanent call asks the user to confirm the listed paths. Without that confirmation (declined, or no UI as in subagents and headless runs) nothing is deleted, and the result says so; leaving the mode unset moves the same paths to the trash instead.",
+	].join("\n"),
+	"path-checks": [
+		"# Path checks and the result",
+		"",
+		"- Paths are taken literally; list every path explicitly.",
+		"- Every path is checked before anything is touched; one bad path refuses the whole call.",
+		"- Refused: empty paths, paths starting with `~`, paths that do not exist, the filesystem root, the home directory and its ancestors, the session cwd and its ancestors (also when reached through a symbolic link or another spelling), and paths whose `..`, `.` or trailing `/` passes through a symbolic link.",
+		"- A symbolic link is deleted as the link itself.",
+		"- The result reports each path: where it was moved, or why it failed. When some paths fail, the ones reported ok took effect; retry only the failed paths.",
+	].join("\n"),
+};
+
 const deleteParams = z.object({
-	paths: z.array(z.string()).min(1).describe("Literal paths to delete; absolute, or relative to the session cwd."),
+	paths: z
+		.array(z.string())
+		.min(1)
+		.describe("Literal paths to delete; absolute, or relative to the session cwd. No `~`, environment variable or glob expansion."),
 	mode: z
 		.enum(["trash", "permanent"])
 		.optional()
@@ -123,37 +150,37 @@ export default function deleteGuard(pi: ExtensionAPI): void {
 	});
 	const platform = supportedPlatform(process.platform);
 	if (platform === null) return;
-	pi.registerTool(
-		omompTool({
-			name: DELETE_TOOL,
-			label: tr("Delete", "删除"),
-			description: DELETE_DESCRIPTION,
-			approval: "write",
-			loadMode: "essential",
-			parameters: deleteParams,
-			async execute(_toolCallId, rawParams, signal, _onUpdate, ctx) {
-				const askPermanent: AskPermanent = async (targets) => {
-					if (!ctx.hasUI) return "unavailable";
-					const confirmed = await ctx.ui.confirm(
-						tr("Delete permanently?", "永久删除？"),
-						[
-							tr(
-								"The agent asks to delete these paths recursively. This cannot be undone; they will not go to the trash:",
-								"agent 要求递归删除以下路径，不可恢复，不进回收站：",
-							),
-							...targets.map((target) => `  ${target.operand}`),
-						].join("\n"),
-						{ signal },
-					);
-					return confirmed ? "granted" : "declined";
-				};
-				try {
-					return await runDelete(platform, rawParams, ctx.cwd, askPermanent, signal);
-				} catch (error) {
-					pi.logger.warn("delete: tool failed", { error: errorText(error) });
-					return text(`${DELETE_TOOL}: ${errorText(error)}`, true);
-				}
-			},
-		}),
-	);
+	const deleteTool = {
+		name: DELETE_TOOL,
+		label: tr("Delete", "删除"),
+		description: DELETE_DESCRIPTION,
+		docTopics: () => DELETE_TOPICS,
+		approval: "write",
+		loadMode: "essential",
+		parameters: deleteParams,
+		async execute(_toolCallId, rawParams, signal, _onUpdate, ctx) {
+			const askPermanent: AskPermanent = async (targets) => {
+				if (!ctx.hasUI) return "unavailable";
+				const confirmed = await ctx.ui.confirm(
+					tr("Delete permanently?", "永久删除？"),
+					[
+						tr(
+							"The agent asks to delete these paths recursively. This cannot be undone; they will not go to the trash:",
+							"agent 要求递归删除以下路径，不可恢复，不进回收站：",
+						),
+						...targets.map((target) => `  ${target.operand}`),
+					].join("\n"),
+					{ signal },
+				);
+				return confirmed ? "granted" : "declined";
+			};
+			try {
+				return await runDelete(platform, rawParams, ctx.cwd, askPermanent, signal);
+			} catch (error) {
+				pi.logger.warn("delete: tool failed", { error: errorText(error) });
+				return text(`${DELETE_TOOL}: ${errorText(error)}`, true);
+			}
+		},
+	} satisfies ToolDefinition<typeof deleteParams> & { docTopics(): Readonly<Record<string, string>> };
+	pi.registerTool(omompTool(deleteTool));
 }

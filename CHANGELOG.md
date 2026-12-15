@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Moved delete, wt, and harness_restart tool guidance into help topics with shorter tool descriptions
+
 ## [2.3.1] - 2026-12-15
 
 ### Changed

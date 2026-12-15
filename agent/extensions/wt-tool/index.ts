@@ -43,26 +43,31 @@ const MESSAGE_TYPE = "wt-tool";
 const IDLE_POLL_MS = 50;
 
 const CREATE_DESCRIPTION = [
-	"Create a new git worktree for this session and move the session into it: a new branch at the current HEAD, uncommitted changes carried along; the session's cwd becomes the new worktree.",
-	"Use this tool for session worktrees; never create, switch to, or remove worktrees yourself with `git worktree` or by changing directories.",
-	"When the working tree holds changes you did not make (another agent, another person), propose this tool; ask the human first when unsure whether they are interference.",
+	"Move this session into a new git worktree instead of running `git worktree` or cd yourself.",
 	"",
 	"Topics — read the one a call needs before making it:",
+	`- \`help://${CREATE_TOOL}/when\` — when the working tree holds changes you did not make, or you consider \`git worktree\``,
 	`- \`help://${CREATE_TOOL}/lifecycle\` — before calling, or when the session is already in a linked worktree`,
 ].join("\n");
 
 const REMOVE_DESCRIPTION = [
-	"Remove the worktree this session is in and move the session back to the repository's main checkout. The branch is kept.",
-	"Use this tool to leave a session worktree; never remove or leave worktrees yourself with `git worktree` or by changing directories.",
+	"Remove this session's worktree and return to the main checkout, instead of `git worktree`.",
 	"",
 	"Topics — read the one a call needs before making it:",
 	`- \`help://${REMOVE_TOOL}/lifecycle\` — before the first call`,
 ].join("\n");
 
 const CREATE_TOPICS: Readonly<Record<string, string>> = {
+	when: [
+		`# When to use ${CREATE_TOOL}`,
+		"",
+		"- Use this tool for session worktrees; never create, switch to, or remove worktrees yourself with `git worktree` or by changing directories.",
+		"- When the working tree holds changes you did not make (another agent, another person), propose this tool; ask the human first when unsure whether they are interference.",
+	].join("\n"),
 	lifecycle: [
 		`# ${CREATE_TOOL} lifecycle`,
 		"",
+		"- The new worktree gets a new branch at the current HEAD and carries the uncommitted changes along; the session's cwd becomes the new worktree.",
 		"- A call only queues `/wt`. It runs once your turn ends and the session is idle: end your turn right after a call that queues, without further tool calls. The outcome (new path and branch, or the error) arrives as the next message.",
 		"- Interrupting that turn cancels the queued request; the cancellation arrives as the next message and nothing changes.",
 		"- Already in a linked worktree: the first call creates nothing and returns that worktree's path, branch, HEAD, uncommitted entries, the main checkout and a `confirm` value. Keep working there unless you really need another worktree branched from it; then call again with that `confirm` value. The new worktree starts at this HEAD and carries these uncommitted entries; with `worktree.cleanSource` on, this worktree is then reset and cleaned.",
@@ -74,6 +79,7 @@ const REMOVE_TOPICS: Readonly<Record<string, string>> = {
 	lifecycle: [
 		`# ${REMOVE_TOOL} lifecycle`,
 		"",
+		"- The session moves back to the repository's main checkout and the branch is kept. Use this tool to leave a session worktree; never remove or leave worktrees yourself with `git worktree` or by changing directories.",
 		"- Call it twice. First without `confirm`: a dry run that changes nothing and reports SAFE, UNSAFE or BLOCKED, the staged, unstaged, untracked and ignored entries removal would delete (up to 50 per category, with the total), branch commits not reachable from the main checkout, anything blocking removal (a running subagent or background job), and, unless BLOCKED, a `confirm` value. A finished subagent idling in the worktree does not block: the removal parks it, as its idle timeout would, before the session moves.",
 		`- Read the report and decide. To remove, call again with that \`confirm\` value. It stops matching once ${CONFIRM_INVALIDATION}; then check again.`,
 		"- The confirmed call only queues the removal: end your turn right after it, without further tool calls. Once the session is idle the state is checked again, the session moves to the main checkout with `/move`, removal waits until no in-memory helper session (such as a watchdog observer) still works in the worktree, the state is checked once more, and the worktree is force-removed; any change or blocker stops it. The outcome arrives as the next message.",
