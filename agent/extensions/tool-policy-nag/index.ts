@@ -3,23 +3,21 @@ import {
 	type AutoCompactionEndEvent,
 	type ExtensionAPI,
 	type ExtensionContext,
-	type Settings,
 	type ToolCallEvent,
 	type ToolCallEventResult,
 	type ToolResultEvent,
 	type ToolResultEventResult,
 	z,
 } from "@oh-my-pi/pi-coding-agent";
-import { cfgBashInterceptorEnabled } from "@oh-my-pi/pi-coding-agent/exec/settings";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { openJudge } from "../_shared/judge.ts";
 import { defineStatelessNoiseGuard, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
 import { reportNotice } from "../_shared/report.ts";
-import { sessionSettings } from "../_shared/settings.ts";
 import { type WatchedCall, watchedCallOf } from "../_shared/tool-calls.ts";
 import { type FormLane, type IntentLane, type Lanes, type LaneWarning, type LoadedLanes, loadLanes } from "./detector-config.ts";
 import { detectCommandViolations, detectEvalViolations, detectTraceViolations, type Violation } from "./heuristic.ts";
+import { hostDenies } from "./host-approval.ts";
 import { type IntentSpec, intentReminder, intentViolation, JUDGE_TIMEOUT_MS, judgeIntent, loadIntentSpec } from "./intent.ts";
 import { ptyEvalHit, ptyLineHit, ptyRefusal } from "./pty.ts";
 import { inspectMaskedFailure, inspectRisk, maskedFailureReminder, riskReminder } from "./risk.ts";
@@ -58,7 +56,6 @@ type Nag = {
 	readonly warned: Set<string>;
 	readonly intentJobs: Map<string, IntentJob>;
 	readonly lateReminders: string[];
-	interceptorOff: Settings | null;
 };
 
 function rebuildCounts(ctx: ExtensionContext): NagCounts {
@@ -353,32 +350,6 @@ async function collectIntent(nag: Nag, ctx: ExtensionContext, job: IntentJob): P
 	return null;
 }
 
-function releaseInterceptor(nag: Nag, reason: string): void {
-	if (nag.interceptorOff === null) return;
-	cfgBashInterceptorEnabled.clearOverride(nag.interceptorOff);
-	nag.interceptorOff = null;
-	nag.pi.logger.info("Tool-policy bash interceptor override cleared", { reason });
-}
-
-function syncInterceptor(nag: Nag, ctx: ExtensionContext, lanes: Lanes): Settings {
-	const settings = sessionSettings(ctx);
-	if (settings === undefined) throw new Error("tool-policy-nag: current OMP session is not registered");
-	if (lanes.tool?.detector !== "heuristic") {
-		releaseInterceptor(nag, "detector is not heuristic");
-		return settings;
-	}
-	if (nag.interceptorOff !== settings) releaseInterceptor(nag, "session settings changed");
-	if (nag.interceptorOff === settings && cfgBashInterceptorEnabled.get(settings) === false) return settings;
-	cfgBashInterceptorEnabled.override(settings, false);
-	nag.interceptorOff = settings;
-	nag.pi.logger.info("Tool-policy bash interceptor overridden off", { detector: "heuristic" });
-	return settings;
-}
-
-function interceptorOwns(call: WatchedCall, settings: Settings): boolean {
-	return call.kind === "shell" && call.tool === "bash" && cfgBashInterceptorEnabled.get(settings) === true;
-}
-
 function context(reminders: readonly string[]): { additionalContext: string } | undefined {
 	return reminders.length === 0 ? undefined : { additionalContext: reminders.join("\n\n") };
 }
@@ -407,9 +378,8 @@ async function onToolCall(nag: Nag, event: ToolCallEvent, ctx: ExtensionContext)
 	if (refusal !== null) return { block: true, reason: refusal };
 	runForMainSession(nag, ctx, () => {
 		for (const warning of warnings) warnOnce(nag, ctx, warning);
-		const settings = syncInterceptor(nag, ctx, lanes);
-		if (interceptorOwns(call, settings)) return;
-		if (lanes.tool?.detector === "jev") nag.intentJobs.set(event.toolCallId, startIntent(nag, ctx, lanes.tool.intent, call));
+		if (lanes.tool?.detector !== "jev" || hostDenies(ctx, event.toolName, event.input)) return;
+		nag.intentJobs.set(event.toolCallId, startIntent(nag, ctx, lanes.tool.intent, call));
 	});
 }
 
@@ -422,8 +392,6 @@ async function onToolResult(nag: Nag, event: ToolResultEvent, ctx: ExtensionCont
 	const reminders = nag.lateReminders.splice(0);
 	try {
 		const { lanes } = await loadLanes(ctx.cwd);
-		const settings = sessionSettings(ctx);
-		if (settings !== undefined && interceptorOwns(call, settings)) return context(reminders);
 		let scanned: readonly SimpleCommand[] | null = null;
 		const commands = (): readonly SimpleCommand[] => {
 			if (call.kind !== "shell") return [];
@@ -474,7 +442,6 @@ export default function toolPolicyNag(pi: ExtensionAPI): void {
 		warned: new Set(),
 		intentJobs: new Map(),
 		lateReminders: [],
-		interceptorOff: null,
 	};
 
 	registerCompactHandoff(
@@ -503,7 +470,6 @@ export default function toolPolicyNag(pi: ExtensionAPI): void {
 			rearm(nag, `auto_compaction_end:${event.action}`);
 		}),
 	);
-	pi.on("session_shutdown", (_event, ctx) => runForMainSession(nag, ctx, () => releaseInterceptor(nag, "session_shutdown")));
 	pi.on("tool_call", (event, ctx) => onToolCall(nag, event, ctx));
 	pi.on("tool_result", (event, ctx) => onToolResult(nag, event, ctx));
 }
