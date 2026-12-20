@@ -24,7 +24,14 @@ model {
 
       subagentNg = component '子代理编排' {
         #business
-        description '派发与分叉子代理，把任务委派给编排者，证明交回的结果满足规约并把守派发与交付'
+        description '派发与分叉子代理，把任务委派给编排者，并把守子代理的派发与交回'
+        metadata {
+          group '编排类插件'
+        }
+      }
+
+      proofKernel = component '证明内核' {
+        description '派发推进子代理，只按推理规则签发结果满足规约的证明，并把证明写进会话记录'
         metadata {
           group '编排类插件'
         }
@@ -32,7 +39,7 @@ model {
 
       todoNg = component '待办' {
         #business
-        description '维护分支自有的待办、受保护尾项与提醒，并在完成时提交改动'
+        description '维护分支自有的待办与提醒，并在主会话完成待办时运行收尾检查、提交改动'
         metadata {
           group '交互类插件'
         }
@@ -69,7 +76,7 @@ model {
 
       actualTerminal = component '终端' {
         #business
-        description '提供长期存活的终端会话、输出监视与终端通知'
+        description '提供随开启它的代理结束而销毁的终端会话、输出监视与终端通知'
         metadata {
           group '终端类插件'
         }
@@ -181,14 +188,6 @@ model {
       }
     }
 
-    passingChecks = store '检查通过记录' {
-      technology '会话制品目录中的文件'
-      description '哪条检查命令在哪个代码版本上通过了'
-      metadata {
-        group '委派'
-      }
-    }
-
     todoConfig = store '收尾检查清单' {
       technology '工作区内的配置文件'
       description '待办完成前必须加上的收尾检查项与其命令'
@@ -292,7 +291,6 @@ model {
   omomp.extensions -> omomp.sessionsEngine '提交会话查询'
   omomp.extensions -> omomp.forkRecords '读写分叉记录'
   omomp.extensions -> omomp.leases '登记与释放文件占用'
-  omomp.extensions -> omomp.passingChecks '读写检查通过记录'
   omomp.extensions -> omomp.usageCache '读写用量校准缓存'
   omomp.extensions -> omomp.todoConfig '读取收尾检查清单'
   omomp.extensions -> omomp.terminalLogs '写入终端输出'
@@ -301,7 +299,8 @@ model {
   omomp.sessionsEngine -> omp '读取会话历史'
 
   // extensions 组件层
-  omp -> omomp.extensions.subagentNg '调用派发与证明工具'
+  omp -> omomp.extensions.subagentNg '调用派发与委派工具'
+  omp -> omomp.extensions.proofKernel '转交证明工具调用'
   omp -> omomp.extensions.todoNg '调用待办工具'
   omp -> omomp.extensions.askNg '调用提问工具'
   omp -> omomp.extensions.peers '调用互问工具'
@@ -316,7 +315,8 @@ model {
   omp -> omomp.extensions.worktreeManager '调用 worktree 工具'
   omp -> omomp.extensions.turnWatch '在回合结束时触发判断'
 
-  omomp.extensions.subagentNg -> omp '派发子代理'
+  omomp.extensions.subagentNg -> omp '派发子代理并读取会话记录中的证明'
+  omomp.extensions.proofKernel -> omp '派发推进子代理并写入证明记录'
   omomp.extensions.todoNg -> omp '唤醒会话'
   omomp.extensions.askNg -> omp '启动代答子代理'
   omomp.extensions.peers -> omp '向其他会话提问'
@@ -325,6 +325,7 @@ model {
   omomp.extensions.turnWatch -> omp '催促会话继续'
 
   omomp.extensions.subagentNg -> llm '请求完成度与派发合规判断'
+  omomp.extensions.proofKernel -> llm '请求规约裁判'
   omomp.extensions.todoNg -> llm '请求收尾验收判断'
   omomp.extensions.askNg -> llm '请求可读性判定与代答裁决'
   omomp.extensions.actualTerminal -> llm '请求完成判定与屏幕判定'
@@ -335,7 +336,8 @@ model {
   omomp.extensions.actualTerminal -> tern '安装自带的 Tern 插件'
   omomp.extensions.askNg -> tern '安装并重载自带的 Tern 插件'
   omomp.extensions.todoNg -> tern '显示待办面板'
-  omomp.extensions.subagentNg -> checkout '运行检查命令'
+  omomp.extensions.subagentNg -> checkout '应用分叉继承的改动'
+  omomp.extensions.proofKernel -> checkout '运行检查命令'
   omomp.extensions.todoNg -> checkout '运行收尾检查并提交完成的改动'
   omomp.extensions.worktreeManager -> checkout '增删 worktree'
   omomp.extensions.antigravityBridge -> antigravity '委派任务'
@@ -348,7 +350,6 @@ model {
   omomp.extensions.sessions -> omomp.sessionsEngine '提交会话查询'
   omomp.extensions.subagentNg -> omomp.forkRecords '读写分叉记录'
   omomp.extensions.subagentNg -> omomp.leases '登记与释放文件占用'
-  omomp.extensions.subagentNg -> omomp.passingChecks '读写检查通过记录'
   omomp.extensions.subagentNg -> omomp.usageCache '读写用量校准缓存'
   omomp.extensions.subagentNg -> omomp.extensions.todoNg '读取子代理的待办进度'
   omomp.extensions.actualTerminal -> omomp.extensions.todoNg '读取会话的待办进度'

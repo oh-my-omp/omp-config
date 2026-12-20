@@ -84,7 +84,6 @@
         "omomp.extensions",
         "omomp.forkRecords",
         "omomp.leases",
-        "omomp.passingChecks",
         "omomp.sessionIndex",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
@@ -138,6 +137,7 @@
         "omomp.extensions.peers",
         "omomp.extensions.poolRouter",
         "omomp.extensions.promptRewrite",
+        "omomp.extensions.proofKernel",
         "omomp.extensions.remoteBuild",
         "omomp.extensions.sessions",
         "omomp.extensions.subagentNg",
@@ -222,6 +222,16 @@
       "children": [],
       "tags": [],
       "group": "宿主行为类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.proofKernel",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "编排类插件",
       "business": false,
       "contract": null
     },
@@ -311,16 +321,6 @@
     },
     {
       "fqn": "omomp.leases",
-      "kind": "store",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "委派",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.passingChecks",
       "kind": "store",
       "parent": "omomp",
       "children": [],
@@ -544,11 +544,6 @@
     },
     {
       "source": "omomp.extensions",
-      "target": "omomp.passingChecks",
-      "title": "读写检查通过记录"
-    },
-    {
-      "source": "omomp.extensions",
       "target": "omomp.sessionsEngine",
       "title": "提交会话查询"
     },
@@ -643,6 +638,21 @@
       "title": "探测模型"
     },
     {
+      "source": "omomp.extensions.proofKernel",
+      "target": "checkout",
+      "title": "运行检查命令"
+    },
+    {
+      "source": "omomp.extensions.proofKernel",
+      "target": "llm",
+      "title": "请求规约裁判"
+    },
+    {
+      "source": "omomp.extensions.proofKernel",
+      "target": "omp",
+      "title": "派发推进子代理并写入证明记录"
+    },
+    {
       "source": "omomp.extensions.remoteBuild",
       "target": "omomp.extensions.actualTerminal",
       "title": "复用终端会话"
@@ -660,7 +670,7 @@
     {
       "source": "omomp.extensions.subagentNg",
       "target": "checkout",
-      "title": "运行检查命令"
+      "title": "应用分叉继承的改动"
     },
     {
       "source": "omomp.extensions.subagentNg",
@@ -684,18 +694,13 @@
     },
     {
       "source": "omomp.extensions.subagentNg",
-      "target": "omomp.passingChecks",
-      "title": "读写检查通过记录"
-    },
-    {
-      "source": "omomp.extensions.subagentNg",
       "target": "omomp.usageCache",
       "title": "读写用量校准缓存"
     },
     {
       "source": "omomp.extensions.subagentNg",
       "target": "omp",
-      "title": "派发子代理"
+      "title": "派发子代理并读取会话记录中的证明"
     },
     {
       "source": "omomp.extensions.thinkingTranslator",
@@ -824,6 +829,11 @@
     },
     {
       "source": "omp",
+      "target": "omomp.extensions.proofKernel",
+      "title": "转交证明工具调用"
+    },
+    {
+      "source": "omp",
       "target": "omomp.extensions.remoteBuild",
       "title": "调用远端构建工具"
     },
@@ -835,7 +845,7 @@
     {
       "source": "omp",
       "target": "omomp.extensions.subagentNg",
-      "title": "调用派发与证明工具"
+      "title": "调用派发与委派工具"
     },
     {
       "source": "omp",
@@ -886,6 +896,7 @@
         "omomp.extensions.peers",
         "omomp.extensions.poolRouter",
         "omomp.extensions.promptRewrite",
+        "omomp.extensions.proofKernel",
         "omomp.extensions.remoteBuild",
         "omomp.extensions.sessions",
         "omomp.extensions.subagentNg",
@@ -895,7 +906,6 @@
         "omomp.extensions.worktreeManager",
         "omomp.forkRecords",
         "omomp.leases",
-        "omomp.passingChecks",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
         "omomp.todoConfig",
@@ -939,7 +949,6 @@
         "omomp.extensions",
         "omomp.forkRecords",
         "omomp.leases",
-        "omomp.passingChecks",
         "omomp.sessionIndex",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
