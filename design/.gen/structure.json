@@ -109,7 +109,9 @@
         "omomp.dispatchLauncher",
         "omomp.evalLib",
         "omomp.extensions",
-        "omomp.orchestrationRecords",
+        "omomp.forkRecords",
+        "omomp.leases",
+        "omomp.passingChecks",
         "omomp.playbookDocs",
         "omomp.playbookService",
         "omomp.sessionIndex",
@@ -192,15 +194,18 @@
         "omomp.extensions.actualTerminal",
         "omomp.extensions.antigravityBridge",
         "omomp.extensions.askNg",
-        "omomp.extensions.configGuards",
+        "omomp.extensions.operationGuards",
         "omomp.extensions.peers",
         "omomp.extensions.playbooks",
         "omomp.extensions.poolRouter",
+        "omomp.extensions.promptRewrite",
         "omomp.extensions.remoteBuild",
         "omomp.extensions.sessions",
         "omomp.extensions.subagentNg",
         "omomp.extensions.thinkingTranslator",
-        "omomp.extensions.todoNg"
+        "omomp.extensions.todoNg",
+        "omomp.extensions.turnWatch",
+        "omomp.extensions.worktreeManager"
       ],
       "tags": [],
       "group": null,
@@ -242,12 +247,12 @@
       "contract": null
     },
     {
-      "fqn": "omomp.extensions.configGuards",
+      "fqn": "omomp.extensions.operationGuards",
       "kind": "component",
       "parent": "omomp.extensions",
       "children": [],
       "tags": [],
-      "group": "配置类插件",
+      "group": "宿主行为类插件",
       "business": false,
       "contract": null
     },
@@ -278,6 +283,16 @@
       "children": [],
       "tags": [],
       "group": "模型类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.promptRewrite",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "宿主行为类插件",
       "business": false,
       "contract": null
     },
@@ -336,7 +351,47 @@
       "contract": null
     },
     {
-      "fqn": "omomp.orchestrationRecords",
+      "fqn": "omomp.extensions.turnWatch",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "宿主行为类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.worktreeManager",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "宿主行为类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.forkRecords",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.leases",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.passingChecks",
       "kind": "store",
       "parent": "omomp",
       "children": [],
@@ -391,7 +446,7 @@
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "终端与远端执行",
+      "group": null,
       "business": false,
       "contract": null
     },
@@ -526,7 +581,7 @@
     {
       "source": "omomp",
       "target": "oar",
-      "title": "派发席位任务"
+      "title": "委托交付工作"
     },
     {
       "source": "omomp",
@@ -566,7 +621,7 @@
     {
       "source": "omomp.dispatchCoordinator",
       "target": "llm",
-      "title": "请求席位裁判"
+      "title": "请求交付结论判断"
     },
     {
       "source": "omomp.dispatchCoordinator",
@@ -576,7 +631,7 @@
     {
       "source": "omomp.dispatchCoordinator",
       "target": "oar",
-      "title": "派发席位任务"
+      "title": "委托交付工作"
     },
     {
       "source": "omomp.dispatchCoordinator",
@@ -625,8 +680,18 @@
     },
     {
       "source": "omomp.extensions",
-      "target": "omomp.orchestrationRecords",
-      "title": "读写编排记录"
+      "target": "omomp.forkRecords",
+      "title": "读写分叉记录"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omomp.leases",
+      "title": "登记与释放文件占用"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omomp.passingChecks",
+      "title": "读写检查通过记录"
     },
     {
       "source": "omomp.extensions",
@@ -646,7 +711,7 @@
     {
       "source": "omomp.extensions",
       "target": "omomp.todoConfig",
-      "title": "读取尾项规约"
+      "title": "读取收尾检查清单"
     },
     {
       "source": "omomp.extensions",
@@ -692,26 +757,6 @@
       "source": "omomp.extensions.askNg",
       "target": "omp",
       "title": "启动代答子代理"
-    },
-    {
-      "source": "omomp.extensions.configGuards",
-      "target": "checkout",
-      "title": "增删 worktree"
-    },
-    {
-      "source": "omomp.extensions.configGuards",
-      "target": "fibery",
-      "title": "写入会话观察"
-    },
-    {
-      "source": "omomp.extensions.configGuards",
-      "target": "llm",
-      "title": "请求回合判断"
-    },
-    {
-      "source": "omomp.extensions.configGuards",
-      "target": "omp",
-      "title": "改写提示并重启会话"
     },
     {
       "source": "omomp.extensions.peers",
@@ -760,8 +805,18 @@
     },
     {
       "source": "omomp.extensions.subagentNg",
-      "target": "omomp.orchestrationRecords",
-      "title": "读写编排记录"
+      "target": "omomp.forkRecords",
+      "title": "读写分叉记录"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
+      "target": "omomp.leases",
+      "title": "登记与释放文件占用"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
+      "target": "omomp.passingChecks",
+      "title": "读写检查通过记录"
     },
     {
       "source": "omomp.extensions.subagentNg",
@@ -781,7 +836,7 @@
     {
       "source": "omomp.extensions.todoNg",
       "target": "omomp.todoConfig",
-      "title": "读取尾项规约"
+      "title": "读取收尾检查清单"
     },
     {
       "source": "omomp.extensions.todoNg",
@@ -792,6 +847,31 @@
       "source": "omomp.extensions.todoNg",
       "target": "tern",
       "title": "显示待办面板"
+    },
+    {
+      "source": "omomp.extensions.turnWatch",
+      "target": "fibery",
+      "title": "写入会话观察"
+    },
+    {
+      "source": "omomp.extensions.turnWatch",
+      "target": "llm",
+      "title": "请求回合判断"
+    },
+    {
+      "source": "omomp.extensions.turnWatch",
+      "target": "omp",
+      "title": "催促会话继续"
+    },
+    {
+      "source": "omomp.extensions.worktreeManager",
+      "target": "checkout",
+      "title": "增删 worktree"
+    },
+    {
+      "source": "omomp.extensions.worktreeManager",
+      "target": "omp",
+      "title": "把会话移入工作区"
     },
     {
       "source": "omomp.playbookService",
@@ -809,9 +889,9 @@
       "title": "重建与查询索引"
     },
     {
-      "source": "omp",
-      "target": "llm",
-      "title": "请求会话回复"
+      "source": "omomp.sessionsEngine",
+      "target": "omp",
+      "title": "读取会话历史"
     },
     {
       "source": "omp",
@@ -855,8 +935,8 @@
     },
     {
       "source": "omp",
-      "target": "omomp.extensions.configGuards",
-      "title": "触发提示与工具钩子"
+      "target": "omomp.extensions.operationGuards",
+      "title": "交出待执行的工具调用"
     },
     {
       "source": "omp",
@@ -872,6 +952,11 @@
       "source": "omp",
       "target": "omomp.extensions.poolRouter",
       "title": "请求选择模型"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.promptRewrite",
+      "title": "交出待构建的提示"
     },
     {
       "source": "omp",
@@ -897,6 +982,16 @@
       "source": "omp",
       "target": "omomp.extensions.todoNg",
       "title": "调用待办工具"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.turnWatch",
+      "title": "在回合结束时触发判断"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.worktreeManager",
+      "title": "调用 worktree 工具"
     },
     {
       "source": "operator",
@@ -938,16 +1033,21 @@
         "omomp.extensions.actualTerminal",
         "omomp.extensions.antigravityBridge",
         "omomp.extensions.askNg",
-        "omomp.extensions.configGuards",
+        "omomp.extensions.operationGuards",
         "omomp.extensions.peers",
         "omomp.extensions.playbooks",
         "omomp.extensions.poolRouter",
+        "omomp.extensions.promptRewrite",
         "omomp.extensions.remoteBuild",
         "omomp.extensions.sessions",
         "omomp.extensions.subagentNg",
         "omomp.extensions.thinkingTranslator",
         "omomp.extensions.todoNg",
-        "omomp.orchestrationRecords",
+        "omomp.extensions.turnWatch",
+        "omomp.extensions.worktreeManager",
+        "omomp.forkRecords",
+        "omomp.leases",
+        "omomp.passingChecks",
         "omomp.playbookService",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
@@ -996,7 +1096,9 @@
         "omomp.dispatchLauncher",
         "omomp.evalLib",
         "omomp.extensions",
-        "omomp.orchestrationRecords",
+        "omomp.forkRecords",
+        "omomp.leases",
+        "omomp.passingChecks",
         "omomp.playbookDocs",
         "omomp.playbookService",
         "omomp.sessionIndex",
