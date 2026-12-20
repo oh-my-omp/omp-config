@@ -15,7 +15,6 @@ plugins=(
   'https://github.com/oh-my-omp/omp-peers#release'
   'https://github.com/oh-my-omp/omp-sessions#release'
   'https://github.com/oh-my-omp/omp-subagent-ng#release'
-  # https://github.com/oh-my-omp/omp-playbooks#release
   # https://github.com/oh-my-omp/omp-remote-build#release
 )
 

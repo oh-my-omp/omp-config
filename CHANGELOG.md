@@ -8,6 +8,10 @@
 - Moved delete, wt, and harness_restart tool guidance into help topics with shorter tool descriptions
 - `help://eval/workflow` no longer limits per-item model work to JavaScript cells: it applies to Python cells too and gives the Python forms `judge_batch`, `completion(prompt, model=..., schema=...)` and `raise_errors=False` beside the JavaScript names ([#626](https://github.com/oh-my-omp/omp-config/issues/626))
 
+### Removed
+
+- Removed the `omp-playbooks` plugin from the plugin list, install script comments, and plugin documentation
+
 ## [2.3.1] - 2026-12-15
 
 ### Changed

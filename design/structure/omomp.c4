@@ -12,11 +12,11 @@ specification {
 
 model {
   operator = actor '操作员' {
-    description '经 omp 终端与 Tern 驱动会话并编写 issue 树的人'
+    description '经 omp 终端与 Tern 驱动会话的人'
   }
 
   omomp = system 'omomp' {
-    description '扩展 omp 宿主的编排、交付与会话能力的插件集合'
+    description '扩展 omp 宿主的编排与会话能力的插件集合'
 
     extensions = container '插件扩展包' {
       technology '随 omp 宿主进程启动并在其中运行的扩展包'
@@ -25,13 +25,6 @@ model {
       subagentNg = component '子代理编排' {
         #business
         description '派发与分叉子代理，把任务委派给编排者，证明交回的结果满足规约并把守派发与交付'
-        metadata {
-          group '编排类插件'
-        }
-      }
-
-      playbooks = component 'Playbook 接入' {
-        description '把 Playbook 文档的工具与按块派发接入会话'
         metadata {
           group '编排类插件'
         }
@@ -136,32 +129,7 @@ model {
       technology '在 omp eval 内核进程中运行的 Python 与 JavaScript 库'
       description '在 eval 内核里把子代理调用与普通代码组合起来'
       metadata {
-        group '委派与交付'
-      }
-    }
-
-    playbookService = container 'Playbook 服务' {
-      technology '本机服务进程'
-      description '保存人与会话共编的 Playbook 文档并在 Tern 中展示'
-      metadata {
-        group '委派与交付'
-      }
-    }
-
-    dispatchLauncher = container '交付启动器' {
-      technology '本机 HTTP 服务进程'
-      description '受理启动链接与 issue 事件，打开交付面板'
-      metadata {
-        group '委派与交付'
-      }
-    }
-
-    dispatchCoordinator = container '交付协调者' {
-      #business
-      technology 'Tern 中运行的本机进程'
-      description '按工作流交付 issue 树，为每项工作启动代理会话并执行对外写入'
-      metadata {
-        group '委派与交付'
+        group '委派'
       }
     }
 
@@ -193,7 +161,7 @@ model {
       technology '会话制品目录中的文件'
       description '每次对话分叉从哪个会话的哪一处出发'
       metadata {
-        group '委派与交付'
+        group '委派'
       }
     }
 
@@ -201,7 +169,7 @@ model {
       technology '检出 git 目录中的文件'
       description '共享工作区里哪些文件正被哪个子代理独占修改'
       metadata {
-        group '委派与交付'
+        group '委派'
       }
     }
 
@@ -209,23 +177,7 @@ model {
       technology '会话制品目录中的文件'
       description '哪条检查命令在哪个代码版本上通过了'
       metadata {
-        group '委派与交付'
-      }
-    }
-
-    agendaStore = store '交付议程' {
-      technology '本机状态文件'
-      description '每个交付中 issue 的进度与对外写入的结果'
-      metadata {
-        group '委派与交付'
-      }
-    }
-
-    playbookDocs = store 'Playbook 文档' {
-      technology '工作区内的文档与时间线文件'
-      description 'Playbook 文档块与执行时间线'
-      metadata {
-        group '委派与交付'
+        group '委派'
       }
     }
 
@@ -263,7 +215,7 @@ model {
 
   github = system 'GitHub' {
     #external
-    description '保存 issue、PR、检查结果与插件发布'
+    description '托管插件与配置的发布'
   }
 
   tern = system 'Tern' {
@@ -274,16 +226,6 @@ model {
   checkout = system '用户 Git 仓库' {
     #external
     description '用户自有、也被用户与其他工具修改的仓库工作区与版本历史'
-  }
-
-  meerkat = system 'Meerkat' {
-    #external
-    description '展示与配置交付流程的图形界面应用'
-  }
-
-  oar = system 'oar' {
-    #external
-    description '交付协调者可以委托执行交付工作的外部代理程序'
   }
 
   antigravity = system 'Antigravity' {
@@ -308,19 +250,13 @@ model {
 
   // 顶层
   operator -> omp '驱动会话'
-  operator -> tern '查看面板与文档'
-  operator -> github '编写 issue 树'
+  operator -> tern '查看面板与终端'
   omp -> omomp '调用插件'
   omomp -> omp '派发子代理并读写会话'
   omomp -> llm '请求模型判断'
-  omomp -> github '读写 issue 与 PR'
-  github -> omomp '推送 issue 事件'
+  omomp -> github '拉取插件与配置发布'
   omomp -> tern '打开窗格与面板'
-  tern -> omomp '启动交付进程'
   omomp -> checkout '运行检查与提交改动'
-  omomp -> meerkat '同步交付配置'
-  omomp -> oar '委托交付工作'
-  oar -> omomp '调用交付工具'
   omomp -> antigravity '委派任务'
   antigravity -> omomp '调用桥接工具'
   omomp -> remoteDocker '运行构建容器'
@@ -336,41 +272,27 @@ model {
   omomp.evalLib -> omp '调用证明工具'
   omomp.configUpdater -> omp '安装插件'
   omomp.extensions -> llm '请求模型判断'
-  omomp.dispatchCoordinator -> llm '请求交付结论判断'
-  omomp.dispatchCoordinator -> github '读写 issue 与 PR'
-  omomp.configUpdater -> github '拉取发布'
-  github -> omomp.dispatchLauncher '推送 issue 事件'
+  omomp.configUpdater -> github '拉取插件与配置发布'
   omomp.extensions -> tern '打开窗格与面板'
-  omomp.playbookService -> tern '打开文档窗口'
-  omomp.dispatchLauncher -> tern '打开交付面板'
-  tern -> omomp.dispatchCoordinator '启动交付进程'
   omomp.extensions -> checkout '运行检查与提交改动'
-  omomp.dispatchCoordinator -> meerkat '同步交付配置'
-  omomp.dispatchCoordinator -> oar '委托交付工作'
-  oar -> omomp.dispatchCoordinator '调用交付工具'
   omomp.extensions -> antigravity '委派任务'
   antigravity -> omomp.extensions '调用桥接工具'
   omomp.extensions -> remoteDocker '运行构建容器'
   omomp.extensions -> afkSolver '请求代答'
   omomp.extensions -> fibery '写入会话观察'
 
-  omomp.extensions -> omomp.playbookService '读写 Playbook 文档'
   omomp.extensions -> omomp.sessionsEngine '提交会话查询'
   omomp.extensions -> omomp.forkRecords '读写分叉记录'
   omomp.extensions -> omomp.leases '登记与释放文件占用'
   omomp.extensions -> omomp.passingChecks '读写检查通过记录'
   omomp.extensions -> omomp.todoConfig '读取收尾检查清单'
   omomp.extensions -> omomp.terminalLogs '写入终端输出'
-  omomp.playbookService -> omomp.playbookDocs '保存文档与时间线'
   omomp.sessionsEngine -> omomp.sessionIndex '重建与查询索引'
-  omomp.dispatchLauncher -> omomp.dispatchCoordinator '交出启动请求'
-  omomp.dispatchCoordinator -> omomp.agendaStore '读写交付议程'
   omomp.configUpdater -> omomp.agentDir '合并配置'
   omomp.sessionsEngine -> omp '读取会话历史'
 
   // extensions 组件层
   omp -> omomp.extensions.subagentNg '调用派发与证明工具'
-  omp -> omomp.extensions.playbooks '在 eval 中运行文档块'
   omp -> omomp.extensions.todoNg '调用待办工具'
   omp -> omomp.extensions.askNg '调用提问工具'
   omp -> omomp.extensions.peers '调用互问工具'
@@ -386,7 +308,6 @@ model {
   omp -> omomp.extensions.turnWatch '在回合结束时触发判断'
 
   omomp.extensions.subagentNg -> omp '派发子代理'
-  omomp.extensions.playbooks -> omp '派发文档块子代理'
   omomp.extensions.todoNg -> omp '唤醒会话'
   omomp.extensions.askNg -> omp '启动代答子代理'
   omomp.extensions.peers -> omp '向其他会话提问'
@@ -411,7 +332,6 @@ model {
   omomp.extensions.turnWatch -> fibery '写入会话观察'
 
   omomp.extensions.remoteBuild -> omomp.extensions.actualTerminal '复用终端会话'
-  omomp.extensions.playbooks -> omomp.playbookService '读写 Playbook 文档'
   omomp.extensions.sessions -> omomp.sessionsEngine '提交会话查询'
   omomp.extensions.subagentNg -> omomp.forkRecords '读写分叉记录'
   omomp.extensions.subagentNg -> omomp.leases '登记与释放文件占用'

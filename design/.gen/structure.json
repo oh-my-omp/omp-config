@@ -74,46 +74,17 @@
       "contract": null
     },
     {
-      "fqn": "meerkat",
-      "kind": "system",
-      "parent": null,
-      "children": [],
-      "tags": [
-        "external"
-      ],
-      "group": null,
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "oar",
-      "kind": "system",
-      "parent": null,
-      "children": [],
-      "tags": [
-        "external"
-      ],
-      "group": null,
-      "business": false,
-      "contract": null
-    },
-    {
       "fqn": "omomp",
       "kind": "system",
       "parent": null,
       "children": [
-        "omomp.agendaStore",
         "omomp.agentDir",
         "omomp.configUpdater",
-        "omomp.dispatchCoordinator",
-        "omomp.dispatchLauncher",
         "omomp.evalLib",
         "omomp.extensions",
         "omomp.forkRecords",
         "omomp.leases",
         "omomp.passingChecks",
-        "omomp.playbookDocs",
-        "omomp.playbookService",
         "omomp.sessionIndex",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
@@ -121,16 +92,6 @@
       ],
       "tags": [],
       "group": null,
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.agendaStore",
-      "kind": "store",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "委派与交付",
       "business": false,
       "contract": null
     },
@@ -155,34 +116,12 @@
       "contract": null
     },
     {
-      "fqn": "omomp.dispatchCoordinator",
-      "kind": "container",
-      "parent": "omomp",
-      "children": [],
-      "tags": [
-        "business"
-      ],
-      "group": "委派与交付",
-      "business": true,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.dispatchLauncher",
-      "kind": "container",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "委派与交付",
-      "business": false,
-      "contract": null
-    },
-    {
       "fqn": "omomp.evalLib",
       "kind": "container",
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "委派与交付",
+      "group": "委派",
       "business": false,
       "contract": null
     },
@@ -196,7 +135,6 @@
         "omomp.extensions.askNg",
         "omomp.extensions.operationGuards",
         "omomp.extensions.peers",
-        "omomp.extensions.playbooks",
         "omomp.extensions.poolRouter",
         "omomp.extensions.promptRewrite",
         "omomp.extensions.remoteBuild",
@@ -263,16 +201,6 @@
       "children": [],
       "tags": [],
       "group": "交互类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.playbooks",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "编排类插件",
       "business": false,
       "contract": null
     },
@@ -376,7 +304,7 @@
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "委派与交付",
+      "group": "委派",
       "business": false,
       "contract": null
     },
@@ -386,7 +314,7 @@
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "委派与交付",
+      "group": "委派",
       "business": false,
       "contract": null
     },
@@ -396,27 +324,7 @@
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "委派与交付",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.playbookDocs",
-      "kind": "store",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "委派与交付",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.playbookService",
-      "kind": "container",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "委派与交付",
+      "group": "委派",
       "business": false,
       "contract": null
     },
@@ -524,26 +432,6 @@
       "title": "调用桥接工具"
     },
     {
-      "source": "github",
-      "target": "omomp",
-      "title": "推送 issue 事件"
-    },
-    {
-      "source": "github",
-      "target": "omomp.dispatchLauncher",
-      "title": "推送 issue 事件"
-    },
-    {
-      "source": "oar",
-      "target": "omomp",
-      "title": "调用交付工具"
-    },
-    {
-      "source": "oar",
-      "target": "omomp.dispatchCoordinator",
-      "title": "调用交付工具"
-    },
-    {
       "source": "omomp",
       "target": "afkSolver",
       "title": "请求代答"
@@ -566,22 +454,12 @@
     {
       "source": "omomp",
       "target": "github",
-      "title": "读写 issue 与 PR"
+      "title": "拉取插件与配置发布"
     },
     {
       "source": "omomp",
       "target": "llm",
       "title": "请求模型判断"
-    },
-    {
-      "source": "omomp",
-      "target": "meerkat",
-      "title": "同步交付配置"
-    },
-    {
-      "source": "omomp",
-      "target": "oar",
-      "title": "委托交付工作"
     },
     {
       "source": "omomp",
@@ -601,7 +479,7 @@
     {
       "source": "omomp.configUpdater",
       "target": "github",
-      "title": "拉取发布"
+      "title": "拉取插件与配置发布"
     },
     {
       "source": "omomp.configUpdater",
@@ -612,41 +490,6 @@
       "source": "omomp.configUpdater",
       "target": "omp",
       "title": "安装插件"
-    },
-    {
-      "source": "omomp.dispatchCoordinator",
-      "target": "github",
-      "title": "读写 issue 与 PR"
-    },
-    {
-      "source": "omomp.dispatchCoordinator",
-      "target": "llm",
-      "title": "请求交付结论判断"
-    },
-    {
-      "source": "omomp.dispatchCoordinator",
-      "target": "meerkat",
-      "title": "同步交付配置"
-    },
-    {
-      "source": "omomp.dispatchCoordinator",
-      "target": "oar",
-      "title": "委托交付工作"
-    },
-    {
-      "source": "omomp.dispatchCoordinator",
-      "target": "omomp.agendaStore",
-      "title": "读写交付议程"
-    },
-    {
-      "source": "omomp.dispatchLauncher",
-      "target": "omomp.dispatchCoordinator",
-      "title": "交出启动请求"
-    },
-    {
-      "source": "omomp.dispatchLauncher",
-      "target": "tern",
-      "title": "打开交付面板"
     },
     {
       "source": "omomp.evalLib",
@@ -692,11 +535,6 @@
       "source": "omomp.extensions",
       "target": "omomp.passingChecks",
       "title": "读写检查通过记录"
-    },
-    {
-      "source": "omomp.extensions",
-      "target": "omomp.playbookService",
-      "title": "读写 Playbook 文档"
     },
     {
       "source": "omomp.extensions",
@@ -762,16 +600,6 @@
       "source": "omomp.extensions.peers",
       "target": "omp",
       "title": "向其他会话提问"
-    },
-    {
-      "source": "omomp.extensions.playbooks",
-      "target": "omomp.playbookService",
-      "title": "读写 Playbook 文档"
-    },
-    {
-      "source": "omomp.extensions.playbooks",
-      "target": "omp",
-      "title": "派发文档块子代理"
     },
     {
       "source": "omomp.extensions.poolRouter",
@@ -874,16 +702,6 @@
       "title": "把会话移入工作区"
     },
     {
-      "source": "omomp.playbookService",
-      "target": "omomp.playbookDocs",
-      "title": "保存文档与时间线"
-    },
-    {
-      "source": "omomp.playbookService",
-      "target": "tern",
-      "title": "打开文档窗口"
-    },
-    {
       "source": "omomp.sessionsEngine",
       "target": "omomp.sessionIndex",
       "title": "重建与查询索引"
@@ -945,11 +763,6 @@
     },
     {
       "source": "omp",
-      "target": "omomp.extensions.playbooks",
-      "title": "在 eval 中运行文档块"
-    },
-    {
-      "source": "omp",
       "target": "omomp.extensions.poolRouter",
       "title": "请求选择模型"
     },
@@ -995,28 +808,13 @@
     },
     {
       "source": "operator",
-      "target": "github",
-      "title": "编写 issue 树"
-    },
-    {
-      "source": "operator",
       "target": "omp",
       "title": "驱动会话"
     },
     {
       "source": "operator",
       "target": "tern",
-      "title": "查看面板与文档"
-    },
-    {
-      "source": "tern",
-      "target": "omomp",
-      "title": "启动交付进程"
-    },
-    {
-      "source": "tern",
-      "target": "omomp.dispatchCoordinator",
-      "title": "启动交付进程"
+      "title": "查看面板与终端"
     }
   ],
   "views": [
@@ -1035,7 +833,6 @@
         "omomp.extensions.askNg",
         "omomp.extensions.operationGuards",
         "omomp.extensions.peers",
-        "omomp.extensions.playbooks",
         "omomp.extensions.poolRouter",
         "omomp.extensions.promptRewrite",
         "omomp.extensions.remoteBuild",
@@ -1048,7 +845,6 @@
         "omomp.forkRecords",
         "omomp.leases",
         "omomp.passingChecks",
-        "omomp.playbookService",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
         "omomp.todoConfig",
@@ -1067,8 +863,6 @@
         "fibery",
         "github",
         "llm",
-        "meerkat",
-        "oar",
         "omomp",
         "omp",
         "operator",
@@ -1086,21 +880,14 @@
         "fibery",
         "github",
         "llm",
-        "meerkat",
-        "oar",
         "omomp",
-        "omomp.agendaStore",
         "omomp.agentDir",
         "omomp.configUpdater",
-        "omomp.dispatchCoordinator",
-        "omomp.dispatchLauncher",
         "omomp.evalLib",
         "omomp.extensions",
         "omomp.forkRecords",
         "omomp.leases",
         "omomp.passingChecks",
-        "omomp.playbookDocs",
-        "omomp.playbookService",
         "omomp.sessionIndex",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
