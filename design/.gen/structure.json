@@ -1,0 +1,1012 @@
+{
+  "generatedBy": "ssot gen",
+  "elements": [
+    {
+      "fqn": "afkSolver",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "antigravity",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "checkout",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "fibery",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "github",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "llm",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "meerkat",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "oar",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp",
+      "kind": "system",
+      "parent": null,
+      "children": [
+        "omomp.agendaStore",
+        "omomp.agentDir",
+        "omomp.configUpdater",
+        "omomp.dispatchCoordinator",
+        "omomp.dispatchLauncher",
+        "omomp.evalLib",
+        "omomp.extensions",
+        "omomp.orchestrationRecords",
+        "omomp.playbookDocs",
+        "omomp.playbookService",
+        "omomp.sessionIndex",
+        "omomp.sessionsEngine",
+        "omomp.terminalLogs",
+        "omomp.todoConfig"
+      ],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.agendaStore",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.agentDir",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "宿主配置",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.configUpdater",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "宿主配置",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.dispatchCoordinator",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "委派与交付",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.dispatchLauncher",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.evalLib",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [
+        "omomp.extensions.actualTerminal",
+        "omomp.extensions.antigravityBridge",
+        "omomp.extensions.askNg",
+        "omomp.extensions.configGuards",
+        "omomp.extensions.peers",
+        "omomp.extensions.playbooks",
+        "omomp.extensions.poolRouter",
+        "omomp.extensions.remoteBuild",
+        "omomp.extensions.sessions",
+        "omomp.extensions.subagentNg",
+        "omomp.extensions.thinkingTranslator",
+        "omomp.extensions.todoNg"
+      ],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.actualTerminal",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "终端类插件",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.antigravityBridge",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "模型类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.askNg",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "交互类插件",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.configGuards",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "配置类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.peers",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "交互类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.playbooks",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "编排类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.poolRouter",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "模型类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.remoteBuild",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "终端类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.sessions",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "交互类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.subagentNg",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "编排类插件",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.thinkingTranslator",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [],
+      "group": "交互类插件",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.extensions.todoNg",
+      "kind": "component",
+      "parent": "omomp.extensions",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "交互类插件",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.orchestrationRecords",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.playbookDocs",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.playbookService",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派与交付",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.sessionIndex",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "会话交互",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.sessionsEngine",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "会话交互",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.terminalLogs",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "终端与远端执行",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.todoConfig",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "会话交互",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "operator",
+      "kind": "actor",
+      "parent": null,
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "remoteDocker",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "tern",
+      "kind": "system",
+      "parent": null,
+      "children": [],
+      "tags": [
+        "external"
+      ],
+      "group": null,
+      "business": false,
+      "contract": null
+    }
+  ],
+  "relations": [
+    {
+      "source": "antigravity",
+      "target": "omomp",
+      "title": "调用桥接工具"
+    },
+    {
+      "source": "antigravity",
+      "target": "omomp.extensions",
+      "title": "调用桥接工具"
+    },
+    {
+      "source": "antigravity",
+      "target": "omomp.extensions.antigravityBridge",
+      "title": "调用桥接工具"
+    },
+    {
+      "source": "github",
+      "target": "omomp",
+      "title": "推送 issue 事件"
+    },
+    {
+      "source": "github",
+      "target": "omomp.dispatchLauncher",
+      "title": "推送 issue 事件"
+    },
+    {
+      "source": "oar",
+      "target": "omomp",
+      "title": "调用交付工具"
+    },
+    {
+      "source": "oar",
+      "target": "omomp.dispatchCoordinator",
+      "title": "调用交付工具"
+    },
+    {
+      "source": "omomp",
+      "target": "afkSolver",
+      "title": "请求代答"
+    },
+    {
+      "source": "omomp",
+      "target": "antigravity",
+      "title": "委派任务"
+    },
+    {
+      "source": "omomp",
+      "target": "checkout",
+      "title": "运行检查与提交改动"
+    },
+    {
+      "source": "omomp",
+      "target": "fibery",
+      "title": "写入会话观察"
+    },
+    {
+      "source": "omomp",
+      "target": "github",
+      "title": "读写 issue 与 PR"
+    },
+    {
+      "source": "omomp",
+      "target": "llm",
+      "title": "请求模型判断"
+    },
+    {
+      "source": "omomp",
+      "target": "meerkat",
+      "title": "同步交付配置"
+    },
+    {
+      "source": "omomp",
+      "target": "oar",
+      "title": "派发席位任务"
+    },
+    {
+      "source": "omomp",
+      "target": "omp",
+      "title": "派发子代理并读写会话"
+    },
+    {
+      "source": "omomp",
+      "target": "remoteDocker",
+      "title": "运行构建容器"
+    },
+    {
+      "source": "omomp",
+      "target": "tern",
+      "title": "打开窗格与面板"
+    },
+    {
+      "source": "omomp.configUpdater",
+      "target": "github",
+      "title": "拉取发布"
+    },
+    {
+      "source": "omomp.configUpdater",
+      "target": "omomp.agentDir",
+      "title": "合并配置"
+    },
+    {
+      "source": "omomp.configUpdater",
+      "target": "omp",
+      "title": "安装插件"
+    },
+    {
+      "source": "omomp.dispatchCoordinator",
+      "target": "github",
+      "title": "读写 issue 与 PR"
+    },
+    {
+      "source": "omomp.dispatchCoordinator",
+      "target": "llm",
+      "title": "请求席位裁判"
+    },
+    {
+      "source": "omomp.dispatchCoordinator",
+      "target": "meerkat",
+      "title": "同步交付配置"
+    },
+    {
+      "source": "omomp.dispatchCoordinator",
+      "target": "oar",
+      "title": "派发席位任务"
+    },
+    {
+      "source": "omomp.dispatchCoordinator",
+      "target": "omomp.agendaStore",
+      "title": "读写交付议程"
+    },
+    {
+      "source": "omomp.dispatchLauncher",
+      "target": "omomp.dispatchCoordinator",
+      "title": "交出启动请求"
+    },
+    {
+      "source": "omomp.dispatchLauncher",
+      "target": "tern",
+      "title": "打开交付面板"
+    },
+    {
+      "source": "omomp.evalLib",
+      "target": "omp",
+      "title": "调用证明工具"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "afkSolver",
+      "title": "请求代答"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "antigravity",
+      "title": "委派任务"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "checkout",
+      "title": "运行检查与提交改动"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "fibery",
+      "title": "写入会话观察"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "llm",
+      "title": "请求模型判断"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omomp.orchestrationRecords",
+      "title": "读写编排记录"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omomp.playbookService",
+      "title": "读写 Playbook 文档"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omomp.sessionsEngine",
+      "title": "提交会话查询"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omomp.terminalLogs",
+      "title": "写入终端输出"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omomp.todoConfig",
+      "title": "读取尾项规约"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "omp",
+      "title": "派发子代理并读写会话"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "remoteDocker",
+      "title": "运行构建容器"
+    },
+    {
+      "source": "omomp.extensions",
+      "target": "tern",
+      "title": "打开窗格与面板"
+    },
+    {
+      "source": "omomp.extensions.actualTerminal",
+      "target": "omomp.terminalLogs",
+      "title": "写入终端输出"
+    },
+    {
+      "source": "omomp.extensions.actualTerminal",
+      "target": "omp",
+      "title": "登记作业并投递通知"
+    },
+    {
+      "source": "omomp.extensions.actualTerminal",
+      "target": "tern",
+      "title": "打开窗格与 Console"
+    },
+    {
+      "source": "omomp.extensions.antigravityBridge",
+      "target": "antigravity",
+      "title": "委派任务"
+    },
+    {
+      "source": "omomp.extensions.askNg",
+      "target": "afkSolver",
+      "title": "请求代答"
+    },
+    {
+      "source": "omomp.extensions.askNg",
+      "target": "omp",
+      "title": "启动代答子代理"
+    },
+    {
+      "source": "omomp.extensions.configGuards",
+      "target": "checkout",
+      "title": "增删 worktree"
+    },
+    {
+      "source": "omomp.extensions.configGuards",
+      "target": "fibery",
+      "title": "写入会话观察"
+    },
+    {
+      "source": "omomp.extensions.configGuards",
+      "target": "llm",
+      "title": "请求回合判断"
+    },
+    {
+      "source": "omomp.extensions.configGuards",
+      "target": "omp",
+      "title": "改写提示并重启会话"
+    },
+    {
+      "source": "omomp.extensions.peers",
+      "target": "omp",
+      "title": "向其他会话提问"
+    },
+    {
+      "source": "omomp.extensions.playbooks",
+      "target": "omomp.playbookService",
+      "title": "读写 Playbook 文档"
+    },
+    {
+      "source": "omomp.extensions.playbooks",
+      "target": "omp",
+      "title": "派发文档块子代理"
+    },
+    {
+      "source": "omomp.extensions.poolRouter",
+      "target": "llm",
+      "title": "探测模型"
+    },
+    {
+      "source": "omomp.extensions.remoteBuild",
+      "target": "omomp.extensions.actualTerminal",
+      "title": "复用终端会话"
+    },
+    {
+      "source": "omomp.extensions.remoteBuild",
+      "target": "remoteDocker",
+      "title": "运行构建容器"
+    },
+    {
+      "source": "omomp.extensions.sessions",
+      "target": "omomp.sessionsEngine",
+      "title": "提交会话查询"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
+      "target": "checkout",
+      "title": "运行检查命令"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
+      "target": "llm",
+      "title": "请求完成度判断"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
+      "target": "omomp.orchestrationRecords",
+      "title": "读写编排记录"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
+      "target": "omp",
+      "title": "派发子代理"
+    },
+    {
+      "source": "omomp.extensions.thinkingTranslator",
+      "target": "llm",
+      "title": "请求翻译"
+    },
+    {
+      "source": "omomp.extensions.todoNg",
+      "target": "checkout",
+      "title": "提交完成的改动"
+    },
+    {
+      "source": "omomp.extensions.todoNg",
+      "target": "omomp.todoConfig",
+      "title": "读取尾项规约"
+    },
+    {
+      "source": "omomp.extensions.todoNg",
+      "target": "omp",
+      "title": "唤醒会话"
+    },
+    {
+      "source": "omomp.extensions.todoNg",
+      "target": "tern",
+      "title": "显示待办面板"
+    },
+    {
+      "source": "omomp.playbookService",
+      "target": "omomp.playbookDocs",
+      "title": "保存文档与时间线"
+    },
+    {
+      "source": "omomp.playbookService",
+      "target": "tern",
+      "title": "打开文档窗口"
+    },
+    {
+      "source": "omomp.sessionsEngine",
+      "target": "omomp.sessionIndex",
+      "title": "重建与查询索引"
+    },
+    {
+      "source": "omp",
+      "target": "llm",
+      "title": "请求会话回复"
+    },
+    {
+      "source": "omp",
+      "target": "omomp",
+      "title": "调用插件"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.agentDir",
+      "title": "读取配置"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.configUpdater",
+      "title": "启动时运行更新"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.evalLib",
+      "title": "运行编排函数"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions",
+      "title": "调用工具与钩子"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.actualTerminal",
+      "title": "调用终端工具"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.antigravityBridge",
+      "title": "请求模型回复"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.askNg",
+      "title": "调用提问工具"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.configGuards",
+      "title": "触发提示与工具钩子"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.peers",
+      "title": "调用互问工具"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.playbooks",
+      "title": "在 eval 中运行文档块"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.poolRouter",
+      "title": "请求选择模型"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.remoteBuild",
+      "title": "调用远端构建工具"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.sessions",
+      "title": "调用查询工具"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.subagentNg",
+      "title": "调用派发与证明工具"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.thinkingTranslator",
+      "title": "转交思考内容"
+    },
+    {
+      "source": "omp",
+      "target": "omomp.extensions.todoNg",
+      "title": "调用待办工具"
+    },
+    {
+      "source": "operator",
+      "target": "github",
+      "title": "编写 issue 树"
+    },
+    {
+      "source": "operator",
+      "target": "omp",
+      "title": "驱动会话"
+    },
+    {
+      "source": "operator",
+      "target": "tern",
+      "title": "查看面板与文档"
+    },
+    {
+      "source": "tern",
+      "target": "omomp",
+      "title": "启动交付进程"
+    },
+    {
+      "source": "tern",
+      "target": "omomp.dispatchCoordinator",
+      "title": "启动交付进程"
+    }
+  ],
+  "views": [
+    {
+      "id": "extensionsView",
+      "of": "omomp.extensions",
+      "nodes": [
+        "afkSolver",
+        "antigravity",
+        "checkout",
+        "fibery",
+        "llm",
+        "omomp.extensions",
+        "omomp.extensions.actualTerminal",
+        "omomp.extensions.antigravityBridge",
+        "omomp.extensions.askNg",
+        "omomp.extensions.configGuards",
+        "omomp.extensions.peers",
+        "omomp.extensions.playbooks",
+        "omomp.extensions.poolRouter",
+        "omomp.extensions.remoteBuild",
+        "omomp.extensions.sessions",
+        "omomp.extensions.subagentNg",
+        "omomp.extensions.thinkingTranslator",
+        "omomp.extensions.todoNg",
+        "omomp.orchestrationRecords",
+        "omomp.playbookService",
+        "omomp.sessionsEngine",
+        "omomp.terminalLogs",
+        "omomp.todoConfig",
+        "omp",
+        "remoteDocker",
+        "tern"
+      ]
+    },
+    {
+      "id": "index",
+      "of": null,
+      "nodes": [
+        "afkSolver",
+        "antigravity",
+        "checkout",
+        "fibery",
+        "github",
+        "llm",
+        "meerkat",
+        "oar",
+        "omomp",
+        "omp",
+        "operator",
+        "remoteDocker",
+        "tern"
+      ]
+    },
+    {
+      "id": "omompView",
+      "of": "omomp",
+      "nodes": [
+        "afkSolver",
+        "antigravity",
+        "checkout",
+        "fibery",
+        "github",
+        "llm",
+        "meerkat",
+        "oar",
+        "omomp",
+        "omomp.agendaStore",
+        "omomp.agentDir",
+        "omomp.configUpdater",
+        "omomp.dispatchCoordinator",
+        "omomp.dispatchLauncher",
+        "omomp.evalLib",
+        "omomp.extensions",
+        "omomp.orchestrationRecords",
+        "omomp.playbookDocs",
+        "omomp.playbookService",
+        "omomp.sessionIndex",
+        "omomp.sessionsEngine",
+        "omomp.terminalLogs",
+        "omomp.todoConfig",
+        "omp",
+        "remoteDocker",
+        "tern"
+      ]
+    }
+  ]
+}
