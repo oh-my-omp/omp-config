@@ -353,7 +353,16 @@ function waitGuardSession(cwd: string): string {
 			customType: "omp-config/wait-guard",
 			content: WAIT_DIRECTIVE,
 			display: true,
-			details: { waitedMs: 372_000, maxMs: 300_000, streakCalls: 3, instruction: WAIT_INSTRUCTION, delivery: "interrupt" },
+			details: {
+				waitedMs: 372_000,
+				maxMs: 300_000,
+				streakCalls: 3,
+				trip: 1,
+				episodeWaitedMs: 372_000,
+				episodeElapsedMs: 372_000,
+				instruction: WAIT_INSTRUCTION,
+				delivery: "interrupt",
+			},
 		},
 	];
 	return `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`;

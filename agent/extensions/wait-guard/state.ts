@@ -46,6 +46,7 @@ export type GuardState =
 	| {
 			readonly kind: "interrupting";
 			readonly toolCallId: string;
+			readonly startedAt: number;
 			readonly waitedMs: number;
 			readonly streakCalls: number;
 			readonly maxMs: number;
@@ -60,6 +61,28 @@ export type GuardState =
 export type IdleState = Extract<GuardState, { kind: "idle" }>;
 
 export const FRESH_STATE: IdleState = { kind: "idle", accumulatedMs: 0, streakCalls: 0 };
+
+export interface WaitEpisode {
+	readonly startedAt: number;
+	readonly waitedMs: number;
+	readonly trips: number;
+}
+
+export function openEpisode(episode: WaitEpisode | null, startedAt: number): WaitEpisode {
+	return episode ?? { startedAt, waitedMs: 0, trips: 0 };
+}
+
+export function addWaited(episode: WaitEpisode | null, elapsedMs: number): WaitEpisode | null {
+	return episode === null ? null : { ...episode, waitedMs: episode.waitedMs + Math.max(0, elapsedMs) };
+}
+
+export function closeWaitCall(episode: WaitEpisode | null, outcome: WaitOutcome, elapsedMs: number): WaitEpisode | null {
+	return outcome === "settled" ? null : addWaited(episode, elapsedMs);
+}
+
+export function recordTrip(episode: WaitEpisode): WaitEpisode {
+	return { ...episode, trips: episode.trips + 1 };
+}
 
 export type WaitFinishTransition =
 	| { readonly kind: "none"; readonly next: GuardState }

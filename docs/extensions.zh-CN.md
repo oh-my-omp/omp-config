@@ -184,6 +184,7 @@ cwd: /absolute/path/to/leader-checkout
 - 读取 `omp-config` 的 `wait-guard.enabled`（默认 `true`）、`wait-guard.maxSeconds`（默认 `300`，正秒数）与 `wait-guard.instruction` 设置（项目 `.omp/plugin-overrides.json` 优先于机器值），仅在设置文件或会话 `cwd` 变化时重读；设置无效时按问题警告一次并暂停守卫。
 - 跨连续未结清的 `wait` 调用累计等待时长（含带增量 `hasNewOutput` 输出行的超时快照、空 job 的回复/服务超时以及非本扩展触发的外部打断）。无论第 1 次还是第 N 次调用 `wait`，只要累计时间达到 `maxSeconds`，就向运行中的 `wait` 发送 `omp-config/wait-guard` 的 `aside` 消息（`attribution: "agent"`，以 warning section 渲染）强制打断并让 `wait` 立即返回；若 `wait` 在同一时刻已自然超时返回，则在 `tool_result` 附加 `additionalContext`。指令要求模型立刻检查，明确指出性能过慢、网络异常与卡死都属于故障。
 - 达限后进入强制检查状态：在至少一次实质检查/处置工具（除 `wait`、`todo`、`think` 外的工具）执行完成、某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩之前，在 `tool_call` 中拦截后续 `wait`（包括与尚未完成检查工具同批并发的 `wait`）。若会话活动工具中除 `wait`/`todo`/`think`/`yield` 外没有任何可用检查工具，则不死锁拦截，而是按新窗口放行。同时向 `_shared/omomp-shared/compact-handoff.ts` 注册 `StatelessNoiseGuard`，将瞬时超时提醒排除出压缩摘要。
+- 检查只开启新的 `maxSeconds` 窗口，不结束这段等待：一段等待从上次清零后的第一次 `wait` 开始，只有某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩才结束。每次触发（打断、自然超时返回，或外部打断使窗口越过上限后的第一次拦截）都记下这段等待第几次触发、自首次 `wait` 起经过的时间和 `wait` 累计时长；第 2 次起，指令与拦截理由以这些累计开头，指出前几次检查都没有让等待结束，要求查清目标为何未完成、催办或缩小范围（必要时终止）、并行推进不依赖它的工作，主会话还要用 `write out://` 告诉用户。渲染头改为「wait-guard：同一段等待第 N 次触发 — 自首次 wait 起已过 <经过>，wait 累计 <累计>（每窗口上限 <上限>）— 必须处置」。
 
 ### input-polish
 

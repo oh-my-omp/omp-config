@@ -19,19 +19,25 @@ import {
 	buildBlockReason,
 	buildInspectDirective,
 	renderWaitGuardMessage,
+	type TripFacts,
 	WAIT_GUARD_MESSAGE_TYPE,
 	type WaitGuardMessageDetails,
 } from "./message.ts";
 import {
+	addWaited,
 	classifyWaitOutcome,
+	closeWaitCall,
 	FRESH_STATE,
 	finishWaitCall,
 	type GuardState,
 	hasInspectionTool,
 	isInspectionTool,
 	maxWaitMsOf,
+	openEpisode,
+	recordTrip,
 	remainingBudgetMs,
 	WAIT_TOOL,
+	type WaitEpisode,
 	type WaitGuardConfig,
 	waitGuardConfigSchema,
 } from "./state.ts";
@@ -50,6 +56,7 @@ interface CachedConfig {
 interface GuardRuntime {
 	readonly pi: ExtensionAPI;
 	state: GuardState;
+	episode: WaitEpisode | null;
 	cachedConfig: CachedConfig | undefined;
 	configProblem: string | null;
 	timerCtx: ExtensionContext | undefined;
@@ -72,6 +79,7 @@ function clearActiveTimer(runtime: GuardRuntime): void {
 function resetState(runtime: GuardRuntime, bumpEpoch = true): void {
 	clearActiveTimer(runtime);
 	runtime.state = FRESH_STATE;
+	runtime.episode = null;
 	if (bumpEpoch) {
 		runtime.epoch += 1;
 		runtime.closedCalls.clear();
@@ -132,6 +140,22 @@ function cachedActiveConfig(runtime: GuardRuntime, cwd: string): WaitGuardConfig
 	return known.load.config;
 }
 
+function tripFacts(
+	window: { readonly waitedMs: number; readonly maxMs: number; readonly streakCalls: number },
+	episode: WaitEpisode,
+	inFlightMs: number,
+	now: number,
+): TripFacts {
+	return {
+		waitedMs: window.waitedMs,
+		maxMs: window.maxMs,
+		streakCalls: window.streakCalls,
+		trip: episode.trips,
+		episodeWaitedMs: episode.waitedMs + Math.max(0, inFlightMs),
+		episodeElapsedMs: Math.max(0, now - episode.startedAt),
+	};
+}
+
 function canBlockWait(pi: ExtensionAPI): boolean {
 	try {
 		return hasInspectionTool(pi.getActiveTools());
@@ -150,24 +174,24 @@ function deliverTimeoutInterrupt(
 	if (runtime.epoch !== epoch) return;
 	if (runtime.state.kind !== "waiting" || runtime.state.toolCallId !== toolCallId) return;
 	const now = Date.now();
-	const waitedMs = Math.max(runtime.state.maxMs, runtime.state.priorAccumulatedMs + Math.max(0, now - runtime.state.startedAt));
+	const startedAt = runtime.state.startedAt;
+	const waitedMs = Math.max(runtime.state.maxMs, runtime.state.priorAccumulatedMs + Math.max(0, now - startedAt));
 	const streakCalls = runtime.state.streakCalls;
 	const maxMs = runtime.state.maxMs;
+	const episode = recordTrip(openEpisode(runtime.episode, startedAt));
+	runtime.episode = episode;
 	runtime.timerCtx = undefined;
-	runtime.state = { kind: "interrupting", toolCallId, waitedMs, streakCalls, maxMs };
+	runtime.state = { kind: "interrupting", toolCallId, startedAt, waitedMs, streakCalls, maxMs };
 	if (isCompacting(ctx.sessionManager)) return;
+	const facts = tripFacts({ waitedMs, maxMs, streakCalls }, episode, now - startedAt, now);
 	const content = buildInspectDirective({
-		waitedMs,
-		maxMs,
-		streakCalls,
+		...facts,
 		instruction: config.instruction,
 		isMain: ctx.agent.kind === "main",
 		canBlockFollowUp: canBlockWait(runtime.pi),
 	});
 	const details: WaitGuardMessageDetails = {
-		waitedMs,
-		maxMs,
-		streakCalls,
+		...facts,
 		instruction: config.instruction,
 		delivery: "interrupt",
 	};
@@ -201,6 +225,8 @@ function armWait(runtime: GuardRuntime, ctx: ExtensionContext, toolCallId: strin
 	const streakCalls = prior.streakCalls + 1;
 	const remainingMs = remainingBudgetMs(prior, maxMs);
 	const epoch = runtime.epoch;
+	const startedAt = Date.now();
+	runtime.episode = openEpisode(runtime.episode, startedAt);
 	let timer: Timer | undefined;
 	if (withTimer) {
 		runtime.timerCtx = ctx;
@@ -215,7 +241,7 @@ function armWait(runtime: GuardRuntime, ctx: ExtensionContext, toolCallId: strin
 	runtime.state = {
 		kind: "waiting",
 		toolCallId,
-		startedAt: Date.now(),
+		startedAt,
 		priorAccumulatedMs: prior.accumulatedMs,
 		streakCalls,
 		maxMs,
@@ -230,11 +256,13 @@ function rearmWaitAfterSiblingTool(runtime: GuardRuntime, ctx: ExtensionContext)
 		resetState(runtime, false);
 		return;
 	}
-	const { toolCallId, timer: previousTimer } = runtime.state;
+	const { toolCallId, timer: previousTimer, startedAt: previousStart } = runtime.state;
 	const withTimer = previousTimer !== undefined;
 	clearActiveTimer(runtime);
 	const maxMs = maxWaitMsOf(config);
 	const epoch = runtime.epoch;
+	const startedAt = Date.now();
+	runtime.episode = addWaited(runtime.episode, startedAt - previousStart);
 	let timer: Timer | undefined;
 	if (withTimer) {
 		runtime.timerCtx = ctx;
@@ -249,7 +277,7 @@ function rearmWaitAfterSiblingTool(runtime: GuardRuntime, ctx: ExtensionContext)
 	runtime.state = {
 		kind: "waiting",
 		toolCallId,
-		startedAt: Date.now(),
+		startedAt,
 		priorAccumulatedMs: 0,
 		streakCalls: 1,
 		maxMs,
@@ -269,7 +297,9 @@ async function handleToolCall(
 		return undefined;
 	}
 	const maxMs = maxWaitMsOf(config);
+	const now = Date.now();
 	if (runtime.state.kind === "idle" && runtime.state.accumulatedMs >= maxMs && runtime.state.streakCalls > 0) {
+		runtime.episode = recordTrip(openEpisode(runtime.episode, now));
 		runtime.state = {
 			kind: "must-inspect",
 			waitedMs: runtime.state.accumulatedMs,
@@ -279,12 +309,11 @@ async function handleToolCall(
 	}
 	if (runtime.state.kind === "must-inspect") {
 		if (canBlockWait(runtime.pi)) {
+			const episode = openEpisode(runtime.episode, now);
 			return {
 				block: true,
 				reason: buildBlockReason({
-					waitedMs: runtime.state.waitedMs,
-					maxMs,
-					streakCalls: runtime.state.streakCalls,
+					...tripFacts({ waitedMs: runtime.state.waitedMs, maxMs, streakCalls: runtime.state.streakCalls }, episode, 0, now),
 					instruction: config.instruction,
 				}),
 			};
@@ -328,9 +357,16 @@ async function handleToolResult(
 
 	recordClosedCall(runtime, event.toolCallId);
 	if (runtime.state.kind === "waiting" && runtime.state.toolCallId === event.toolCallId) clearActiveTimer(runtime);
+	const now = Date.now();
+	const current = runtime.state;
+	const elapsedMs =
+		(current.kind === "waiting" || current.kind === "interrupting") && current.toolCallId === event.toolCallId
+			? now - current.startedAt
+			: 0;
 	const outcome = classifyWaitOutcome(event.details, textOf(event.content, "\n"), event.isError);
-	const transition = finishWaitCall(runtime.state, event.toolCallId, outcome, Date.now());
+	const transition = finishWaitCall(runtime.state, event.toolCallId, outcome, now);
 	runtime.state = transition.next;
+	runtime.episode = closeWaitCall(runtime.episode, outcome, elapsedMs);
 
 	switch (transition.kind) {
 		case "none":
@@ -338,13 +374,13 @@ async function handleToolResult(
 		case "require-inspect": {
 			const config = cachedActiveConfig(runtime, ctx.cwd) ?? (await loadConfig(runtime, ctx));
 			if (config === null || !config.enabled) {
-				runtime.state = FRESH_STATE;
+				resetState(runtime, false);
 				return undefined;
 			}
+			const episode = recordTrip(openEpisode(runtime.episode, now - elapsedMs));
+			runtime.episode = episode;
 			const directive = buildInspectDirective({
-				waitedMs: transition.next.waitedMs,
-				maxMs: transition.next.maxMs,
-				streakCalls: transition.next.streakCalls,
+				...tripFacts(transition.next, episode, 0, now),
 				instruction: config.instruction,
 				isMain: ctx.agent.kind === "main",
 				canBlockFollowUp: canBlockWait(runtime.pi),
@@ -371,6 +407,7 @@ export default function waitGuard(pi: ExtensionAPI): void {
 	const runtime: GuardRuntime = {
 		pi,
 		state: FRESH_STATE,
+		episode: null,
 		cachedConfig: undefined,
 		configProblem: null,
 		timerCtx: undefined,

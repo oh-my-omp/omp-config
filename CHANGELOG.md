@@ -12,6 +12,10 @@
 
 - Removed the `omp-playbooks` plugin from the plugin list, install script comments, and plugin documentation
 
+### Fixed
+
+- `wait-guard` no longer restarts its count after every inspection: a wait that keeps going through `wait` → `read proc://` rounds is one episode until a `wait` returns settled work, human input arrives or the session resets, and every later notice states the trip number, the time since the first `wait` and the time spent in `wait`, and escalates the directive. Before, a 30-minute wait on one subagent produced four identical "5m, first `wait` call" notices
+
 ## [2.3.1] - 2026-12-15
 
 ### Changed

@@ -127,6 +127,56 @@ describe("real omp with wait-guard over a scripted provider", () => {
 	);
 
 	test(
+		"keeps counting one wait across proc:// checks and escalates the second and third trips",
+		async () => {
+			const marker = `stop-episode-${crypto.randomUUID()}.flag`;
+			const { run, main } = await runWaitScenario({
+				waitIdleTimeout: "none",
+				guardSettings: {
+					"wait-guard.enabled": true,
+					"wait-guard.maxSeconds": 2,
+					"wait-guard.instruction": "TRACE-EPISODE-CHECK",
+				},
+				script: {
+					kind: "by-model",
+					turns: {
+						[MAIN]: [
+							{
+								calls: [{ name: "bash", arguments: { command: `sh -c 'while [ ! -e ${marker} ]; do sleep 0.2; done' >/dev/null 2>&1 &` } }],
+							},
+							{ calls: [{ name: "wait", arguments: {} }] },
+							{ calls: [{ name: "read", arguments: { path: "proc://" } }] },
+							{ calls: [{ name: "wait", arguments: {} }] },
+							{ calls: [{ name: "read", arguments: { path: "proc://" } }] },
+							{ calls: [{ name: "wait", arguments: {} }] },
+							{ calls: [{ name: "write", arguments: { path: marker, content: "stop\n" } }] },
+							{ text: "episode escalated" },
+						],
+					},
+				},
+			});
+
+			expect({ outcome: run.outcome, exit: run.exit, stderr: run.stderr, strayLines: run.strayLines }).toEqual({
+				outcome: { kind: "settled" },
+				exit: { kind: "exited", code: 0 },
+				stderr: "",
+				strayLines: [],
+			});
+			expect(run.frames.filter((frame) => frame.type === "extension_error")).toEqual([]);
+			expect(main).toHaveLength(8);
+
+			const tripTexts = [2, 4, 6].map((index) => wireTexts(main[index]?.messages ?? []).join("\n"));
+			expect(tripTexts[0]).toContain("第 1 次 wait 调用即达到上限");
+			expect(tripTexts[0]).not.toContain("同一段等待中第");
+			expect(tripTexts[1]).toMatch(/这是同一段等待中第 2 次触发 wait-guard：自这段等待的第一次 wait 起已过 [\dhms]+，其中 wait 累计 [45]s/);
+			expect(tripTexts[2]).toMatch(/这是同一段等待中第 3 次触发 wait-guard：自这段等待的第一次 wait 起已过 [\dhms]+，其中 wait 累计 [67]s/);
+			expect(tripTexts[2]).toContain("前 2 次触发之后的检查都没有让这段等待结束");
+			expect(prefixViolations(main)).toEqual([]);
+		},
+		RUN_TIMEOUT_MS * 2,
+	);
+
+	test(
 		"enforces maxSeconds cumulatively across consecutive 1s wait calls",
 		async () => {
 			const marker = `stop-streak-${crypto.randomUUID()}.flag`;

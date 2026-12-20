@@ -187,7 +187,16 @@ describe("wait-guard helpers", () => {
 			customType: WAIT_GUARD_MESSAGE_TYPE,
 			content: "text",
 			display: true,
-			details: { waitedMs: 300_000, maxMs: 300_000, streakCalls: 2, instruction: "check now", delivery: "interrupt" },
+			details: {
+				waitedMs: 300_000,
+				maxMs: 300_000,
+				streakCalls: 2,
+				trip: 3,
+				episodeWaitedMs: 900_000,
+				episodeElapsedMs: 960_000,
+				instruction: "check now",
+				delivery: "interrupt",
+			},
 			timestamp: Date.now(),
 		});
 		expect(rendered).toBeDefined();
@@ -294,6 +303,81 @@ describe("wait-guard lifecycle and enforcement", () => {
 			host.fireLatestTimer();
 			expect(host.sent).toHaveLength(1);
 			expect(host.sent[0]?.message.content).toContain("已连续 3 次调用 wait 累计达到上限");
+		} finally {
+			Date.now = realNow;
+		}
+	});
+
+	test("keeps counting one wait across inspections and escalates each later trip until a settled result or human input", async () => {
+		const cwd = tempDir("wait-guard-episode-");
+		writeOverrides(cwd, { "wait-guard.enabled": true, "wait-guard.maxSeconds": 10 });
+		const host = createHarness(cwd, { agentKind: "main" });
+		await host.emit("session_start");
+
+		const realNow = Date.now;
+		let now = 5_000_000;
+		Date.now = () => now;
+		const inspect = async (id: string) => {
+			await host.emit("tool_call", { toolName: "read", toolCallId: id, input: { path: "proc://" } });
+			await host.emit("tool_result", {
+				toolName: "read",
+				toolCallId: id,
+				input: { path: "proc://" },
+				content: [],
+				details: {},
+				isError: false,
+			});
+		};
+		const tripOnce = async (id: string) => {
+			expect(await host.emit("tool_call", { toolName: "wait", toolCallId: id, input: {} })).toBeUndefined();
+			await host.emit("tool_execution_start", { toolName: "wait", toolCallId: id, args: {} });
+			expect(host.activeTimers().at(-1)?.delayMs).toBe(10_000);
+			now += 10_000;
+			host.fireLatestTimer();
+			await host.emit("tool_result", interruptedWaitResult(id));
+			await host.emit("tool_execution_end", { toolName: "wait", toolCallId: id, result: {}, isError: false });
+			return host.sent.at(-1);
+		};
+		try {
+			const first = await tripOnce("w1");
+			expect(first?.message.content).toContain("第 1 次 wait 调用即达到上限");
+			expect(first?.message.content).not.toContain("同一段等待");
+			expect(first?.message.details).toMatchObject({ trip: 1, episodeWaitedMs: 10_000, episodeElapsedMs: 10_000 });
+
+			now += 2_000;
+			await inspect("r1");
+			const second = await tripOnce("w2");
+			expect(second?.message.content).toContain(
+				"这是同一段等待中第 2 次触发 wait-guard：自这段等待的第一次 wait 起已过 22s，其中 wait 累计 20s",
+			);
+			expect(second?.message.content).toContain("前 1 次触发之后的检查都没有让这段等待结束");
+			expect(second?.message.content).toContain("`write out://`");
+			expect(second?.message.details).toMatchObject({ trip: 2, episodeWaitedMs: 20_000, episodeElapsedMs: 22_000 });
+
+			const blocked = (await host.emit("tool_call", { toolName: "wait", toolCallId: "w2b", input: {} })) as ToolCallEventResult;
+			expect(blocked.block).toBe(true);
+			expect(blocked.reason).toContain("这是同一段等待中第 2 次触发");
+
+			now += 1_000;
+			await inspect("r2");
+			const third = await tripOnce("w3");
+			expect(third?.message.content).toContain("第 3 次触发 wait-guard：自这段等待的第一次 wait 起已过 33s，其中 wait 累计 30s");
+			expect(third?.message.details).toMatchObject({ trip: 3, episodeWaitedMs: 30_000, episodeElapsedMs: 33_000 });
+
+			await inspect("r3");
+			await host.emit("tool_call", { toolName: "wait", toolCallId: "w4", input: {} });
+			await host.emit("tool_execution_start", { toolName: "wait", toolCallId: "w4", args: {} });
+			now += 3_000;
+			await host.emit("tool_result", completedWaitResult("w4"));
+			await host.emit("tool_execution_end", { toolName: "wait", toolCallId: "w4", result: {}, isError: false });
+			const afterSettled = await tripOnce("w5");
+			expect(afterSettled?.message.content).toContain("第 1 次 wait 调用即达到上限");
+			expect(afterSettled?.message.details).toMatchObject({ trip: 1, episodeWaitedMs: 10_000 });
+
+			await inspect("r4");
+			expect((await tripOnce("w6"))?.message.details).toMatchObject({ trip: 2 });
+			await host.emit("input", { text: "status?", source: "interactive" });
+			expect((await tripOnce("w7"))?.message.details).toMatchObject({ trip: 1, episodeWaitedMs: 10_000 });
 		} finally {
 			Date.now = realNow;
 		}
