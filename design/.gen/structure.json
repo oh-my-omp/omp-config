@@ -88,7 +88,8 @@
         "omomp.sessionIndex",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
-        "omomp.todoConfig"
+        "omomp.todoConfig",
+        "omomp.usageCache"
       ],
       "tags": [],
       "group": null,
@@ -369,6 +370,16 @@
       "contract": null
     },
     {
+      "fqn": "omomp.usageCache",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "委派",
+      "business": false,
+      "contract": null
+    },
+    {
       "fqn": "omp",
       "kind": "system",
       "parent": null,
@@ -553,6 +564,11 @@
     },
     {
       "source": "omomp.extensions",
+      "target": "omomp.usageCache",
+      "title": "读写用量校准缓存"
+    },
+    {
+      "source": "omomp.extensions",
       "target": "omp",
       "title": "派发子代理并读写会话"
     },
@@ -568,6 +584,16 @@
     },
     {
       "source": "omomp.extensions.actualTerminal",
+      "target": "llm",
+      "title": "请求完成判定与屏幕判定"
+    },
+    {
+      "source": "omomp.extensions.actualTerminal",
+      "target": "omomp.extensions.todoNg",
+      "title": "读取会话的待办进度"
+    },
+    {
+      "source": "omomp.extensions.actualTerminal",
       "target": "omomp.terminalLogs",
       "title": "写入终端输出"
     },
@@ -579,7 +605,7 @@
     {
       "source": "omomp.extensions.actualTerminal",
       "target": "tern",
-      "title": "打开窗格与 Console"
+      "title": "安装自带的 Tern 插件"
     },
     {
       "source": "omomp.extensions.antigravityBridge",
@@ -593,8 +619,18 @@
     },
     {
       "source": "omomp.extensions.askNg",
+      "target": "llm",
+      "title": "请求可读性判定与代答裁决"
+    },
+    {
+      "source": "omomp.extensions.askNg",
       "target": "omp",
       "title": "启动代答子代理"
+    },
+    {
+      "source": "omomp.extensions.askNg",
+      "target": "tern",
+      "title": "安装并重载自带的 Tern 插件"
     },
     {
       "source": "omomp.extensions.peers",
@@ -629,7 +665,12 @@
     {
       "source": "omomp.extensions.subagentNg",
       "target": "llm",
-      "title": "请求完成度判断"
+      "title": "请求完成度与派发合规判断"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
+      "target": "omomp.extensions.todoNg",
+      "title": "读取子代理的待办进度"
     },
     {
       "source": "omomp.extensions.subagentNg",
@@ -648,6 +689,11 @@
     },
     {
       "source": "omomp.extensions.subagentNg",
+      "target": "omomp.usageCache",
+      "title": "读写用量校准缓存"
+    },
+    {
+      "source": "omomp.extensions.subagentNg",
       "target": "omp",
       "title": "派发子代理"
     },
@@ -659,7 +705,12 @@
     {
       "source": "omomp.extensions.todoNg",
       "target": "checkout",
-      "title": "提交完成的改动"
+      "title": "运行收尾检查并提交完成的改动"
+    },
+    {
+      "source": "omomp.extensions.todoNg",
+      "target": "llm",
+      "title": "请求收尾验收判断"
     },
     {
       "source": "omomp.extensions.todoNg",
@@ -848,6 +899,7 @@
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
         "omomp.todoConfig",
+        "omomp.usageCache",
         "omp",
         "remoteDocker",
         "tern"
@@ -892,6 +944,7 @@
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
         "omomp.todoConfig",
+        "omomp.usageCache",
         "omp",
         "remoteDocker",
         "tern"

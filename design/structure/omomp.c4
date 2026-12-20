@@ -69,7 +69,7 @@ model {
 
       actualTerminal = component '终端' {
         #business
-        description '提供长期存活的终端会话、输出监视与停机后的通知'
+        description '提供长期存活的终端会话、输出监视与终端通知'
         metadata {
           group '终端类插件'
         }
@@ -168,6 +168,14 @@ model {
     leases = store '文件占用登记' {
       technology '检出 git 目录中的文件'
       description '共享工作区里哪些文件正被哪个子代理独占修改'
+      metadata {
+        group '委派'
+      }
+    }
+
+    usageCache = store '用量校准缓存' {
+      technology 'omp agent 目录中的文件'
+      description '估算子代理可派发次数所用的校准常数与会话扫描结果'
       metadata {
         group '委派'
       }
@@ -285,6 +293,7 @@ model {
   omomp.extensions -> omomp.forkRecords '读写分叉记录'
   omomp.extensions -> omomp.leases '登记与释放文件占用'
   omomp.extensions -> omomp.passingChecks '读写检查通过记录'
+  omomp.extensions -> omomp.usageCache '读写用量校准缓存'
   omomp.extensions -> omomp.todoConfig '读取收尾检查清单'
   omomp.extensions -> omomp.terminalLogs '写入终端输出'
   omomp.sessionsEngine -> omomp.sessionIndex '重建与查询索引'
@@ -315,15 +324,19 @@ model {
   omomp.extensions.worktreeManager -> omp '把会话移入工作区'
   omomp.extensions.turnWatch -> omp '催促会话继续'
 
-  omomp.extensions.subagentNg -> llm '请求完成度判断'
+  omomp.extensions.subagentNg -> llm '请求完成度与派发合规判断'
+  omomp.extensions.todoNg -> llm '请求收尾验收判断'
+  omomp.extensions.askNg -> llm '请求可读性判定与代答裁决'
+  omomp.extensions.actualTerminal -> llm '请求完成判定与屏幕判定'
   omomp.extensions.thinkingTranslator -> llm '请求翻译'
   omomp.extensions.poolRouter -> llm '探测模型'
   omomp.extensions.turnWatch -> llm '请求回合判断'
 
-  omomp.extensions.actualTerminal -> tern '打开窗格与 Console'
+  omomp.extensions.actualTerminal -> tern '安装自带的 Tern 插件'
+  omomp.extensions.askNg -> tern '安装并重载自带的 Tern 插件'
   omomp.extensions.todoNg -> tern '显示待办面板'
   omomp.extensions.subagentNg -> checkout '运行检查命令'
-  omomp.extensions.todoNg -> checkout '提交完成的改动'
+  omomp.extensions.todoNg -> checkout '运行收尾检查并提交完成的改动'
   omomp.extensions.worktreeManager -> checkout '增删 worktree'
   omomp.extensions.antigravityBridge -> antigravity '委派任务'
   antigravity -> omomp.extensions.antigravityBridge '调用桥接工具'
@@ -336,6 +349,9 @@ model {
   omomp.extensions.subagentNg -> omomp.forkRecords '读写分叉记录'
   omomp.extensions.subagentNg -> omomp.leases '登记与释放文件占用'
   omomp.extensions.subagentNg -> omomp.passingChecks '读写检查通过记录'
+  omomp.extensions.subagentNg -> omomp.usageCache '读写用量校准缓存'
+  omomp.extensions.subagentNg -> omomp.extensions.todoNg '读取子代理的待办进度'
+  omomp.extensions.actualTerminal -> omomp.extensions.todoNg '读取会话的待办进度'
   omomp.extensions.todoNg -> omomp.todoConfig '读取收尾检查清单'
   omomp.extensions.actualTerminal -> omomp.terminalLogs '写入终端输出'
 }
