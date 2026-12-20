@@ -87,7 +87,6 @@
         "omomp.sessionIndex",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
-        "omomp.todoConfig",
         "omomp.usageCache"
       ],
       "tags": [],
@@ -360,16 +359,6 @@
       "contract": null
     },
     {
-      "fqn": "omomp.todoConfig",
-      "kind": "store",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "会话交互",
-      "business": false,
-      "contract": null
-    },
-    {
       "fqn": "omomp.usageCache",
       "kind": "store",
       "parent": "omomp",
@@ -505,7 +494,7 @@
     {
       "source": "omomp.evalLib",
       "target": "omp",
-      "title": "调用证明工具"
+      "title": "经宿主调用插件工具"
     },
     {
       "source": "omomp.extensions",
@@ -551,11 +540,6 @@
       "source": "omomp.extensions",
       "target": "omomp.terminalLogs",
       "title": "写入终端输出"
-    },
-    {
-      "source": "omomp.extensions",
-      "target": "omomp.todoConfig",
-      "title": "读取收尾检查清单"
     },
     {
       "source": "omomp.extensions",
@@ -710,17 +694,12 @@
     {
       "source": "omomp.extensions.todoNg",
       "target": "checkout",
-      "title": "运行收尾检查并提交完成的改动"
+      "title": "读取收尾检查清单、运行收尾检查并提交完成的改动"
     },
     {
       "source": "omomp.extensions.todoNg",
       "target": "llm",
       "title": "请求收尾验收判断"
-    },
-    {
-      "source": "omomp.extensions.todoNg",
-      "target": "omomp.todoConfig",
-      "title": "读取收尾检查清单"
     },
     {
       "source": "omomp.extensions.todoNg",
@@ -908,7 +887,6 @@
         "omomp.leases",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
-        "omomp.todoConfig",
         "omomp.usageCache",
         "omp",
         "remoteDocker",
@@ -952,7 +930,6 @@
         "omomp.sessionIndex",
         "omomp.sessionsEngine",
         "omomp.terminalLogs",
-        "omomp.todoConfig",
         "omomp.usageCache",
         "omp",
         "remoteDocker",

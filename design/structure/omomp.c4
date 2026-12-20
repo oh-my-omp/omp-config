@@ -47,7 +47,7 @@ model {
 
       askNg = component '提问' {
         #business
-        description '统一提问表单，并在用户离开时延后提问或代答'
+        description '统一提问表单，并在操作员离开时延后提问或代答'
         metadata {
           group '交互类插件'
         }
@@ -150,7 +150,7 @@ model {
 
     configUpdater = container '配置更新器' {
       technology 'Bun 脚本'
-      description '把发布的配置三路合并进本机 agent 目录，并安装或升级插件'
+      description '把发布的配置合并进本机 agent 目录，并安装或升级插件'
       metadata {
         group '宿主配置'
       }
@@ -181,18 +181,10 @@ model {
     }
 
     usageCache = store '用量校准缓存' {
-      technology 'omp agent 目录中的文件'
+      technology '本机文件'
       description '估算子代理可派发次数所用的校准常数与会话扫描结果'
       metadata {
         group '委派'
-      }
-    }
-
-    todoConfig = store '收尾检查清单' {
-      technology '工作区内的配置文件'
-      description '待办完成前必须加上的收尾检查项与其命令'
-      metadata {
-        group '会话交互'
       }
     }
 
@@ -230,9 +222,9 @@ model {
     description '承载终端窗格、面板与插件的终端前端'
   }
 
-  checkout = system '用户 Git 仓库' {
+  checkout = system 'Git 仓库' {
     #external
-    description '用户自有、也被用户与其他工具修改的仓库工作区与版本历史'
+    description '操作员自有、也被操作员与其他工具修改的仓库工作区、项目配置与版本历史'
   }
 
   antigravity = system 'Antigravity' {
@@ -247,7 +239,7 @@ model {
 
   afkSolver = system '外部代答服务' {
     #external
-    description '在用户离开时回答提问的外部 HTTP 服务'
+    description '在操作员离开时回答提问的外部 HTTP 服务'
   }
 
   fibery = system 'Fibery' {
@@ -276,7 +268,7 @@ model {
   omp -> omomp.agentDir '读取配置'
   omp -> omomp.configUpdater '启动时运行更新'
   omomp.extensions -> omp '派发子代理并读写会话'
-  omomp.evalLib -> omp '调用证明工具'
+  omomp.evalLib -> omp '经宿主调用插件工具'
   omomp.configUpdater -> omp '安装插件'
   omomp.extensions -> llm '请求模型判断'
   omomp.configUpdater -> github '拉取插件与配置发布'
@@ -292,7 +284,6 @@ model {
   omomp.extensions -> omomp.forkRecords '读写分叉记录'
   omomp.extensions -> omomp.leases '登记与释放文件占用'
   omomp.extensions -> omomp.usageCache '读写用量校准缓存'
-  omomp.extensions -> omomp.todoConfig '读取收尾检查清单'
   omomp.extensions -> omomp.terminalLogs '写入终端输出'
   omomp.sessionsEngine -> omomp.sessionIndex '重建与查询索引'
   omomp.configUpdater -> omomp.agentDir '合并配置'
@@ -338,7 +329,7 @@ model {
   omomp.extensions.todoNg -> tern '显示待办面板'
   omomp.extensions.subagentNg -> checkout '应用分叉继承的改动'
   omomp.extensions.proofKernel -> checkout '运行检查命令'
-  omomp.extensions.todoNg -> checkout '运行收尾检查并提交完成的改动'
+  omomp.extensions.todoNg -> checkout '读取收尾检查清单、运行收尾检查并提交完成的改动'
   omomp.extensions.worktreeManager -> checkout '增删 worktree'
   omomp.extensions.antigravityBridge -> antigravity '委派任务'
   antigravity -> omomp.extensions.antigravityBridge '调用桥接工具'
@@ -353,7 +344,6 @@ model {
   omomp.extensions.subagentNg -> omomp.usageCache '读写用量校准缓存'
   omomp.extensions.subagentNg -> omomp.extensions.todoNg '读取子代理的待办进度'
   omomp.extensions.actualTerminal -> omomp.extensions.todoNg '读取会话的待办进度'
-  omomp.extensions.todoNg -> omomp.todoConfig '读取收尾检查清单'
   omomp.extensions.actualTerminal -> omomp.terminalLogs '写入终端输出'
 }
 
