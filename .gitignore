@@ -30,3 +30,4 @@ node_modules/
 
 # Machine-local Ryugi artifact state
 .ryugi/
+.artideck/
