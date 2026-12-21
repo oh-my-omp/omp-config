@@ -1,6 +1,6 @@
 -- 证明内核：唯一签发定理的一方。它持有的一切都在 tool-call 轨迹之内：快照是 harness 捕获或推进产生的会话条目，定理只说某个快照上规约成立。
 -- 精度停在“快照只由捕获与推进产生，定理只由推理规则产生，每条前提都在已经发生的轨迹上核对”：调度、目标跨 cell 推进与崩溃恢复不在此写。
-module omomp_extensions_proofKernel
+module omomp_proofKernel
 exports
   types
     Snapshot; Checker; Claim; Oracle; ThmId; ScopeId; Prompt; Answer; Caps;
@@ -211,4 +211,4 @@ operations
   post (discharges(trail, goals~(sc), theorems(t)) and r = <Closed> and goals = {sc} <-: goals~)
        or (not discharges(trail, goals~(sc), theorems(t)) and r = <NotDischarged> and goals = goals~)
 
-end omomp_extensions_proofKernel
+end omomp_proofKernel

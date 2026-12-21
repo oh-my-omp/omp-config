@@ -38,18 +38,6 @@
       "contract": null
     },
     {
-      "fqn": "fibery",
-      "kind": "system",
-      "parent": null,
-      "children": [],
-      "tags": [
-        "external"
-      ],
-      "group": null,
-      "business": false,
-      "contract": null
-    },
-    {
       "fqn": "github",
       "kind": "system",
       "parent": null,
@@ -78,15 +66,28 @@
       "kind": "system",
       "parent": null,
       "children": [
-        "omomp.agentDir",
+        "omomp.actualTerminal",
+        "omomp.agyState",
+        "omomp.antigravityBridge",
+        "omomp.ask",
         "omomp.configUpdater",
+        "omomp.delegationRecords",
         "omomp.evalLib",
-        "omomp.extensions",
-        "omomp.forkRecords",
         "omomp.leases",
+        "omomp.ompConfig",
+        "omomp.peers",
+        "omomp.poolRouter",
+        "omomp.poolState",
+        "omomp.proofKernel",
+        "omomp.remoteBuild",
         "omomp.sessionIndex",
+        "omomp.sessions",
         "omomp.sessionsEngine",
+        "omomp.subagentMore",
         "omomp.terminalLogs",
+        "omomp.thinkingTranslator",
+        "omomp.todo",
+        "omomp.updateState",
         "omomp.usageCache"
       ],
       "tags": [],
@@ -95,13 +96,47 @@
       "contract": null
     },
     {
-      "fqn": "omomp.agentDir",
+      "fqn": "omomp.actualTerminal",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "终端",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.agyState",
       "kind": "store",
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "宿主配置",
+      "group": "模型",
       "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.antigravityBridge",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "模型",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ask",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "会话交互",
+      "business": true,
       "contract": null
     },
     {
@@ -115,210 +150,22 @@
       "contract": null
     },
     {
+      "fqn": "omomp.delegationRecords",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "编排",
+      "business": false,
+      "contract": null
+    },
+    {
       "fqn": "omomp.evalLib",
       "kind": "container",
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "委派",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions",
-      "kind": "container",
-      "parent": "omomp",
-      "children": [
-        "omomp.extensions.actualTerminal",
-        "omomp.extensions.antigravityBridge",
-        "omomp.extensions.askNg",
-        "omomp.extensions.operationGuards",
-        "omomp.extensions.peers",
-        "omomp.extensions.poolRouter",
-        "omomp.extensions.promptRewrite",
-        "omomp.extensions.proofKernel",
-        "omomp.extensions.remoteBuild",
-        "omomp.extensions.sessions",
-        "omomp.extensions.subagentNg",
-        "omomp.extensions.thinkingTranslator",
-        "omomp.extensions.todoNg",
-        "omomp.extensions.turnWatch",
-        "omomp.extensions.worktreeManager"
-      ],
-      "tags": [],
-      "group": null,
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.actualTerminal",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [
-        "business"
-      ],
-      "group": "终端类插件",
-      "business": true,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.antigravityBridge",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "模型类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.askNg",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [
-        "business"
-      ],
-      "group": "交互类插件",
-      "business": true,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.operationGuards",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "宿主行为类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.peers",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "交互类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.poolRouter",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "模型类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.promptRewrite",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "宿主行为类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.proofKernel",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [
-        "contract"
-      ],
-      "group": "编排类插件",
-      "business": false,
-      "contract": {
-        "module": "omomp_extensions_proofKernel"
-      }
-    },
-    {
-      "fqn": "omomp.extensions.remoteBuild",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "终端类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.sessions",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "交互类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.subagentNg",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [
-        "business"
-      ],
-      "group": "编排类插件",
-      "business": true,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.thinkingTranslator",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "交互类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.todoNg",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [
-        "business"
-      ],
-      "group": "交互类插件",
-      "business": true,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.turnWatch",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "宿主行为类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.extensions.worktreeManager",
-      "kind": "component",
-      "parent": "omomp.extensions",
-      "children": [],
-      "tags": [],
-      "group": "宿主行为类插件",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.forkRecords",
-      "kind": "store",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "委派",
+      "group": "编排",
       "business": false,
       "contract": null
     },
@@ -328,13 +175,154 @@
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "委派",
+      "group": "编排",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ompConfig",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [
+        "omomp.ompConfig.inputPolish",
+        "omomp.ompConfig.omompMeta",
+        "omomp.ompConfig.operationGuards",
+        "omomp.ompConfig.promptRewrite",
+        "omomp.ompConfig.turnWatch",
+        "omomp.ompConfig.worktreeManager"
+      ],
+      "tags": [],
+      "group": "宿主配置",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ompConfig.inputPolish",
+      "kind": "component",
+      "parent": "omomp.ompConfig",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ompConfig.omompMeta",
+      "kind": "component",
+      "parent": "omomp.ompConfig",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ompConfig.operationGuards",
+      "kind": "component",
+      "parent": "omomp.ompConfig",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ompConfig.promptRewrite",
+      "kind": "component",
+      "parent": "omomp.ompConfig",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ompConfig.turnWatch",
+      "kind": "component",
+      "parent": "omomp.ompConfig",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.ompConfig.worktreeManager",
+      "kind": "component",
+      "parent": "omomp.ompConfig",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.peers",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "会话交互",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.poolRouter",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "模型",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.poolState",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "模型",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.proofKernel",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [
+        "contract"
+      ],
+      "group": "编排",
+      "business": false,
+      "contract": {
+        "module": "omomp_proofKernel"
+      }
+    },
+    {
+      "fqn": "omomp.remoteBuild",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "终端",
       "business": false,
       "contract": null
     },
     {
       "fqn": "omomp.sessionIndex",
       "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "会话交互",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.sessions",
+      "kind": "container",
       "parent": "omomp",
       "children": [],
       "tags": [],
@@ -353,12 +341,56 @@
       "contract": null
     },
     {
+      "fqn": "omomp.subagentMore",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "编排",
+      "business": true,
+      "contract": null
+    },
+    {
       "fqn": "omomp.terminalLogs",
       "kind": "store",
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": null,
+      "group": "终端",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.thinkingTranslator",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "会话交互",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.todo",
+      "kind": "container",
+      "parent": "omomp",
+      "children": [],
+      "tags": [
+        "business"
+      ],
+      "group": "会话交互",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.updateState",
+      "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "宿主配置",
       "business": false,
       "contract": null
     },
@@ -368,12 +400,255 @@
       "parent": "omomp",
       "children": [],
       "tags": [],
-      "group": "委派",
+      "group": "编排",
       "business": false,
       "contract": null
     },
     {
       "fqn": "omp",
+      "kind": "system",
+      "parent": null,
+      "children": [
+        "omp.cli",
+        "omp.configDir",
+        "omp.daemon",
+        "omp.evalKernels",
+        "omp.main",
+        "omp.pluginStore",
+        "omp.sessionLog"
+      ],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.cli",
+      "kind": "container",
+      "parent": "omp",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.configDir",
+      "kind": "store",
+      "parent": "omp",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.daemon",
+      "kind": "container",
+      "parent": "omp",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.evalKernels",
+      "kind": "container",
+      "parent": "omp",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main",
+      "kind": "container",
+      "parent": "omp",
+      "children": [
+        "omp.main.agentRegistry",
+        "omp.main.evalRunner",
+        "omp.main.extRunner",
+        "omp.main.jobs",
+        "omp.main.judgment",
+        "omp.main.loader",
+        "omp.main.loop",
+        "omp.main.models",
+        "omp.main.session",
+        "omp.main.settings",
+        "omp.main.taskExec",
+        "omp.main.toolGate",
+        "omp.main.ui",
+        "omp.main.urlRouter"
+      ],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.agentRegistry",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "委派与作业",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.evalRunner",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "委派与作业",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.extRunner",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "插件接入面",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.jobs",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "委派与作业",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.judgment",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "会话运行",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.loader",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "插件接入面",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.loop",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "会话运行",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.models",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "会话运行",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.session",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "会话运行",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.settings",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "插件接入面",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.taskExec",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "委派与作业",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.toolGate",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "插件接入面",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.ui",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "插件接入面",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.main.urlRouter",
+      "kind": "component",
+      "parent": "omp.main",
+      "children": [],
+      "tags": [],
+      "group": "插件接入面",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.pluginStore",
+      "kind": "store",
+      "parent": "omp",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omp.sessionLog",
+      "kind": "store",
+      "parent": "omp",
+      "children": [],
+      "tags": [],
+      "group": null,
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "openbao",
       "kind": "system",
       "parent": null,
       "children": [],
@@ -423,437 +698,1562 @@
     {
       "source": "antigravity",
       "target": "omomp",
-      "title": "调用桥接工具"
+      "title": "推送会话更新并回调桥接工具"
     },
     {
       "source": "antigravity",
-      "target": "omomp.extensions",
-      "title": "调用桥接工具"
-    },
-    {
-      "source": "antigravity",
-      "target": "omomp.extensions.antigravityBridge",
-      "title": "调用桥接工具"
+      "target": "omomp.antigravityBridge",
+      "title": "推送会话更新与权限请求，回调桥接工具"
     },
     {
       "source": "omomp",
       "target": "afkSolver",
-      "title": "请求代答"
+      "title": "提交离席提问"
     },
     {
       "source": "omomp",
       "target": "antigravity",
-      "title": "委派任务"
+      "title": "开 agy 会话并写入其配置"
     },
     {
       "source": "omomp",
       "target": "checkout",
-      "title": "运行检查与提交改动"
-    },
-    {
-      "source": "omomp",
-      "target": "fibery",
-      "title": "写入会话观察"
+      "title": "读写工作区，运行命令、检查与 git"
     },
     {
       "source": "omomp",
       "target": "github",
-      "title": "拉取插件与配置发布"
+      "title": "拉取配置发布与会话查询引擎"
     },
     {
       "source": "omomp",
       "target": "llm",
-      "title": "请求模型判断"
+      "title": "拉取模型池的模型列表"
     },
     {
       "source": "omomp",
       "target": "omp",
-      "title": "派发子代理并读写会话"
+      "title": "注册工具与钩子，驱动会话、子代理、模型与插件安装"
+    },
+    {
+      "source": "omomp",
+      "target": "omp.cli",
+      "title": "安装与升级插件"
+    },
+    {
+      "source": "omomp",
+      "target": "omp.configDir",
+      "title": "合并写入受管配置，读提示与模型配置"
+    },
+    {
+      "source": "omomp",
+      "target": "omp.evalKernels",
+      "title": "经单元格工具桥调用编排工具"
+    },
+    {
+      "source": "omomp",
+      "target": "omp.main",
+      "title": "注册工具与钩子，驱动会话、子代理与模型"
+    },
+    {
+      "source": "omomp",
+      "target": "omp.pluginStore",
+      "title": "读插件锁文件"
+    },
+    {
+      "source": "omomp",
+      "target": "omp.sessionLog",
+      "title": "直接读会话转录并放置分叉副本"
+    },
+    {
+      "source": "omomp",
+      "target": "openbao",
+      "title": "读取远端构建凭据"
     },
     {
       "source": "omomp",
       "target": "remoteDocker",
-      "title": "运行构建容器"
+      "title": "同步工作树并运行构建容器"
     },
     {
       "source": "omomp",
       "target": "tern",
-      "title": "打开窗格与面板"
+      "title": "安装与管理配套 Tern 插件"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "checkout",
+      "title": "在工作区起 PTY 运行命令"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omomp.terminalLogs",
+      "title": "写入并归档终端输出"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main",
+      "title": "替换命令工具，登记终端作业，绑定与停放代理，请求判定"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.agentRegistry",
+      "title": "绑定会话，停放并复活代理"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.extRunner",
+      "title": "包装工具注册入口并经扩展总线读取待办"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.jobs",
+      "title": "把 PTY 登记为宿主作业，切换前后台并取消"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.judgment",
+      "title": "请判官做停止门与屏幕判定"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.session",
+      "title": "发终端通知旁注并读会话"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.settings",
+      "title": "读插件设置与宿主实验开关"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.toolGate",
+      "title": "以同名工具替换命令工具并回调原生实现，借用其审批与环境捕获"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.ui",
+      "title": "注册命令与通知渲染器，写状态行并挂终端面板"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "omp.main.urlRouter",
+      "title": "注册终端协议"
+    },
+    {
+      "source": "omomp.actualTerminal",
+      "target": "tern",
+      "title": "安装与移除配套 Tern 插件"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "antigravity",
+      "title": "开 agy ACP 会话与一次性 CLI，并写入其配置"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "omomp.agyState",
+      "title": "读写会话映射、模型缓存与隔离家目录"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "omp.main",
+      "title": "注册 antigravity 提供方与工具，写事件卡片并读写设置"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "omp.main.models",
+      "title": "注册 antigravity 提供方"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "omp.main.session",
+      "title": "写事件卡片与后台监视条目，发卡片与唤醒消息"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "omp.main.settings",
+      "title": "读写插件设置并读宿主设置"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "omp.main.toolGate",
+      "title": "注册 agy 工具并读审批策略"
+    },
+    {
+      "source": "omomp.antigravityBridge",
+      "target": "omp.main.ui",
+      "title": "注册 agy 命令与卡片渲染器，写状态行并弹权限选择框"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "afkSolver",
+      "title": "提交并追踪离席提问"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "checkout",
+      "title": "读工作区证据核对引证"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main",
+      "title": "回调原生提问，开代答子代理，请求判定与仲裁"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.agentRegistry",
+      "title": "释放代答子代理"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.judgment",
+      "title": "请判官判定可读性"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.models",
+      "title": "直接请求代答仲裁"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.session",
+      "title": "写离席条目，发旁注与用户消息，读写目标模式"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.settings",
+      "title": "读插件设置与任务设置"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.taskExec",
+      "title": "开只读顾问与单答子代理并跟进"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.toolGate",
+      "title": "以同名工具覆盖提问工具并回调原生提问表单"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "omp.main.ui",
+      "title": "注册离席命令与标志，弹通知并自绘结果"
+    },
+    {
+      "source": "omomp.ask",
+      "target": "tern",
+      "title": "挂接配套 Tern 插件"
     },
     {
       "source": "omomp.configUpdater",
       "target": "github",
-      "title": "拉取插件与配置发布"
+      "title": "克隆或拉取配置仓库"
     },
     {
       "source": "omomp.configUpdater",
-      "target": "omomp.agentDir",
-      "title": "合并配置"
+      "target": "omomp.updateState",
+      "title": "维护源检出、更新锁与合并基线"
     },
     {
       "source": "omomp.configUpdater",
-      "target": "omp",
-      "title": "安装插件"
+      "target": "omp.cli",
+      "title": "安装、升级、链接与配置插件"
+    },
+    {
+      "source": "omomp.configUpdater",
+      "target": "omp.configDir",
+      "title": "三方合并写入扩展、配置与提示文件"
+    },
+    {
+      "source": "omomp.configUpdater",
+      "target": "omp.pluginStore",
+      "title": "读插件锁文件判断解析结果是否变化"
     },
     {
       "source": "omomp.evalLib",
-      "target": "omp",
-      "title": "经宿主调用插件工具"
+      "target": "omp.evalKernels",
+      "title": "经单元格工具桥调用编排工具"
     },
     {
-      "source": "omomp.extensions",
-      "target": "afkSolver",
-      "title": "请求代答"
-    },
-    {
-      "source": "omomp.extensions",
-      "target": "antigravity",
-      "title": "委派任务"
-    },
-    {
-      "source": "omomp.extensions",
+      "source": "omomp.ompConfig",
       "target": "checkout",
-      "title": "运行检查与提交改动"
+      "title": "查替换规则，增删 git 工作树并把删除目标移入回收站"
     },
     {
-      "source": "omomp.extensions",
-      "target": "fibery",
-      "title": "写入会话观察"
+      "source": "omomp.ompConfig",
+      "target": "omomp.configUpdater",
+      "title": "启动更新器进程"
     },
     {
-      "source": "omomp.extensions",
+      "source": "omomp.ompConfig",
+      "target": "omomp.updateState",
+      "title": "读写各包已读版本"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.configDir",
+      "title": "读提示片段与替换规则"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main",
+      "title": "改写提示与帮助协议，拦截工具调用，请求判定并开辅助会话"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.agentRegistry",
+      "title": "找到调用方会话，并在离开工作树前停放子代理"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.jobs",
+      "title": "用受管定时器检查内存、推迟更新与重启"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.judgment",
+      "title": "请判官判定违规调用、回合与语言"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.loader",
+      "title": "枚举已装插件"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.loop",
+      "title": "读当前生效的系统提示"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.session",
+      "title": "回溯会话树，发提醒与用户消息，写看护条目并开辅助会话"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.settings",
+      "title": "读写插件设置并写入按模型的压缩阈值"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.toolGate",
+      "title": "注册删除、工作树与重启工具，改写命令化工具保留表"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.ui",
+      "title": "弹删除确认框，注册渲染器与命令，挂输入框钩子并捕获交互模式"
+    },
+    {
+      "source": "omomp.ompConfig",
+      "target": "omp.main.urlRouter",
+      "title": "替换内置帮助协议"
+    },
+    {
+      "source": "omomp.ompConfig.inputPolish",
+      "target": "omp.main.session",
+      "title": "开辅助会话润色输入并以用户身份提交"
+    },
+    {
+      "source": "omomp.ompConfig.inputPolish",
+      "target": "omp.main.ui",
+      "title": "挂输入框钩子与预览组件"
+    },
+    {
+      "source": "omomp.ompConfig.omompMeta",
+      "target": "omomp.configUpdater",
+      "title": "启动更新器进程"
+    },
+    {
+      "source": "omomp.ompConfig.omompMeta",
+      "target": "omomp.updateState",
+      "title": "读写各包已读版本"
+    },
+    {
+      "source": "omomp.ompConfig.omompMeta",
+      "target": "omp.main.jobs",
+      "title": "把更新推迟到启动之后"
+    },
+    {
+      "source": "omomp.ompConfig.omompMeta",
+      "target": "omp.main.loader",
+      "title": "枚举已装插件"
+    },
+    {
+      "source": "omomp.ompConfig.omompMeta",
+      "target": "omp.main.session",
+      "title": "发不进上下文的更新日志与更新结果消息"
+    },
+    {
+      "source": "omomp.ompConfig.omompMeta",
+      "target": "omp.main.settings",
+      "title": "写入自动更新开关"
+    },
+    {
+      "source": "omomp.ompConfig.omompMeta",
+      "target": "omp.main.ui",
+      "title": "注册更新命令、更新日志渲染器与可点击链接协议"
+    },
+    {
+      "source": "omomp.ompConfig.operationGuards",
+      "target": "checkout",
+      "title": "把删除目标移入回收站"
+    },
+    {
+      "source": "omomp.ompConfig.operationGuards",
+      "target": "omp.main.jobs",
+      "title": "用受管定时器检查子进程内存"
+    },
+    {
+      "source": "omomp.ompConfig.operationGuards",
+      "target": "omp.main.judgment",
+      "title": "请判官判定工具调用是否违规"
+    },
+    {
+      "source": "omomp.ompConfig.operationGuards",
+      "target": "omp.main.session",
+      "title": "写提醒状态条目，发提示并以用户身份提醒主代理"
+    },
+    {
+      "source": "omomp.ompConfig.operationGuards",
+      "target": "omp.main.toolGate",
+      "title": "注册删除工具并读宿主审批配置"
+    },
+    {
+      "source": "omomp.ompConfig.operationGuards",
+      "target": "omp.main.ui",
+      "title": "弹删除确认框并注册等待提示渲染器"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "checkout",
+      "title": "从工作目录向上查找替换规则"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "omp.configDir",
+      "title": "读提示片段与替换规则"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "omp.main.agentRegistry",
+      "title": "找到调用方会话"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "omp.main.loop",
+      "title": "读当前生效的系统提示"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "omp.main.session",
+      "title": "回溯会话树判断已投递内容"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "omp.main.settings",
+      "title": "读规则相关设置并写入按模型的压缩阈值"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "omp.main.toolGate",
+      "title": "改写命令化工具保留表并写活动工具集"
+    },
+    {
+      "source": "omomp.ompConfig.promptRewrite",
+      "target": "omp.main.urlRouter",
+      "title": "替换内置帮助协议"
+    },
+    {
+      "source": "omomp.ompConfig.turnWatch",
+      "target": "omp.main.jobs",
+      "title": "用受管定时器延迟重启"
+    },
+    {
+      "source": "omomp.ompConfig.turnWatch",
+      "target": "omp.main.judgment",
+      "title": "请判官判定回合、语言与看护结论"
+    },
+    {
+      "source": "omomp.ompConfig.turnWatch",
+      "target": "omp.main.session",
+      "title": "开辅助审查会话，发提醒与用户消息并写看护条目"
+    },
+    {
+      "source": "omomp.ompConfig.turnWatch",
+      "target": "omp.main.toolGate",
+      "title": "注册宿主重启工具"
+    },
+    {
+      "source": "omomp.ompConfig.turnWatch",
+      "target": "omp.main.ui",
+      "title": "注册渲染器与看护命令，捕获交互模式以重启宿主"
+    },
+    {
+      "source": "omomp.ompConfig.worktreeManager",
+      "target": "checkout",
+      "title": "创建与删除 git 工作树"
+    },
+    {
+      "source": "omomp.ompConfig.worktreeManager",
+      "target": "omp.main.agentRegistry",
+      "title": "离开工作树前停放子代理"
+    },
+    {
+      "source": "omomp.ompConfig.worktreeManager",
+      "target": "omp.main.session",
+      "title": "发切换结果消息"
+    },
+    {
+      "source": "omomp.ompConfig.worktreeManager",
+      "target": "omp.main.toolGate",
+      "title": "注册工作树工具"
+    },
+    {
+      "source": "omomp.ompConfig.worktreeManager",
+      "target": "omp.main.ui",
+      "title": "捕获交互模式实例以切换工作目录"
+    },
+    {
+      "source": "omomp.peers",
+      "target": "omp.main",
+      "title": "注册对端协议，读跨实例名册并在主会话跑侧轮次"
+    },
+    {
+      "source": "omomp.peers",
+      "target": "omp.main.session",
+      "title": "在被问方主会话上跑一次不入历史的侧轮次"
+    },
+    {
+      "source": "omomp.peers",
+      "target": "omp.main.settings",
+      "title": "读插件开关与跨实例设置"
+    },
+    {
+      "source": "omomp.peers",
+      "target": "omp.main.urlRouter",
+      "title": "注册对端提问协议并读跨实例名册"
+    },
+    {
+      "source": "omomp.poolRouter",
       "target": "llm",
-      "title": "请求模型判断"
+      "title": "拉取各池的模型列表"
     },
     {
-      "source": "omomp.extensions",
-      "target": "omomp.forkRecords",
-      "title": "读写分叉记录"
+      "source": "omomp.poolRouter",
+      "target": "omomp.poolState",
+      "title": "记录请求与探测结果"
     },
     {
-      "source": "omomp.extensions",
-      "target": "omomp.leases",
-      "title": "登记与释放文件占用"
+      "source": "omomp.poolRouter",
+      "target": "omp.configDir",
+      "title": "读模型配置里的池定义"
     },
     {
-      "source": "omomp.extensions",
-      "target": "omomp.sessionsEngine",
-      "title": "提交会话查询"
+      "source": "omomp.poolRouter",
+      "target": "omp.main",
+      "title": "注册池提供方与路由命令，转发并探测真实模型"
     },
     {
-      "source": "omomp.extensions",
-      "target": "omomp.terminalLogs",
-      "title": "写入终端输出"
+      "source": "omomp.poolRouter",
+      "target": "omp.main.models",
+      "title": "注册池提供方与自定义流，转发并探测真实模型"
     },
     {
-      "source": "omomp.extensions",
-      "target": "omomp.usageCache",
-      "title": "读写用量校准缓存"
+      "source": "omomp.poolRouter",
+      "target": "omp.main.settings",
+      "title": "读插件设置"
     },
     {
-      "source": "omomp.extensions",
-      "target": "omp",
-      "title": "派发子代理并读写会话"
+      "source": "omomp.poolRouter",
+      "target": "omp.main.ui",
+      "title": "注册路由命令，写状态行并弹通知"
     },
     {
-      "source": "omomp.extensions",
+      "source": "omomp.proofKernel",
+      "target": "omp.main",
+      "title": "登记快照，派发推进与求值子代理，执行检查并写定理条目"
+    },
+    {
+      "source": "omomp.proofKernel",
+      "target": "omp.main.judgment",
+      "title": "请判官认定命题"
+    },
+    {
+      "source": "omomp.proofKernel",
+      "target": "omp.main.session",
+      "title": "把当前条目登记为快照，分叉复制会话，并把定理与目标写成条目再读回"
+    },
+    {
+      "source": "omomp.proofKernel",
+      "target": "omp.main.taskExec",
+      "title": "从快照派发推进子代理，开出限定工具的求值子代理"
+    },
+    {
+      "source": "omomp.proofKernel",
+      "target": "omp.main.toolGate",
+      "title": "注册内核工具，并在快照上执行检查调用"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "checkout",
+      "title": "写构建配置并用 git 查根与忽略规则"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omomp.actualTerminal",
+      "title": "借用终端会话与 PTY 实现容器终端"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.configDir",
+      "title": "读远端构建主机配置"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main",
+      "title": "注册容器工具与协议，开准备器子代理并登记容器作业"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main.agentRegistry",
+      "title": "沿代理注册表求根代理"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main.jobs",
+      "title": "把容器命令登记为根代理的作业"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main.session",
+      "title": "读条目判断隔离子代理并投影上下文"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main.settings",
+      "title": "读宿主设置交给准备器"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main.taskExec",
+      "title": "开准备器子代理"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main.toolGate",
+      "title": "注册容器与环境工具并按规范顺序写活动工具集"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "omp.main.urlRouter",
+      "title": "注册容器终端协议"
+    },
+    {
+      "source": "omomp.remoteBuild",
+      "target": "openbao",
+      "title": "读取 Komodo 凭据"
+    },
+    {
+      "source": "omomp.remoteBuild",
       "target": "remoteDocker",
-      "title": "运行构建容器"
+      "title": "同步工作树、构建镜像并进入容器"
     },
     {
-      "source": "omomp.extensions",
-      "target": "tern",
-      "title": "打开窗格与面板"
+      "source": "omomp.sessions",
+      "target": "github",
+      "title": "下载并校验引擎二进制"
     },
     {
-      "source": "omomp.extensions.actualTerminal",
-      "target": "llm",
-      "title": "请求完成判定与屏幕判定"
-    },
-    {
-      "source": "omomp.extensions.actualTerminal",
-      "target": "omomp.extensions.todoNg",
-      "title": "读取会话的待办进度"
-    },
-    {
-      "source": "omomp.extensions.actualTerminal",
-      "target": "omomp.terminalLogs",
-      "title": "写入终端输出"
-    },
-    {
-      "source": "omomp.extensions.actualTerminal",
-      "target": "omp",
-      "title": "登记作业并投递通知"
-    },
-    {
-      "source": "omomp.extensions.actualTerminal",
-      "target": "tern",
-      "title": "安装自带的 Tern 插件"
-    },
-    {
-      "source": "omomp.extensions.antigravityBridge",
-      "target": "antigravity",
-      "title": "委派任务"
-    },
-    {
-      "source": "omomp.extensions.askNg",
-      "target": "afkSolver",
-      "title": "请求代答"
-    },
-    {
-      "source": "omomp.extensions.askNg",
-      "target": "llm",
-      "title": "请求可读性判定与代答裁决"
-    },
-    {
-      "source": "omomp.extensions.askNg",
-      "target": "omp",
-      "title": "启动代答子代理"
-    },
-    {
-      "source": "omomp.extensions.askNg",
-      "target": "tern",
-      "title": "安装并重载自带的 Tern 插件"
-    },
-    {
-      "source": "omomp.extensions.peers",
-      "target": "omp",
-      "title": "向其他会话提问"
-    },
-    {
-      "source": "omomp.extensions.poolRouter",
-      "target": "llm",
-      "title": "探测模型"
-    },
-    {
-      "source": "omomp.extensions.proofKernel",
-      "target": "checkout",
-      "title": "运行检查命令"
-    },
-    {
-      "source": "omomp.extensions.proofKernel",
-      "target": "llm",
-      "title": "请求规约裁判"
-    },
-    {
-      "source": "omomp.extensions.proofKernel",
-      "target": "omp",
-      "title": "派发推进与求值子代理并写入证明记录"
-    },
-    {
-      "source": "omomp.extensions.remoteBuild",
-      "target": "omomp.extensions.actualTerminal",
-      "title": "复用终端会话"
-    },
-    {
-      "source": "omomp.extensions.remoteBuild",
-      "target": "remoteDocker",
-      "title": "运行构建容器"
-    },
-    {
-      "source": "omomp.extensions.sessions",
+      "source": "omomp.sessions",
       "target": "omomp.sessionsEngine",
-      "title": "提交会话查询"
+      "title": "每个会话起一个引擎进程并逐行收发查询"
     },
     {
-      "source": "omomp.extensions.subagentNg",
-      "target": "checkout",
-      "title": "应用分叉继承的改动"
+      "source": "omomp.sessions",
+      "target": "omp.main",
+      "title": "注册查询工具并读当前会话"
     },
     {
-      "source": "omomp.extensions.subagentNg",
-      "target": "llm",
-      "title": "请求完成度与派发合规判断"
+      "source": "omomp.sessions",
+      "target": "omp.main.session",
+      "title": "读当前会话 id"
     },
     {
-      "source": "omomp.extensions.subagentNg",
-      "target": "omomp.extensions.todoNg",
-      "title": "读取子代理的待办进度"
-    },
-    {
-      "source": "omomp.extensions.subagentNg",
-      "target": "omomp.forkRecords",
-      "title": "读写分叉记录"
-    },
-    {
-      "source": "omomp.extensions.subagentNg",
-      "target": "omomp.leases",
-      "title": "登记与释放文件占用"
-    },
-    {
-      "source": "omomp.extensions.subagentNg",
-      "target": "omomp.usageCache",
-      "title": "读写用量校准缓存"
-    },
-    {
-      "source": "omomp.extensions.subagentNg",
-      "target": "omp",
-      "title": "派发子代理并读取会话记录中的证明"
-    },
-    {
-      "source": "omomp.extensions.thinkingTranslator",
-      "target": "llm",
-      "title": "请求翻译"
-    },
-    {
-      "source": "omomp.extensions.todoNg",
-      "target": "checkout",
-      "title": "读取收尾检查清单、运行收尾检查并提交完成的改动"
-    },
-    {
-      "source": "omomp.extensions.todoNg",
-      "target": "llm",
-      "title": "请求收尾验收判断"
-    },
-    {
-      "source": "omomp.extensions.todoNg",
-      "target": "omp",
-      "title": "唤醒会话"
-    },
-    {
-      "source": "omomp.extensions.todoNg",
-      "target": "tern",
-      "title": "显示待办面板"
-    },
-    {
-      "source": "omomp.extensions.turnWatch",
-      "target": "fibery",
-      "title": "写入会话观察"
-    },
-    {
-      "source": "omomp.extensions.turnWatch",
-      "target": "llm",
-      "title": "请求回合判断"
-    },
-    {
-      "source": "omomp.extensions.turnWatch",
-      "target": "omp",
-      "title": "催促会话继续"
-    },
-    {
-      "source": "omomp.extensions.worktreeManager",
-      "target": "checkout",
-      "title": "增删 worktree"
-    },
-    {
-      "source": "omomp.extensions.worktreeManager",
-      "target": "omp",
-      "title": "把会话移入工作区"
+      "source": "omomp.sessions",
+      "target": "omp.main.toolGate",
+      "title": "注册会话查询工具并加入活动工具集"
     },
     {
       "source": "omomp.sessionsEngine",
       "target": "omomp.sessionIndex",
-      "title": "重建与查询索引"
+      "title": "读写索引分片"
     },
     {
       "source": "omomp.sessionsEngine",
-      "target": "omp",
-      "title": "读取会话历史"
+      "target": "omp.sessionLog",
+      "title": "直接读会话与子代理转录"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "checkout",
+      "title": "用 git 求树、应用补丁并运行检查命令"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omomp.delegationRecords",
+      "title": "写分叉副本、编排日志与检查记录"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omomp.leases",
+      "title": "抢占与释放路径租约"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omomp.usageCache",
+      "title": "写用量校准缓存"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.configDir",
+      "title": "读提示注入规格"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main",
+      "title": "派生与停止子代理，写会话条目，读代理注册表与设置"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.agentRegistry",
+      "title": "查代理注册表并停止编排代理"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.extRunner",
+      "title": "经扩展总线读取待办进度"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.jobs",
+      "title": "等待子代理作业并停止运行"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.loop",
+      "title": "为分叉子会话复制提示与模型调用钩子"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.models",
+      "title": "解析角色模型链并直接请求派发与完成判断"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.session",
+      "title": "写进度与待办编辑条目，发拆分请求，分叉会话副本并读分支"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.settings",
+      "title": "读插件设置与任务设置"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.taskExec",
+      "title": "经 task 执行器派生子代理，查代理定义与隔离工作区"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.toolGate",
+      "title": "注册委派工具并取出 task 工具"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.ui",
+      "title": "注册拆分请求的渲染器"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.urlRouter",
+      "title": "经代理地址向子代理投递消息"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.sessionLog",
+      "title": "直接读会话转录并放置分叉副本"
+    },
+    {
+      "source": "omomp.thinkingTranslator",
+      "target": "omp.main",
+      "title": "注册渲染器，读设置并流式请求翻译"
+    },
+    {
+      "source": "omomp.thinkingTranslator",
+      "target": "omp.main.jobs",
+      "title": "用受管定时器做重试退避与通知去抖"
+    },
+    {
+      "source": "omomp.thinkingTranslator",
+      "target": "omp.main.models",
+      "title": "解析翻译角色模型并流式请求翻译"
+    },
+    {
+      "source": "omomp.thinkingTranslator",
+      "target": "omp.main.settings",
+      "title": "读宿主与插件设置并订阅变更"
+    },
+    {
+      "source": "omomp.thinkingTranslator",
+      "target": "omp.main.ui",
+      "title": "注册思考块渲染器与状态命令并弹通知"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "checkout",
+      "title": "读工作区状态并运行验收命令"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main",
+      "title": "投递提醒，写计划条目，注册界面并请求验收判断"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.agentRegistry",
+      "title": "按代理 id 取会话"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.extRunner",
+      "title": "在扩展总线上应答待办读取"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.loop",
+      "title": "给子代理会话挂模型调用前守卫"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.models",
+      "title": "取候选模型并直接请求验收判断"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.session",
+      "title": "投递提醒与超时消息，写计划与笔记条目并读分支"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.settings",
+      "title": "读插件设置"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.toolGate",
+      "title": "注册待办工具并读写活动工具集"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "omp.main.ui",
+      "title": "注册渲染器、快捷键与命令，挂面板并弹通知与表单"
+    },
+    {
+      "source": "omomp.todo",
+      "target": "tern",
+      "title": "管理配套 Tern 插件"
+    },
+    {
+      "source": "omp",
+      "target": "llm",
+      "title": "流式请求模型回复"
     },
     {
       "source": "omp",
       "target": "omomp",
-      "title": "调用插件"
+      "title": "载入插件，派发宿主事件并调用插件工具"
     },
     {
-      "source": "omp",
-      "target": "omomp.agentDir",
-      "title": "读取配置"
+      "source": "omp.cli",
+      "target": "omp.pluginStore",
+      "title": "写入插件包、锁文件与插件设置"
     },
     {
-      "source": "omp",
-      "target": "omomp.configUpdater",
-      "title": "启动时运行更新"
+      "source": "omp.evalKernels",
+      "target": "omomp",
+      "title": "载入并执行编排库代码"
     },
     {
-      "source": "omp",
+      "source": "omp.evalKernels",
       "target": "omomp.evalLib",
-      "title": "运行编排函数"
+      "title": "载入并执行库代码"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions",
-      "title": "调用工具与钩子"
+      "source": "omp.evalKernels",
+      "target": "omp.main",
+      "title": "把单元格里的工具调用与子代理请求桥接回来"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.actualTerminal",
-      "title": "调用终端工具"
+      "source": "omp.evalKernels",
+      "target": "omp.main.evalRunner",
+      "title": "把单元格里的工具调用与子代理请求桥接回来"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.antigravityBridge",
-      "title": "请求模型回复"
+      "source": "omp.main",
+      "target": "llm",
+      "title": "流式请求模型回复"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.askNg",
-      "title": "调用提问工具"
+      "source": "omp.main",
+      "target": "omomp",
+      "title": "载入插件，派发宿主事件并调用插件工具"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.operationGuards",
-      "title": "交出待执行的工具调用"
+      "source": "omp.main",
+      "target": "omomp.actualTerminal",
+      "title": "派发事件，执行它替换的命令工具与终端地址读写"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.peers",
-      "title": "调用互问工具"
+      "source": "omp.main",
+      "target": "omomp.antigravityBridge",
+      "title": "派发事件，执行 agy 工具，请求 antigravity 模型时交它"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.poolRouter",
-      "title": "请求选择模型"
+      "source": "omp.main",
+      "target": "omomp.ask",
+      "title": "派发事件并执行提问工具"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.promptRewrite",
-      "title": "交出待构建的提示"
+      "source": "omp.main",
+      "target": "omomp.evalLib",
+      "title": "收录为 skill 并读出库源码"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.proofKernel",
-      "title": "转交证明工具调用"
+      "source": "omp.main",
+      "target": "omomp.ompConfig",
+      "title": "派发事件，执行删除、工作树与重启工具，交来帮助地址读取"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.remoteBuild",
-      "title": "调用远端构建工具"
+      "source": "omp.main",
+      "target": "omomp.peers",
+      "title": "派发事件并交来对端提问地址的写入"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.sessions",
-      "title": "调用查询工具"
+      "source": "omp.main",
+      "target": "omomp.poolRouter",
+      "title": "派发事件并在请求池模型时交它选路"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.subagentNg",
-      "title": "调用派发与委派工具"
+      "source": "omp.main",
+      "target": "omomp.proofKernel",
+      "title": "执行内核工具"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.thinkingTranslator",
-      "title": "转交思考内容"
+      "source": "omp.main",
+      "target": "omomp.remoteBuild",
+      "title": "派发事件，执行容器工具与容器终端地址读写"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.todoNg",
-      "title": "调用待办工具"
+      "source": "omp.main",
+      "target": "omomp.sessions",
+      "title": "派发事件并执行会话查询工具"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.turnWatch",
-      "title": "在回合结束时触发判断"
+      "source": "omp.main",
+      "target": "omomp.subagentMore",
+      "title": "派发事件与派生前征询，执行委派工具"
     },
     {
-      "source": "omp",
-      "target": "omomp.extensions.worktreeManager",
-      "title": "调用 worktree 工具"
+      "source": "omp.main",
+      "target": "omomp.thinkingTranslator",
+      "title": "派发消息事件并回调思考块渲染器"
+    },
+    {
+      "source": "omp.main",
+      "target": "omomp.todo",
+      "title": "派发事件，执行待办工具并回调渲染"
+    },
+    {
+      "source": "omp.main",
+      "target": "omp.configDir",
+      "title": "扫描扩展目录，读写宿主配置与模型配置"
+    },
+    {
+      "source": "omp.main",
+      "target": "omp.daemon",
+      "title": "读跨实例代理名册"
+    },
+    {
+      "source": "omp.main",
+      "target": "omp.evalKernels",
+      "title": "启动内核执行单元格"
+    },
+    {
+      "source": "omp.main",
+      "target": "omp.pluginStore",
+      "title": "读锁文件与插件设置，导入插件包"
+    },
+    {
+      "source": "omp.main",
+      "target": "omp.sessionLog",
+      "title": "追加会话条目，写子代理转录"
+    },
+    {
+      "source": "omp.main.evalRunner",
+      "target": "omp.evalKernels",
+      "title": "启动内核执行单元格"
+    },
+    {
+      "source": "omp.main.evalRunner",
+      "target": "omp.main.taskExec",
+      "title": "执行单元格里的子代理请求"
+    },
+    {
+      "source": "omp.main.evalRunner",
+      "target": "omp.main.toolGate",
+      "title": "按名执行桥接来的工具调用"
+    },
+    {
+      "source": "omp.main.evalRunner",
+      "target": "omp.main.urlRouter",
+      "title": "解析单元格载入的 skill 地址"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.todo",
+      "title": "转来扩展总线上的待办读取请求"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omp.main.jobs",
+      "title": "承接插件作业与受管定时器"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omp.main.models",
+      "title": "登记插件注册的提供方"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omp.main.session",
+      "title": "把插件的发消息、写条目与侧轮次落到会话"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omp.main.toolGate",
+      "title": "包装插件工具并解析原生工具"
+    },
+    {
+      "source": "omp.main.judgment",
+      "target": "omp.main.models",
+      "title": "解析判官模型并链式调用"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.actualTerminal",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.antigravityBridge",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.ask",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.evalLib",
+      "title": "把插件包里的库收录为 skill"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.ompConfig",
+      "title": "扫描配置目录里的扩展并导入"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.peers",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.poolRouter",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.proofKernel",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.remoteBuild",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.sessions",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.subagentMore",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.thinkingTranslator",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omomp.todo",
+      "title": "导入插件模块"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omp.configDir",
+      "title": "扫描扩展目录与主配置的扩展列表"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omp.main.extRunner",
+      "title": "交出已导入的扩展供每个会话绑定"
+    },
+    {
+      "source": "omp.main.loader",
+      "target": "omp.pluginStore",
+      "title": "读锁文件并导入插件包"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.actualTerminal",
+      "title": "在压缩交接与回合启动前交它注入交接内容"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.antigravityBridge",
+      "title": "在回合启动前拼装提示，并在压缩前后交它处理"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.ask",
+      "title": "在回合启动前注入目标消息并改写 skill 提示"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.ompConfig",
+      "title": "在回合启动前交它改写系统提示、注入规则并重算压缩阈值"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.ompConfig.promptRewrite",
+      "title": "在回合启动前交它改写系统提示、注入规则并按模型重算压缩阈值"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.remoteBuild",
+      "title": "在回合启动前交它注入工具可用性差分"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.subagentMore",
+      "title": "在回合启动前、上下文改写与压缩时交它注入"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omomp.todo",
+      "title": "在回合启动前注入计划与提醒，改写上下文并参与压缩交接"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omp.main.extRunner",
+      "title": "派发回合启动前、上下文、提供方与压缩事件"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omp.main.models",
+      "title": "发起流式模型请求"
+    },
+    {
+      "source": "omp.main.loop",
+      "target": "omp.main.toolGate",
+      "title": "执行一批工具调用"
+    },
+    {
+      "source": "omp.main.models",
+      "target": "llm",
+      "title": "按提供方流式请求模型"
+    },
+    {
+      "source": "omp.main.models",
+      "target": "omomp.antigravityBridge",
+      "title": "请求 antigravity 模型时交它的流函数"
+    },
+    {
+      "source": "omp.main.models",
+      "target": "omomp.poolRouter",
+      "title": "请求池模型时交它的流函数选路"
+    },
+    {
+      "source": "omp.main.models",
+      "target": "omp.configDir",
+      "title": "读模型与提供方配置"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.actualTerminal",
+      "title": "通知会话、代理与工具执行的起止，并分派终端列表命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.antigravityBridge",
+      "title": "通知会话、代理、消息起止与树切换，并分派 agy 命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.ask",
+      "title": "通知会话启动、切换、分支与目标更新，并分派离席命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.ompConfig",
+      "title": "通知会话与回合生命周期，并分派看护、更新与更新日志命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.ompConfig.omompMeta",
+      "title": "通知主会话启动，并分派更新与更新日志命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.ompConfig.operationGuards",
+      "title": "通知会话生命周期"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.ompConfig.promptRewrite",
+      "title": "通知会话启动、切换与回合开始"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.ompConfig.turnWatch",
+      "title": "通知消息与代理起止、会话切换，并分派看护命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.peers",
+      "title": "通知主会话启动、关闭与助手消息"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.poolRouter",
+      "title": "通知会话、代理与回合起止，并分派路由命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.remoteBuild",
+      "title": "通知会话启动、切换、关闭与回合开始"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.sessions",
+      "title": "通知会话启动、切换与关闭"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.subagentMore",
+      "title": "通知会话启动、切换、关闭与回合开始"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.thinkingTranslator",
+      "title": "通知会话、代理与助手消息的起止和流式更新，并分派状态命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.todo",
+      "title": "通知会话、代理、回合与消息的起止，并分派待办命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omp.main.extRunner",
+      "title": "派发会话、代理、回合与消息事件"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omp.main.loop",
+      "title": "组装系统提示后启动代理循环"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omp.sessionLog",
+      "title": "追加会话条目"
+    },
+    {
+      "source": "omp.main.settings",
+      "target": "omp.configDir",
+      "title": "读写宿主配置"
+    },
+    {
+      "source": "omp.main.settings",
+      "target": "omp.pluginStore",
+      "title": "读写插件设置与项目覆盖"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omomp.subagentMore",
+      "title": "派生子代理前征询它，并收录它的代理定义"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omp.main.agentRegistry",
+      "title": "登记子代理"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omp.main.extRunner",
+      "title": "派发派生前事件"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omp.main.jobs",
+      "title": "把异步派生登记为作业"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omp.main.loader",
+      "title": "在工作线程里重新导入扩展模块"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omp.main.session",
+      "title": "为子代理创建同进程会话"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omp.sessionLog",
+      "title": "写子代理转录与结果"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.actualTerminal",
+      "title": "执行它替换的命令工具与终端控制工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.antigravityBridge",
+      "title": "执行 agy 委派、搜索、读取与审批工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.ask",
+      "title": "执行它的同名提问工具，并交子会话守卫审查工具调用"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.ompConfig",
+      "title": "交它拦截违规调用、补发提示增量，并执行删除、工作树与重启工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.ompConfig.operationGuards",
+      "title": "交它拦截删除与违规工具调用，并执行删除工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.ompConfig.promptRewrite",
+      "title": "交它在工具结果后补发提示增量"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.ompConfig.turnWatch",
+      "title": "执行宿主重启工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.ompConfig.worktreeManager",
+      "title": "执行工作树切换与移除工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.proofKernel",
+      "title": "执行内核工具，包括经 eval 工具桥转来的调用"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.remoteBuild",
+      "title": "交它审查工具调用与结果，并执行容器与环境工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.sessions",
+      "title": "执行会话查询工具，并交它补注归档读取结果"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.subagentMore",
+      "title": "交它审查工具调用与结果，并执行委派工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.todo",
+      "title": "交它审查工具调用与结果，并执行待办工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omp.main.evalRunner",
+      "title": "执行 eval 工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omp.main.extRunner",
+      "title": "派发工具调用与结果事件"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omp.main.taskExec",
+      "title": "执行 task 工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omp.main.urlRouter",
+      "title": "把内部地址的读写交给协议处理器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.actualTerminal",
+      "title": "回调工具与通知消息的渲染"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.antigravityBridge",
+      "title": "回调事件卡片渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.ask",
+      "title": "通知模式变化并回调结果渲染"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.ompConfig",
+      "title": "交来用户输入与按键，回调提示与更新日志渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.ompConfig.inputPolish",
+      "title": "提交前交它变换输入并转发按键"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.ompConfig.omompMeta",
+      "title": "回调更新日志渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.ompConfig.operationGuards",
+      "title": "交来用户输入并回调等待提示渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.ompConfig.turnWatch",
+      "title": "交来用户输入以判定或加语言指令，并回调判定提示渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.remoteBuild",
+      "title": "交来用户输入以拦截工作树切换，并回调工具渲染"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.subagentMore",
+      "title": "回调拆分请求的渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.thinkingTranslator",
+      "title": "回调思考块渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.todo",
+      "title": "回调渲染器与快捷键"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omp.main.extRunner",
+      "title": "派发输入与模式事件并分派快捷键"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omp.main.session",
+      "title": "提交输入"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omomp.actualTerminal",
+      "title": "把终端地址的读写交给它"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omomp.ask",
+      "title": "读提问工具的帮助主题"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omomp.evalLib",
+      "title": "按 skill 地址读出库源码"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omomp.ompConfig",
+      "title": "把帮助地址的读取交给它替换后的处理器"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omomp.ompConfig.promptRewrite",
+      "title": "把帮助地址的读取交给它替换后的处理器"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omomp.peers",
+      "title": "把对端提问地址的写入交给它"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omomp.remoteBuild",
+      "title": "把容器终端地址的读写交给它"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omp.daemon",
+      "title": "读跨实例代理名册"
+    },
+    {
+      "source": "omp.main.urlRouter",
+      "target": "omp.main.agentRegistry",
+      "title": "按代理地址投递消息"
     },
     {
       "source": "operator",
       "target": "omp",
       "title": "驱动会话"
+    },
+    {
+      "source": "operator",
+      "target": "omp.main",
+      "title": "驱动会话"
+    },
+    {
+      "source": "operator",
+      "target": "omp.main.ui",
+      "title": "输入提示与命令"
     },
     {
       "source": "operator",
@@ -863,55 +2263,62 @@
   ],
   "views": [
     {
-      "id": "extensionsView",
-      "of": "omomp.extensions",
-      "nodes": [
-        "afkSolver",
-        "antigravity",
-        "checkout",
-        "fibery",
-        "llm",
-        "omomp.extensions",
-        "omomp.extensions.actualTerminal",
-        "omomp.extensions.antigravityBridge",
-        "omomp.extensions.askNg",
-        "omomp.extensions.operationGuards",
-        "omomp.extensions.peers",
-        "omomp.extensions.poolRouter",
-        "omomp.extensions.promptRewrite",
-        "omomp.extensions.proofKernel",
-        "omomp.extensions.remoteBuild",
-        "omomp.extensions.sessions",
-        "omomp.extensions.subagentNg",
-        "omomp.extensions.thinkingTranslator",
-        "omomp.extensions.todoNg",
-        "omomp.extensions.turnWatch",
-        "omomp.extensions.worktreeManager",
-        "omomp.forkRecords",
-        "omomp.leases",
-        "omomp.sessionsEngine",
-        "omomp.terminalLogs",
-        "omomp.usageCache",
-        "omp",
-        "remoteDocker",
-        "tern"
-      ]
-    },
-    {
       "id": "index",
       "of": null,
       "nodes": [
         "afkSolver",
         "antigravity",
         "checkout",
-        "fibery",
         "github",
         "llm",
         "omomp",
         "omp",
+        "openbao",
         "operator",
         "remoteDocker",
         "tern"
+      ]
+    },
+    {
+      "id": "mainView",
+      "of": "omp.main",
+      "nodes": [
+        "llm",
+        "omomp",
+        "omomp.actualTerminal",
+        "omomp.antigravityBridge",
+        "omomp.ask",
+        "omomp.evalLib",
+        "omomp.ompConfig",
+        "omomp.peers",
+        "omomp.poolRouter",
+        "omomp.proofKernel",
+        "omomp.remoteBuild",
+        "omomp.sessions",
+        "omomp.subagentMore",
+        "omomp.thinkingTranslator",
+        "omomp.todo",
+        "omp.configDir",
+        "omp.daemon",
+        "omp.evalKernels",
+        "omp.main",
+        "omp.main.agentRegistry",
+        "omp.main.evalRunner",
+        "omp.main.extRunner",
+        "omp.main.jobs",
+        "omp.main.judgment",
+        "omp.main.loader",
+        "omp.main.loop",
+        "omp.main.models",
+        "omp.main.session",
+        "omp.main.settings",
+        "omp.main.taskExec",
+        "omp.main.toolGate",
+        "omp.main.ui",
+        "omp.main.urlRouter",
+        "omp.pluginStore",
+        "omp.sessionLog",
+        "operator"
       ]
     },
     {
@@ -921,23 +2328,87 @@
         "afkSolver",
         "antigravity",
         "checkout",
-        "fibery",
         "github",
         "llm",
         "omomp",
-        "omomp.agentDir",
+        "omomp.actualTerminal",
+        "omomp.agyState",
+        "omomp.antigravityBridge",
+        "omomp.ask",
         "omomp.configUpdater",
+        "omomp.delegationRecords",
         "omomp.evalLib",
-        "omomp.extensions",
-        "omomp.forkRecords",
         "omomp.leases",
+        "omomp.ompConfig",
+        "omomp.peers",
+        "omomp.poolRouter",
+        "omomp.poolState",
+        "omomp.proofKernel",
+        "omomp.remoteBuild",
         "omomp.sessionIndex",
+        "omomp.sessions",
         "omomp.sessionsEngine",
+        "omomp.subagentMore",
         "omomp.terminalLogs",
+        "omomp.thinkingTranslator",
+        "omomp.todo",
+        "omomp.updateState",
         "omomp.usageCache",
         "omp",
+        "omp.cli",
+        "omp.configDir",
+        "omp.evalKernels",
+        "omp.main",
+        "omp.pluginStore",
+        "omp.sessionLog",
+        "openbao",
         "remoteDocker",
         "tern"
+      ]
+    },
+    {
+      "id": "ompConfigView",
+      "of": "omomp.ompConfig",
+      "nodes": [
+        "checkout",
+        "omomp.configUpdater",
+        "omomp.ompConfig",
+        "omomp.ompConfig.inputPolish",
+        "omomp.ompConfig.omompMeta",
+        "omomp.ompConfig.operationGuards",
+        "omomp.ompConfig.promptRewrite",
+        "omomp.ompConfig.turnWatch",
+        "omomp.ompConfig.worktreeManager",
+        "omomp.updateState",
+        "omp",
+        "omp.configDir",
+        "omp.main.agentRegistry",
+        "omp.main.jobs",
+        "omp.main.judgment",
+        "omp.main.loader",
+        "omp.main.loop",
+        "omp.main.session",
+        "omp.main.settings",
+        "omp.main.toolGate",
+        "omp.main.ui",
+        "omp.main.urlRouter"
+      ]
+    },
+    {
+      "id": "ompView",
+      "of": "omp",
+      "nodes": [
+        "llm",
+        "omomp",
+        "omp",
+        "omp.cli",
+        "omp.configDir",
+        "omp.daemon",
+        "omp.evalKernels",
+        "omp.main",
+        "omp.pluginStore",
+        "omp.sessionLog",
+        "operator"
       ]
     }
   ]
