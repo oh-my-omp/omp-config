@@ -1,0 +1,206 @@
+-- LCF 值代数：轨迹快照、检查、规约、命题、定理、目标与对账结论的形状，以及每条推理规则得出什么结论、要什么前提。
+-- 精度停在“结论由哪条规则、在什么前提下得出”：命令参数、路径、会话文件、条目、裁判与 tree 只比较相等。
+module Lcf
+exports
+  types
+    TreeOid; struct Snapshot; struct Checker; struct Regressed; struct Prop; struct Thm; struct Goal;
+    struct Advance; struct RegressedCase; struct Reconciled
+  functions
+    checkThm : Checker * Snapshot -> Thm;
+    refuteThm : Checker * Snapshot -> Thm;
+    judgeThm : Prop * Oracle -> Thm;
+    conjThm : Thm * Thm -> Thm;
+    regressedHolds : RegressedCase -> bool;
+    regressedThm : RegressedCase -> Thm;
+    discharges : map Snapshot to Advance * Goal * Thm -> bool;
+    reconcileOf : Thm * TreeOid -> Reconciled;
+    law_conjCommutes : Thm * Thm -> bool;
+    law_mergeCommutes : Reconciled * Reconciled -> bool;
+    law_mergeInternalWins : Reconciled * Reconciled -> bool;
+    law_mergeKeepsAttestedOnly : Reconciled * Reconciled -> bool;
+    law_attestRaisedByInternal : Thm * TreeOid * Spec -> bool
+
+definitions
+
+types
+  SessionFile = token;
+  EntryId = token;
+  Arg = token;
+  RelPath = token;
+  EnvName = token;
+  EnvValue = token;
+  Claim = token;
+  Oracle = token;
+  TreeOid = token;
+
+  -- REQ-13 REQ-19：快照是某个会话文件里的一条条目，即 tool-call 轨迹上的一个位置，不是文件系统的状态。
+  Snapshot ::
+    session : SessionFile
+    entry : EntryId;
+
+  -- REQ-17：检查的身份只含调用方给出的命令参数、相对工作区根的目录与显式环境覆盖，PATH 等宿主环境不在其中。
+  Checker ::
+    argv : seq1 of Arg
+    relCwd : RelPath
+    envOverrides : map EnvName to EnvValue;
+
+  Passes :: checker : Checker;
+  Fails :: checker : Checker;
+  Meets :: claim : Claim;
+  -- 先红后绿：tests 是写测试的路径，prod 是写实现的路径，两者不相交。
+  Regressed ::
+    checker : Checker
+    tests : set1 of RelPath
+    prod : set1 of RelPath
+  inv r == r.tests inter r.prod = {};
+
+  -- REQ-11 REQ-14：规约原子是检查通过、检查失败、文字主张与先红后绿四种。
+  Atom = Passes | Fails | Meets | Regressed;
+
+  -- REQ-11：规约是原子的合取，Spec :/\ Spec 即两边原子集合的并。
+  Spec = set1 of Atom;
+
+  -- REQ-11 REQ-13：命题说的是一个轨迹快照满足一条规约，主语是快照而不是工作区。
+  Prop ::
+    subject : Snapshot
+    spec : Spec;
+
+  -- REQ-11 REQ-18：定理只有结论与它依赖的裁判两项；含文字主张的结论一定依赖裁判。
+  Thm ::
+    concl : Prop
+    oracles : set of Oracle
+  inv t == (exists a in set t.concl.spec & is_Meets(a)) => t.oracles <> {};
+
+  -- REQ-9 REQ-11：目标是从一个快照出发，找到满足规约的快照。
+  Goal ::
+    start : Snapshot
+    spec : Spec;
+
+  -- 一次推进：得到的快照从哪个快照出发，期间轨迹记录写了哪些路径。
+  Advance ::
+    origin : Snapshot
+    wrote : set of RelPath;
+
+  RegressedCase ::
+    claim : Regressed
+    start : Snapshot
+    red : Thm
+    green : Thm
+    log : map Snapshot to Advance;
+
+  -- REQ-13 REQ-18：对账结论说一棵 tree 满足一条规约；attested 是其中只靠外部通知成立的原子。
+  Reconciled ::
+    tree : TreeOid
+    spec : Spec
+    attested : set of Atom
+    oracles : set of Oracle
+  inv r == r.attested subset r.spec
+
+functions
+
+  -- REQ-11：check 只得出“该快照上这条检查通过”，不依赖任何裁判。
+  checkThm : Checker * Snapshot -> Thm
+  checkThm(c, s) ==
+    mk_Thm(mk_Prop(s, {mk_Passes(c)}), {});
+
+  -- REQ-14：先红后绿里的“红”：该快照上这条检查失败，不依赖任何裁判。
+  refuteThm : Checker * Snapshot -> Thm
+  refuteThm(c, s) ==
+    mk_Thm(mk_Prop(s, {mk_Fails(c)}), {});
+
+  -- REQ-11：judge 可以得出任意规约，但结论记下这次裁判。
+  judgeThm : Prop * Oracle -> Thm
+  judgeThm(p, o) ==
+    mk_Thm(p, {o});
+
+  -- REQ-11：两条定理的主语快照相同才能合取，合取后依赖两边的全部裁判。
+  conjThm : Thm * Thm -> Thm
+  conjThm(a, b) ==
+    mk_Thm(mk_Prop(a.concl.subject, a.concl.spec union b.concl.spec), a.oracles union b.oracles)
+  pre a.concl.subject = b.concl.subject;
+
+  -- 快照 dst 是否由 src 经零次或多次推进得到。
+  descends : map Snapshot to Advance * Snapshot * Snapshot -> bool
+  descends(log, src, dst) ==
+    if dst = src then true
+    else if dst in set dom log then descends({dst} <-: log, src, log(dst).origin)
+    else false
+  measure card dom log;
+
+  -- 从 src 推进到 dst 的路上，轨迹记录写过的全部路径。
+  writesBetween : map Snapshot to Advance * Snapshot * Snapshot -> set of RelPath
+  writesBetween(log, src, dst) ==
+    if dst = src then {}
+    else log(dst).wrote union writesBetween({dst} <-: log, src, log(dst).origin)
+  pre descends(log, src, dst)
+  measure card dom log;
+
+  -- REQ-14：先红后绿成立，当且仅当红与绿都是不依赖裁判的检查结论，红由起点推进而来且只写了测试路径，绿由红推进而来且只写了实现路径。
+  regressedHolds : RegressedCase -> bool
+  regressedHolds(k) ==
+    let c = k.claim.checker,
+        sr = k.red.concl.subject,
+        sg = k.green.concl.subject
+    in
+      if k.red = refuteThm(c, sr) and k.green = checkThm(c, sg) and sr <> sg
+         and descends(k.log, k.start, sr) and descends(k.log, sr, sg)
+      then
+        let wt = writesBetween(k.log, k.start, sr),
+            wp = writesBetween(k.log, sr, sg)
+        in wt <> {} and wt subset k.claim.tests and wp <> {} and wp subset k.claim.prod
+      else false;
+
+  regressedThm : RegressedCase -> Thm
+  regressedThm(k) ==
+    mk_Thm(mk_Prop(k.green.concl.subject, {k.claim}), {})
+  pre regressedHolds(k);
+
+  -- REQ-9 REQ-11：定理了结目标，当且仅当它的规约覆盖目标的规约，且它的主语快照由目标的起点推进而来。
+  discharges : map Snapshot to Advance * Goal * Thm -> bool
+  discharges(log, g, t) ==
+    g.spec subset t.concl.spec and descends(log, g.start, t.concl.subject);
+
+  -- REQ-13：系统内定理与一棵 tree 对上后，得出“这棵 tree 满足这条规约”，裁判依赖原样保留，没有原子只靠外部通知。
+  reconcileOf : Thm * TreeOid -> Reconciled
+  reconcileOf(t, tree) ==
+    mk_Reconciled(tree, t.concl.spec, {}, t.oracles);
+
+  -- REQ-13 REQ-18：只来自外部通知的结论，全部原子都只靠外部通知成立。
+  attestOf : TreeOid * Spec -> Reconciled
+  attestOf(tree, sp) ==
+    mk_Reconciled(tree, sp, sp, {});
+
+  -- REQ-13 REQ-18：同一棵 tree 上的两个对账结论取合取；一个原子只要有一侧由系统内得出，就不再算只靠外部通知。
+  mergeOf : Reconciled * Reconciled -> Reconciled
+  mergeOf(a, b) ==
+    let sp = a.spec union b.spec,
+        internal : set of Atom = (a.spec \ a.attested) union (b.spec \ b.attested)
+    in mk_Reconciled(a.tree, sp, sp \ internal, a.oracles union b.oracles)
+  pre a.tree = b.tree;
+
+  law_conjCommutes : Thm * Thm -> bool
+  law_conjCommutes(a, b) ==
+    a.concl.subject = b.concl.subject => conjThm(a, b) = conjThm(b, a)
+  post RESULT;
+
+  law_mergeCommutes : Reconciled * Reconciled -> bool
+  law_mergeCommutes(a, b) ==
+    a.tree = b.tree => mergeOf(a, b) = mergeOf(b, a)
+  post RESULT;
+
+  law_mergeInternalWins : Reconciled * Reconciled -> bool
+  law_mergeInternalWins(a, b) ==
+    a.tree = b.tree => (a.spec \ a.attested) inter mergeOf(a, b).attested = {}
+  post RESULT;
+
+  law_mergeKeepsAttestedOnly : Reconciled * Reconciled -> bool
+  law_mergeKeepsAttestedOnly(a, b) ==
+    a.tree = b.tree => (a.attested \ (b.spec \ b.attested)) subset mergeOf(a, b).attested
+  post RESULT;
+
+  law_attestRaisedByInternal : Thm * TreeOid * Spec -> bool
+  law_attestRaisedByInternal(t, tree, sp) ==
+    mergeOf(reconcileOf(t, tree), attestOf(tree, sp)).attested = sp \ t.concl.spec
+  post RESULT
+
+end Lcf

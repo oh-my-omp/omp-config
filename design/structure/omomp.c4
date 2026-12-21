@@ -31,6 +31,7 @@ model {
       }
 
       proofKernel = component '证明内核' {
+        #contract
         description '派发推进子代理，只按推理规则签发结果满足规约的证明，并把证明写进会话记录'
         metadata {
           group '编排类插件'

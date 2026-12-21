@@ -229,10 +229,14 @@
       "kind": "component",
       "parent": "omomp.extensions",
       "children": [],
-      "tags": [],
+      "tags": [
+        "contract"
+      ],
       "group": "编排类插件",
       "business": false,
-      "contract": null
+      "contract": {
+        "module": "omomp_extensions_proofKernel"
+      }
     },
     {
       "fqn": "omomp.extensions.remoteBuild",

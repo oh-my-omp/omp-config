@@ -1,0 +1,148 @@
+-- 证明内核：持有已签发的定理、推进得到的快照与打开的目标，只按 Lcf 的推理规则签发定理。
+-- 精度停在“调用方只拿得到内核签发的定理句柄，没有任何端口接收调用方构造的定理”：推进的调度、目标范围的生命周期与崩溃恢复不在此写。
+module omomp_extensions_proofKernel
+imports
+  from Lcf
+    types
+      Snapshot; Checker; Regressed; Prop; Thm; Goal; Advance; RegressedCase; TreeOid; Reconciled
+    functions
+      checkThm; refuteThm; judgeThm; conjThm; regressedHolds; regressedThm; discharges; reconcileOf
+exports
+  types
+    ThmId; ScopeId; Prompt; Answer; struct WorkspaceRead; struct Caps
+  operations
+    openGoal : Lcf`Goal ==> ScopeId;
+    act : Prompt * Lcf`Snapshot ==> Lcf`Snapshot | <ActFailed>;
+    eval : Prompt * Caps ==> Answer;
+    check : Lcf`Checker * Lcf`Snapshot ==> ThmId | <CheckFailed>;
+    refute : Lcf`Checker * Lcf`Snapshot ==> ThmId | <CheckPassed>;
+    judge : Lcf`Prop ==> ThmId | <Unjudged>;
+    conj : ThmId * ThmId ==> ThmId;
+    regressed : Lcf`Regressed * Lcf`Snapshot * ThmId * ThmId ==> ThmId;
+    closeGoal : ScopeId * ThmId ==> <Closed> | <NotDischarged>;
+    reconcile : ThmId ==> Lcf`Reconciled | <TreeMoved>
+
+definitions
+
+types
+  ThmId = token;
+  ScopeId = token;
+  Prompt = token;
+  Answer = token;
+  -- 只读工具在该快照所属会话的工作区里运行。
+  WorkspaceRead :: at : Lcf`Snapshot;
+  -- 给我结果时允许用的工具：不用工具，或只读某个快照的工作区。
+  Caps = <NoTools> | WorkspaceRead
+
+-- REQ-11：内核持有的事实：已签发的定理、推进得到的每个快照从哪里出发写了什么、写下每个快照条目时工作区的 tree、打开的目标。
+state Kernel of
+  theorems : map ThmId to Lcf`Thm -- 已签发的定理
+  advances : map Lcf`Snapshot to Lcf`Advance -- 推进记录
+  trees : map Lcf`Snapshot to Lcf`TreeOid -- 快照条目记下的 tree
+  goals : map ScopeId to Lcf`Goal -- 打开的目标
+inv mk_Kernel(th, adv, tr, gl) ==
+  dom adv subset dom tr
+  and (forall a in set rng adv & a.origin in set dom tr)
+  and (forall t in set rng th & t.concl.subject in set dom tr)
+  and (forall g in set rng gl & g.start in set dom tr)
+init s == s = mk_Kernel({|->}, {|->}, {|->}, {|->})
+end
+
+operations
+
+  -- 打开目标：记下起点快照条目当时的 tree，已记下的不改。
+  openGoal(g : Lcf`Goal) r : ScopeId
+  ext wr goals, trees
+  post r not in set dom goals~
+       and goals = goals~ munion {r |-> g}
+       and g.start in set dom trees
+       and {g.start} <-: trees = {g.start} <-: trees~
+       and (g.start in set dom trees~ => trees(g.start) = trees~(g.start));
+
+  -- REQ-8 REQ-11 REQ-21：去这么做：从一个已知快照推进，得到一个新快照或失败；新快照记下出发点、写过的路径与 tree。
+  act(p : Prompt, s : Lcf`Snapshot) r : Lcf`Snapshot | <ActFailed>
+  ext wr advances, trees
+  pre s in set dom trees
+  post (r = <ActFailed> and advances = advances~ and trees = trees~)
+       or (r <> <ActFailed>
+           and r not in set dom trees~
+           and dom advances = dom advances~ union {r}
+           and {r} <-: advances = advances~
+           and advances(r).origin = s
+           and dom trees = dom trees~ union {r}
+           and {r} <-: trees = trees~);
+
+  -- REQ-8 REQ-15 REQ-21：给我结果：一个求值原语带工具能力参数，返回的答案不是快照也不是定理，不改内核的任何事实。
+  eval(p : Prompt, caps : Caps) r : Answer
+  ext rd trees
+  pre is_WorkspaceRead(caps) => caps.at in set dom trees
+  post true;
+
+  -- REQ-11：check 在已知快照上执行检查，通过才签发“该快照上这条检查通过”的定理。
+  check(c : Lcf`Checker, s : Lcf`Snapshot) r : ThmId | <CheckFailed>
+  ext rd trees
+      wr theorems
+  pre s in set dom trees
+  post (r = <CheckFailed> and theorems = theorems~)
+       or (r <> <CheckFailed>
+           and r not in set dom theorems~
+           and theorems = theorems~ munion {r |-> Lcf`checkThm(c, s)});
+
+  -- REQ-14：refute 在已知快照上执行检查，失败才签发“该快照上这条检查失败”的定理。
+  refute(c : Lcf`Checker, s : Lcf`Snapshot) r : ThmId | <CheckPassed>
+  ext rd trees
+      wr theorems
+  pre s in set dom trees
+  post (r = <CheckPassed> and theorems = theorems~)
+       or (r <> <CheckPassed>
+           and r not in set dom theorems~
+           and theorems = theorems~ munion {r |-> Lcf`refuteThm(c, s)});
+
+  -- REQ-11：judge 由内核自己执行的裁判认定命题，签发的定理记下这次裁判。
+  judge(p : Lcf`Prop) r : ThmId | <Unjudged>
+  ext rd trees
+      wr theorems
+  pre p.subject in set dom trees
+  post (r = <Unjudged> and theorems = theorems~)
+       or (r <> <Unjudged>
+           and r not in set dom theorems~
+           and dom theorems = dom theorems~ union {r}
+           and {r} <-: theorems = theorems~
+           and exists o in set theorems(r).oracles & theorems(r) = Lcf`judgeThm(p, o));
+
+  -- REQ-11：合取两条已签发、主语快照相同的定理。
+  conj(a : ThmId, b : ThmId) r : ThmId
+  ext wr theorems
+  pre a in set dom theorems
+      and b in set dom theorems
+      and theorems(a).concl.subject = theorems(b).concl.subject
+  post r not in set dom theorems~
+       and theorems = theorems~ munion {r |-> Lcf`conjThm(theorems~(a), theorems~(b))};
+
+  -- REQ-14：用两条已签发的定理与内核自己的推进记录，签发先红后绿。
+  regressed(claim : Lcf`Regressed, start : Lcf`Snapshot, red : ThmId, green : ThmId) r : ThmId
+  ext rd advances
+      wr theorems
+  pre red in set dom theorems
+      and green in set dom theorems
+      and Lcf`regressedHolds(mk_Lcf`RegressedCase(claim, start, theorems(red), theorems(green), advances))
+  post r not in set dom theorems~
+       and theorems = theorems~ munion
+         {r |-> Lcf`regressedThm(mk_Lcf`RegressedCase(claim, start, theorems~(red), theorems~(green), advances))};
+
+  -- REQ-9 REQ-11：用一条已签发的定理了结打开的目标；了结不了时目标保持打开。
+  closeGoal(sc : ScopeId, t : ThmId) r : <Closed> | <NotDischarged>
+  ext rd theorems, advances
+      wr goals
+  pre sc in set dom goals and t in set dom theorems
+  post (Lcf`discharges(advances, goals~(sc), theorems(t)) and r = <Closed> and goals = {sc} <-: goals~)
+       or (not Lcf`discharges(advances, goals~(sc), theorems(t)) and r = <NotDischarged> and goals = goals~);
+
+  -- REQ-13：内核观测定理主语快照所属会话的工作区，tree 与该快照条目记下的一致才得出对账结论，否则报工作区已变。
+  reconcile(t : ThmId) r : Lcf`Reconciled | <TreeMoved>
+  ext rd theorems, trees
+  pre t in set dom theorems
+  post r = <TreeMoved>
+       or r = Lcf`reconcileOf(theorems(t), trees(theorems(t).concl.subject))
+
+end omomp_extensions_proofKernel
