@@ -14,10 +14,7 @@ exports
     regressedThm : RegressedCase -> Thm;
     discharges : map Snapshot to Advance * Goal * Thm -> bool;
     reconcileOf : Thm * TreeOid -> Reconciled;
-    law_mergeCommutes : Reconciled * Reconciled -> bool;
-    law_mergeInternalWins : Reconciled * Reconciled -> bool;
-    law_mergeKeepsAttestedOnly : Reconciled * Reconciled -> bool;
-    law_attestRaisedByInternal : Thm * TreeOid * Spec -> bool
+    mergeOf : Reconciled * Reconciled -> Reconciled
 
 definitions
 
@@ -88,13 +85,11 @@ types
     green : Thm
     log : map Snapshot to Advance;
 
-  -- REQ-13 REQ-18：对账结论说一棵 tree 满足一条规约；attested 是其中只靠外部通知成立的原子。
+  -- REQ-13 REQ-18：对账结论说一棵 tree 满足一条规约，并保留它依赖的裁判；对上 tree 本身就是证明等级的提升。
   Reconciled ::
     tree : TreeOid
     spec : Spec
-    attested : set of Atom
     oracles : set of Oracle
-  inv r == r.attested subset r.spec
 
 functions
 
@@ -135,7 +130,7 @@ functions
   pre descends(log, src, dst)
   measure card dom log;
 
-  -- REQ-14：先红后绿成立，当且仅当红与绿都是不依赖裁判的检查结论，红由起点推进而来且只写了测试路径，绿由红推进而来且只写了实现路径。
+  -- REQ-14：先红后绿成立，当且仅当红与绿都是不依赖裁判的检查结论，红由起点经至少一次推进得到且这期间只写了测试路径，绿由红经至少一次推进得到且这期间只写了实现路径；起点上本来就失败的检查不算。
   regressedHolds : RegressedCase -> bool
   regressedHolds(k) ==
     let c = k.claim.checker,
@@ -161,46 +156,15 @@ functions
   discharges(log, g, t) ==
     g.spec subset t.concl.spec and descends(log, g.start, t.concl.subject);
 
-  -- REQ-13：系统内定理与一棵 tree 对上后，得出“这棵 tree 满足这条规约”，裁判依赖原样保留，没有原子只靠外部通知。
+  -- REQ-13：系统内定理与它实际运行时的 tree 对上，得出“这棵 tree 满足这条规约”，裁判依赖原样保留。
   reconcileOf : Thm * TreeOid -> Reconciled
   reconcileOf(t, tree) ==
-    mk_Reconciled(tree, t.concl.spec, {}, t.oracles);
+    mk_Reconciled(tree, t.concl.spec, t.oracles);
 
-  -- REQ-13 REQ-18：只来自外部通知的结论，全部原子都只靠外部通知成立。
-  attestOf : TreeOid * Spec -> Reconciled
-  attestOf(tree, sp) ==
-    mk_Reconciled(tree, sp, sp, {});
-
-  -- REQ-13 REQ-18：同一棵 tree 上的两个对账结论取合取；一个原子只要有一侧由系统内得出，就不再算只靠外部通知。
+  -- REQ-13：同一棵 tree 上的两个对账结论取合取，裁判依赖取并。
   mergeOf : Reconciled * Reconciled -> Reconciled
   mergeOf(a, b) ==
-    let sp = a.spec union b.spec,
-        internal : set of Atom = (a.spec \ a.attested) union (b.spec \ b.attested)
-    in mk_Reconciled(a.tree, sp, sp \ internal, a.oracles union b.oracles)
-  pre a.tree = b.tree;
-
-  -- 同一棵 tree 上的两个对账结论，先后合并结果相同。
-  law_mergeCommutes : Reconciled * Reconciled -> bool
-  law_mergeCommutes(a, b) ==
-    a.tree = b.tree => mergeOf(a, b) = mergeOf(b, a)
-  post RESULT;
-
-  -- 一侧由系统内得出的原子，合并后不算只靠外部通知。
-  law_mergeInternalWins : Reconciled * Reconciled -> bool
-  law_mergeInternalWins(a, b) ==
-    a.tree = b.tree => (a.spec \ a.attested) inter mergeOf(a, b).attested = {}
-  post RESULT;
-
-  -- 另一侧没有在系统内得出它时，只靠外部通知的原子合并后仍只靠外部通知。
-  law_mergeKeepsAttestedOnly : Reconciled * Reconciled -> bool
-  law_mergeKeepsAttestedOnly(a, b) ==
-    a.tree = b.tree => (a.attested \ (b.spec \ b.attested)) subset mergeOf(a, b).attested
-  post RESULT;
-
-  -- REQ-13：系统内定理的对账结论外挂一条外部通知，只有系统内没得出的原子仍只靠外部通知。
-  law_attestRaisedByInternal : Thm * TreeOid * Spec -> bool
-  law_attestRaisedByInternal(t, tree, sp) ==
-    mergeOf(reconcileOf(t, tree), attestOf(tree, sp)).attested = sp \ t.concl.spec
-  post RESULT
+    mk_Reconciled(a.tree, a.spec union b.spec, a.oracles union b.oracles)
+  pre a.tree = b.tree
 
 end Lcf

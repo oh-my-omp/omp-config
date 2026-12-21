@@ -13,25 +13,35 @@
       "title": "打开的目标",
       "summary": "已打开、还没了结的目标。"
     },
+    "field:known": {
+      "version": "sha256:7cfab8281c98e789",
+      "title": "已知快照",
+      "summary": "目标起点与推进得到的快照；只有已知快照能被推进、检查或裁判。"
+    },
+    "field:ranOn": {
+      "version": "sha256:130b4accdcaca173",
+      "title": "实际运行的 tree",
+      "summary": "每条定理签发时，检查命令或裁判实际看到的工作区 tree。"
+    },
+    "field:reconciled": {
+      "version": "sha256:c2094eea4c526a6d",
+      "title": "对账结论",
+      "summary": "内核得出的对账结论，只由对账与合并端口写入。"
+    },
     "field:theorems": {
       "version": "sha256:f1a21a2bda1a2350",
       "title": "已签发的定理",
       "summary": "只由签发端口写入，每条都是某条推理规则的结论。"
     },
-    "field:trees": {
-      "version": "sha256:bc2ad024451890c9",
-      "title": "快照的 tree",
-      "summary": "写下快照条目时该会话工作区的 tree，供对账使用。"
-    },
     "inv:state": {
-      "version": "sha256:2d14eeb8e166d941",
-      "title": "定理与目标都落在已知快照上",
-      "summary": "推进得到的快照、它的出发点、定理的主语与目标的起点都记有 tree。"
+      "version": "sha256:dc73cefe9d11371a",
+      "title": "定理都有运行的 tree，并落在已知快照上",
+      "summary": "每条定理都记有实际运行的 tree；推进得到的快照、它的出发点、定理的主语与目标的起点都是已知快照。"
     },
     "module": {
-      "version": "sha256:4be53334a67e8f48",
+      "version": "sha256:21e4a0b9474acae0",
       "title": "证明内核",
-      "summary": "唯一签发定理的一方：调用方只拿得到内核签发的定理句柄，没有任何端口接收调用方构造的定理。REQ-11",
+      "summary": "唯一签发定理的一方：调用方只拿得到内核签发的句柄，没有任何端口接收调用方构造的定理或对账结论。REQ-11",
       "description": "内核跑在 omp 的扩展进程里，eval 里的编排代码、子代理与模型都只是它的不可信客户端。三种魔法函数在端口上分开：act 去这么做、返回快照；eval 给我结果、返回答案；check、refute、judge、conj、regressed 签发定理，closeGoal 用定理了结目标（REQ-8、REQ-21）。答案与快照都不能被当作定理。\n\n主 agent 不经内核调度：目标从主会话的快照出发，推进只在内核派发的子代理会话里发生；其他插件不调用内核，只读取内核写进会话记录的定理（REQ-5）。推进的调度、目标的生命周期与崩溃恢复不在这份契约里。",
       "concern": [
         "模型或编排代码自报一条“检查通过”就被当作证明",
@@ -40,14 +50,14 @@
       ]
     },
     "op:act": {
-      "version": "sha256:386b66f04aebd749",
+      "version": "sha256:b7b0a5384bf86997",
       "title": "去这么做",
-      "summary": "从一个已知快照推进，得到新快照或失败；新快照记下出发点、写过的路径与 tree。REQ-8 REQ-11 REQ-21"
+      "summary": "从一个已知快照推进，得到新快照或失败；新快照记下出发点与写过的路径。REQ-8 REQ-11 REQ-21"
     },
     "op:check": {
-      "version": "sha256:3168af25858e91e8",
+      "version": "sha256:933086be1128ca2a",
       "title": "检查",
-      "summary": "命令通过才签发“该快照上这条检查通过”，这条定理不依赖裁判。REQ-11"
+      "summary": "命令通过才签发“该快照上这条检查通过”，并记下命令实际看到的 tree；这条定理不依赖裁判。REQ-11"
     },
     "op:closeGoal": {
       "version": "sha256:8d8080a5024941b5",
@@ -55,44 +65,49 @@
       "summary": "定理覆盖目标规约且由起点推进而来才了结，否则目标保持打开。REQ-9 REQ-11"
     },
     "op:conj": {
-      "version": "sha256:08ddc2664d940237",
+      "version": "sha256:bf83fb61ac27787c",
       "title": "合取",
-      "summary": "两条已签发、主语快照相同的定理合成一条。REQ-11"
+      "summary": "两条已签发、主语快照相同且实际跑在同一棵 tree 上的定理合成一条。REQ-11"
     },
     "op:eval": {
-      "version": "sha256:30a03a9dddda8e51",
+      "version": "sha256:f80dc25fa8b127bc",
       "title": "给我结果",
       "summary": "一个求值原语带能力参数，返回答案，不改内核的任何事实。REQ-8 REQ-15 REQ-21"
     },
     "op:judge": {
-      "version": "sha256:212206ec5cc82a50",
+      "version": "sha256:be0c7889116bc3e8",
       "title": "裁判",
-      "summary": "内核自己执行的裁判认定命题，签发的定理记下这次裁判。REQ-11"
+      "summary": "内核自己执行的裁判认定命题，签发的定理记下这次裁判与裁判实际看到的 tree。REQ-11"
+    },
+    "op:mergeRec": {
+      "version": "sha256:1ba0ab9f92b0bcd3",
+      "title": "合并对账结论",
+      "summary": "合并同一棵 tree 上的两个对账结论。REQ-13"
     },
     "op:openGoal": {
-      "version": "sha256:dfcc1790777cd68c",
+      "version": "sha256:b51aa21b0daaf19a",
       "title": "打开目标",
-      "summary": "记下起点快照当时的 tree，已记下的不改。"
+      "summary": "打开目标，起点快照成为已知快照。REQ-9"
     },
     "op:reconcile": {
-      "version": "sha256:9b43b280a45359b1",
+      "version": "sha256:e54ed4d9d4383cde",
       "title": "对账",
-      "summary": "内核观测工作区，tree 与快照条目记下的一致才给出对账结论，否则报工作区已变。REQ-13"
+      "summary": "把定理对到它签发时实际看到的 tree 上，得出“这棵 tree 满足这条规约”。REQ-13"
     },
     "op:refute": {
-      "version": "sha256:7fd7e495d8ee44bf",
+      "version": "sha256:8bd672d88683cee2",
       "title": "反证",
-      "summary": "命令失败才签发“该快照上这条检查失败”，用作先红后绿的红。REQ-14"
+      "summary": "命令失败才签发“该快照上这条检查失败”，并记下命令实际看到的 tree，用作先红后绿的红。REQ-14"
     },
     "op:regressed": {
-      "version": "sha256:424bf20e9e5f17b5",
+      "version": "sha256:5e6b3a5396b74776",
       "title": "签发先红后绿",
-      "summary": "用两条已签发的检查定理与内核自己的推进记录签发。REQ-14"
+      "summary": "以打开目标的起点为起点，用两条已签发的检查定理与内核自己的推进记录签发；调用方不能另报起点。REQ-14"
     },
     "state:Kernel": {
-      "version": "sha256:a7ff2192532a77af",
+      "version": "sha256:c9e673c57584c9fa",
       "title": "内核持有的事实",
-      "summary": "已签发的定理、推进记录、快照条目记下的 tree 与打开的目标。REQ-11"
+      "summary": "已签发的定理与它实际运行时的 tree、推进记录、已知快照、打开的目标与对账结论。REQ-11 REQ-13"
     },
     "type:Answer": {
       "version": "sha256:5289d5e0e8aa9230",
@@ -108,6 +123,11 @@
       "version": "sha256:6509929a4a870fb6",
       "title": "提示",
       "summary": "交给子代理或模型的意图，内容不在契约里展开。"
+    },
+    "type:RecId": {
+      "version": "sha256:565f5695027347fd",
+      "title": "对账结论句柄",
+      "summary": "内核得出对账结论时给出的句柄；调用方不能交出一条对账结论。"
     },
     "type:ScopeId": {
       "version": "sha256:140b8616067ab6df",
