@@ -21,3 +21,61 @@
 - REQ-7 跟随agent生命周期，任何终端只要agent死亡直接销毁。禁止继续运行。这个问题和worktree毫无关系。这体现remote build建模有很大问题。先写进ssot后续再改
   - 「跟随agent生命周期，任何终端只要agent死亡直接销毁。禁止继续运行」：结构
   - 「这体现remote build建模有很大问题」：尚未形式化
+- REQ-8 我今天突然想通了这个插件的subagent编排，你必须读所有和workflow有关的代码。以及prompt。agent的正确理解应该是魔法函数。他的核心是我想
+  要这样的结果，你给我这样的结果，这样的魔法函数，或者是我想要你这么做，所以你去这么做。flow的核心是把普通的函数调用和agent混在一起并在repl里运行，不需要预知未来。魔法函数的意思就是让agent本身尽可能贴近函数。所以flow的重点是造zip这种类似的编排符。而repl需要支持完全的background运行。subagentng本来就是加载到eval的repl
+  - 「你给我这样的结果，这样的魔法函数，或者是我想要你这么做，所以你去这么做」：尚未形式化
+  - 「flow的核心是把普通的函数调用和agent混在一起并在repl里运行，不需要预知未来」：结构
+  - 「所以flow的重点是造zip这种类似的编排符」：代码
+  - 「而repl需要支持完全的background运行」：代码
+  - 「subagentng本来就是加载到eval的repl」：结构
+- REQ-9 而编排本身不需要预知未来不代表不定义后续
+  - 全部：尚未形式化
+- REQ-10 不管eval前台阻塞等待，那完全无所谓。这个概念上和program synthesis、type-directed synthesis、typed holes、proof search比较有关但是又不一样
+  - 全部：代码
+- REQ-11 我想了一下，最简单的模式应该是
+  data Spec = Passes Checker | Meets Text | Spec :/\ Spec
+  data Prop = Satisfies Snapshot Spec
+  data Thm                       -- 抽象类型，无 Schema 实例
+  concl   :: Thm -> Prop         -- 这条定理证明了什么
+  oracles :: Thm -> [Oracle]     -- 依赖了哪些 judge、第几次尝试
+  act   :: MonadAct m  => Prompt -> Snapshot -> m Snapshot
+  check :: MonadRun m  => Checker -> Snapshot -> m Thm   -- ⊢ Satisfies h (Passes c)
+  judge :: MonadEval m => Spec -> Snapshot -> m Thm      -- ⊢ Satisfies h s，带 oracle
+  conj  :: MonadFail m => Thm -> Thm -> m Thm            -- 快照相同才能合并
+  data Goal = Goal Snapshot Spec   -- 从该快照出发，找到满足 Spec 的快照
+  type Tactic m = Goal -> m ([Goal], [Thm] -> m Thm)
+  prove :: MonadFail m => Goal -> Tactic m -> m Thm      -- 核对 concl 与 Goal 的 Spec
+  这非常LCF，而这里有一个非常巧妙的巧合，实际上snapshot是运行时的副作用，捕获他等于捕获现场，而这是只有harness才能做到的事情
+  - 「data Spec = Passes Checker | Meets Text | Spec :/\ Spec」：尚未形式化
+  - 「data Prop = Satisfies Snapshot Spec」：尚未形式化
+  - 「data Thm                       -- 抽象类型，无 Schema 实例」：尚未形式化
+  - 「oracles :: Thm -> [Oracle]     -- 依赖了哪些 judge、第几次尝试」：尚未形式化
+  - 「act   :: MonadAct m  => Prompt -> Snapshot -> m Snapshot」：尚未形式化
+  - 「check :: MonadRun m  => Checker -> Snapshot -> m Thm   -- ⊢ Satisfies h (Passes c)」：尚未形式化
+  - 「judge :: MonadEval m => Spec -> Snapshot -> m Thm      -- ⊢ Satisfies h s，带 oracle」：尚未形式化
+  - 「conj  :: MonadFail m => Thm -> Thm -> m Thm            -- 快照相同才能合并」：尚未形式化
+  - 「data Goal = Goal Snapshot Spec   -- 从该快照出发，找到满足 Spec 的快照」：尚未形式化
+  - 「prove :: MonadFail m => Goal -> Tactic m -> m Thm      -- 核对 concl 与 Goal 的 Spec」：尚未形式化
+  - 「snapshot是运行时的副作用，捕获他等于捕获现场，而这是只有harness才能做到的事情」：结构
+- REQ-12 开swarm去调查omp的其他插件，实际上我现在想通这一点以后，我突然发现我在omp里写的很多插件都是在东拼西凑这套东西
+  - 「我突然发现我在omp里写的很多插件都是在东拼西凑这套东西」：结构
+- REQ-13 snapshot你的理解有很大的问题。绝大多数人类，以及ai，都会把snapshot看作fs的快照，实际上这是一个非常错误的理解，snapshot实际上是tool call的快照，由谁接触fs乃至os，那都是tool call实现的，我反问你一个问题，影响llm推理的是context，context我爱咋写咋写，现在我在context里填充文件A被修改了，本机没被修改，这影响LLM认为文件A被修改了吗？不影响。而thm是哪个范围内的证明？thm证明的是ai的范围，不是现实世界，harness无法捕获整个现实世界，他只有自身圈地自萌的一小部分，tool call返回了A改了，实际A被其他人动了，harness既不能，也没办法捕获A的快照和A的值一致，thm可以对证明分级，系统内和系统外，系统外靠外挂另一个对账thm merge来拔高证明等级。
+  - 「snapshot实际上是tool call的快照」：尚未形式化
+  - 「thm证明的是ai的范围，不是现实世界」：尚未形式化
+  - 「thm可以对证明分级，系统内和系统外，系统外靠外挂另一个对账thm merge来拔高证明等级」：尚未形式化
+- REQ-14 Spec 原子：加入 Regressed
+  - 全部：尚未形式化
+- REQ-15 求值原语：一个原语加能力参数
+  - 全部：尚未形式化
+- REQ-16 goal 范围的生命周期：跨 cell 交互推进
+  - 全部：代码
+- REQ-17 环境指纹：3，且不强制要求PATH采集，这不应该纳入观察范围，为什么要选一个很容易变化的值来做观察目标？这在没必要的时候是纯粹的噪音
+  - 「不强制要求PATH采集，这不应该纳入观察范围」：尚未形式化
+- REQ-18 Goal/Thm 复杂度：保持极简加外层包装
+  - 全部：尚未形式化
+- REQ-19 Snapshot 锚点：会话条目即快照
+  - 全部：尚未形式化
+- REQ-20 与现有 flow 的关系：替代 define
+  - 全部：代码
+- REQ-21 给我结果 / 去这么做 / 证明它：类型层区分
+  - 全部：尚未形式化
