@@ -34,7 +34,7 @@ types
   -- 给我结果时允许用的工具：不用工具，或只读某个快照的工作区。
   Caps = <NoTools> | WorkspaceRead
 
--- REQ-11：内核持有的事实：已签发的定理、推进得到的每个快照从哪里出发写了什么、写下每个快照条目时工作区的 tree、打开的目标。
+-- REQ-11 REQ-13：内核持有的事实：已签发的定理、推进得到的每个快照从哪里出发写了什么、写下每个快照条目时工作区的 tree、打开的目标。
 state Kernel of
   theorems : map ThmId to Lcf`Thm -- 已签发的定理
   advances : map Lcf`Snapshot to Lcf`Advance -- 推进记录
@@ -50,7 +50,7 @@ end
 
 operations
 
-  -- 打开目标：记下起点快照条目当时的 tree，已记下的不改。
+  -- REQ-9：打开目标：记下起点快照条目当时的 tree，已记下的不改。
   openGoal(g : Lcf`Goal) r : ScopeId
   ext wr goals, trees
   post r not in set dom goals~
@@ -78,7 +78,7 @@ operations
   pre is_WorkspaceRead(caps) => caps.at in set dom trees
   post true;
 
-  -- REQ-11：check 在已知快照上执行检查，通过才签发“该快照上这条检查通过”的定理。
+  -- REQ-11 REQ-21：check 在已知快照上执行检查，通过才签发“该快照上这条检查通过”的定理。
   check(c : Lcf`Checker, s : Lcf`Snapshot) r : ThmId | <CheckFailed>
   ext rd trees
       wr theorems
@@ -98,7 +98,7 @@ operations
            and r not in set dom theorems~
            and theorems = theorems~ munion {r |-> Lcf`refuteThm(c, s)});
 
-  -- REQ-11：judge 由内核自己执行的裁判认定命题，签发的定理记下这次裁判。
+  -- REQ-11 REQ-21：judge 由内核自己执行的裁判认定命题，签发的定理记下这次裁判。
   judge(p : Lcf`Prop) r : ThmId | <Unjudged>
   ext rd trees
       wr theorems
@@ -130,7 +130,7 @@ operations
        and theorems = theorems~ munion
          {r |-> Lcf`regressedThm(mk_Lcf`RegressedCase(claim, start, theorems~(red), theorems~(green), advances))};
 
-  -- REQ-9 REQ-11：用一条已签发的定理了结打开的目标；了结不了时目标保持打开。
+  -- REQ-9 REQ-11 REQ-21：用一条已签发的定理了结打开的目标；了结不了时目标保持打开。
   closeGoal(sc : ScopeId, t : ThmId) r : <Closed> | <NotDischarged>
   ext rd theorems, advances
       wr goals

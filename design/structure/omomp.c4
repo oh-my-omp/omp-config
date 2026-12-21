@@ -32,7 +32,7 @@ model {
 
       proofKernel = component '证明内核' {
         #contract
-        description '派发推进子代理，只按推理规则签发结果满足规约的证明，并把证明写进会话记录'
+        description '派发推进与求值子代理，只按推理规则签发结果满足规约的证明，并把证明写进会话记录'
         metadata {
           group '编排类插件'
         }
@@ -308,7 +308,7 @@ model {
   omp -> omomp.extensions.turnWatch '在回合结束时触发判断'
 
   omomp.extensions.subagentNg -> omp '派发子代理并读取会话记录中的证明'
-  omomp.extensions.proofKernel -> omp '派发推进子代理并写入证明记录'
+  omomp.extensions.proofKernel -> omp '派发推进与求值子代理并写入证明记录'
   omomp.extensions.todoNg -> omp '唤醒会话'
   omomp.extensions.askNg -> omp '启动代答子代理'
   omomp.extensions.peers -> omp '向其他会话提问'

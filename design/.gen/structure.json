@@ -638,7 +638,7 @@
     {
       "source": "omomp.extensions.proofKernel",
       "target": "omp",
-      "title": "派发推进子代理并写入证明记录"
+      "title": "派发推进与求值子代理并写入证明记录"
     },
     {
       "source": "omomp.extensions.remoteBuild",
