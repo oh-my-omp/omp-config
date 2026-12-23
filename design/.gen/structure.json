@@ -1587,28 +1587,8 @@
     },
     {
       "source": "omomp.subagentMore.flow",
-      "target": "omp.main.settings",
-      "title": "读代理模型覆盖与隔离设置"
-    },
-    {
-      "source": "omomp.subagentMore.flow",
       "target": "omp.main.taskExec",
       "title": "经 task 执行器派生子代理并取回隔离改动"
-    },
-    {
-      "source": "omomp.subagentMore.flow",
-      "target": "omp.main.toolGate",
-      "title": "注册流程与拆分工具并取出 task 工具"
-    },
-    {
-      "source": "omomp.subagentMore.flow",
-      "target": "omp.main.ui",
-      "title": "弹拒绝理由输入框与通知"
-    },
-    {
-      "source": "omomp.subagentMore.flow",
-      "target": "omp.main.urlRouter",
-      "title": "向在跑的子代理投递消息"
     },
     {
       "source": "omomp.subagentMore.forkTask",
@@ -1627,11 +1607,6 @@
     },
     {
       "source": "omomp.subagentMore.forkTask",
-      "target": "omp.main.agentRegistry",
-      "title": "查找分叉来源"
-    },
-    {
-      "source": "omomp.subagentMore.forkTask",
       "target": "omp.main.loop",
       "title": "让子会话复用来源的提示与请求前缀"
     },
@@ -1642,28 +1617,13 @@
     },
     {
       "source": "omomp.subagentMore.forkTask",
-      "target": "omp.main.settings",
-      "title": "读派发深度、停用代理与模型覆盖"
-    },
-    {
-      "source": "omomp.subagentMore.forkTask",
       "target": "omp.main.taskExec",
       "title": "经 task 执行器派生分叉子代理"
     },
     {
       "source": "omomp.subagentMore.forkTask",
-      "target": "omp.main.toolGate",
-      "title": "注册分叉工具并取出 task 工具"
-    },
-    {
-      "source": "omomp.subagentMore.forkTask",
       "target": "omp.sessionLog",
       "title": "读来源转录并放置分叉副本"
-    },
-    {
-      "source": "omomp.subagentMore.guards",
-      "target": "omomp.delegationRecords",
-      "title": "读分叉来源"
     },
     {
       "source": "omomp.subagentMore.guards",
@@ -1682,28 +1642,13 @@
     },
     {
       "source": "omomp.subagentMore.overtimeRelay",
-      "target": "omp.main.agentRegistry",
-      "title": "找到直接父代理的会话"
-    },
-    {
-      "source": "omomp.subagentMore.overtimeRelay",
       "target": "omp.main.session",
       "title": "在直接父代理的会话里投递超时通知"
     },
     {
       "source": "omomp.subagentMore.progressNote",
-      "target": "omp.main.agentRegistry",
-      "title": "查在跑的后代子代理"
-    },
-    {
-      "source": "omomp.subagentMore.progressNote",
       "target": "omp.main.session",
       "title": "询问子代理进度并写进度条目"
-    },
-    {
-      "source": "omomp.subagentMore.promptInject",
-      "target": "checkout",
-      "title": "读项目自带的注入规格"
     },
     {
       "source": "omomp.subagentMore.promptInject",
@@ -1714,16 +1659,6 @@
       "source": "omomp.subagentMore.promptInject",
       "target": "omp.main.session",
       "title": "读主会话分支里的用户请求"
-    },
-    {
-      "source": "omomp.subagentMore.promptInject",
-      "target": "omp.sessionLog",
-      "title": "主会话不在本线程时读它的转录"
-    },
-    {
-      "source": "omomp.subagentMore.swarm",
-      "target": "checkout",
-      "title": "用 git 求当前树"
     },
     {
       "source": "omomp.subagentMore.swarm",
@@ -1757,11 +1692,6 @@
     },
     {
       "source": "omomp.subagentMore.swarm",
-      "target": "omp.main.settings",
-      "title": "读委派方式与派发深度"
-    },
-    {
-      "source": "omomp.subagentMore.swarm",
       "target": "omp.main.taskExec",
       "title": "经 task 执行器派生编排者"
     },
@@ -1789,11 +1719,6 @@
       "source": "omomp.subagentMore.usage",
       "target": "omp.main.settings",
       "title": "读写同意开关"
-    },
-    {
-      "source": "omomp.subagentMore.usage",
-      "target": "omp.main.toolGate",
-      "title": "注册用量工具并按同意开关启停"
     },
     {
       "source": "omomp.subagentMore.usage",
@@ -2454,11 +2379,6 @@
       "source": "omp.main.ui",
       "target": "omomp.subagentMore.flow",
       "title": "回调流程卡片渲染，交来操作员对拆分请求的答复"
-    },
-    {
-      "source": "omp.main.ui",
-      "target": "omomp.subagentMore.forkTask",
-      "title": "回调分叉卡片渲染"
     },
     {
       "source": "omp.main.ui",
