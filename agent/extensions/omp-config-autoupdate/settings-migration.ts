@@ -30,6 +30,7 @@ import {
 } from "./paths.ts";
 import { linkPlugin, type PluginState, pluginState, setPluginSetting } from "./plugins.ts";
 import type { ApplyOptions, ApplyReport } from "./report.ts";
+import { editYaml, REGENERATED_NOTE } from "./yaml-edit.ts";
 
 export interface SettingsPreflight {
 	readonly omp: string | null;
@@ -249,9 +250,15 @@ function moveSection(
 	}
 	if (bindings.length > 0) {
 		const target = targetOf(CONFIG_REL, opts.agentDir);
-		const config: Mapping = existsSync(target) ? parseStructured(readFileSync(target, "utf8"), "yaml") : {};
+		const current = existsSync(target) ? readFileSync(target, "utf8") : undefined;
+		const config: Mapping = current === undefined ? {} : parseStructured(current, "yaml");
 		for (const binding of bindings) setAt(config, ["modelRoles", binding.role], binding.value);
-		atomicWrite(target, serialize(config, "yaml"));
+		if (current === undefined) atomicWrite(target, serialize(config, "yaml"));
+		else {
+			const edit = editYaml(current, config);
+			if (edit.kind === "regenerated") report.notes.push(REGENERATED_NOTE);
+			atomicWrite(target, edit.text);
+		}
 		if (!report.written.includes(target)) report.written.push(target);
 		for (const binding of bindings) report.notes.push(`${move.section}.fallbackRole became modelRoles.${binding.role}: ${binding.value}`);
 	}

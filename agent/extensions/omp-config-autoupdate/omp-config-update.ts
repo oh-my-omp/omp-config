@@ -74,6 +74,7 @@ import {
 	type PluginRefresh,
 } from "./report.ts";
 import { exclusionsOf, reportPendingSettings, type SettingsPreflight, settingsPreflight, settleSettings } from "./settings-migration.ts";
+import { editYaml, REGENERATED_NOTE } from "./yaml-edit.ts";
 
 export type { ApplyOptions, ApplyReport, Conflict, ConflictScan, PluginChange, PluginRefresh, ResolveOutcome };
 
@@ -644,6 +645,30 @@ function parseSources(opts: ApplyOptions, report: ApplyReport): StructuredSource
 	return sources;
 }
 
+function structuredContent(
+	ctx: PlanContext,
+	item: StructuredItem,
+	repoText: string,
+	repo: Mapping,
+	hostText: string | undefined,
+	merged: Mapping,
+): string {
+	if (hostText === undefined) return Bun.deepEquals(merged, repo, true) ? repoText : serialize(merged, item.format);
+	switch (item.format) {
+		case "json":
+			return serialize(merged, item.format);
+		case "yaml": {
+			const edit = editYaml(hostText, merged);
+			if (edit.kind === "regenerated") ctx.report.notes.push(REGENERATED_NOTE);
+			return edit.text;
+		}
+		default: {
+			const unreachable: never = item.format;
+			throw new Error(`unknown format ${String(unreachable)}`);
+		}
+	}
+}
+
 function planStructured(ctx: PlanContext, sources: readonly StructuredSource[]): Op[] {
 	const { opts, report } = ctx;
 	const ops: Op[] = [];
@@ -651,13 +676,15 @@ function planStructured(ctx: PlanContext, sources: readonly StructuredSource[]):
 		if (skipExcluded(ctx, item.rel)) continue;
 		const target = targetOf(item.rel, opts.agentDir);
 		let host: Mapping | undefined;
+		let hostText: string | undefined;
 		if (existsSync(target)) {
 			if (isAppManaged(target)) {
 				report.skipped.push({ path: target, reason: "app-managed" });
 				continue;
 			}
 			try {
-				host = parseStructured(readFileSync(target, "utf8"), item.format);
+				hostText = readFileSync(target, "utf8");
+				host = parseStructured(hostText, item.format);
 			} catch (error) {
 				// Never replace an unparsable host copy: that drops the host's own values.
 				report.errors.push(`${target}: host copy unparsable (${errorText(error)}); left untouched`);
@@ -710,8 +737,13 @@ function planStructured(ctx: PlanContext, sources: readonly StructuredSource[]):
 			if (change !== undefined) ops.push({ kind: "base", rel: item.rel, change });
 			continue;
 		}
-		const content = Bun.deepEquals(merged.host, repo, true) ? text : serialize(merged.host, item.format);
-		ops.push({ kind: "write", rel: item.rel, target, content, base: change });
+		ops.push({
+			kind: "write",
+			rel: item.rel,
+			target,
+			content: structuredContent(ctx, item, text, repo, hostText, merged.host),
+			base: change,
+		});
 	}
 	return ops;
 }

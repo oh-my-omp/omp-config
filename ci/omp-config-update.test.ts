@@ -203,6 +203,84 @@ describe("structured files", () => {
 		});
 	});
 
+	test("an update changes only the lines of the keys and list entries it touches; the machine's comments and layout stay", async () => {
+		const src = source();
+		const agentDir = temp("omp-agent-");
+		src.commit({
+			"agent/config.yml":
+				"modelTags:\n  gone:\n    name: Gone\n  kept:\n    name: Kept\nlsp:\n  enabled: false\ntools:\n  deny:\n    - one\n    - two\n    - three\n",
+		});
+		await apply(src.dir, agentDir);
+		writeTree(agentDir, {
+			"config.yml": [
+				"# my machine",
+				"modelRoles:",
+				"  # default: spare/model",
+				"  default: 'mine/model' # quoted on purpose",
+				"modelTags:",
+				"  gone:",
+				"    name: Gone",
+				"  # about kept",
+				"  kept:",
+				"    name: Kept",
+				"",
+				"lsp:",
+				"  enabled: false # slow here",
+				"tools:",
+				"  deny:",
+				"  - one",
+				"  # - spare",
+				"  - two",
+				"  - three",
+				"# the end",
+				"",
+			].join("\n"),
+		});
+		src.commit({
+			"agent/config.yml":
+				"modelTags:\n  kept:\n    name: Kept\n  added:\n    name: Added\nlsp:\n  enabled: true\ntools:\n  deny:\n    - one\n    - three\n    - four\n",
+		});
+		const report = await apply(src.dir, agentDir);
+		expect(report.conflicts).toEqual([]);
+		expect(host(agentDir, "config.yml")).toBe(
+			[
+				"# my machine",
+				"modelRoles:",
+				"  # default: spare/model",
+				"  default: 'mine/model' # quoted on purpose",
+				"modelTags:",
+				"  # about kept",
+				"  kept:",
+				"    name: Kept",
+				"  added:",
+				"    name: Added",
+				"",
+				"lsp:",
+				"  enabled: true # slow here",
+				"tools:",
+				"  deny:",
+				"  - one",
+				"  # - spare",
+				"  - three",
+				"  - four",
+				"# the end",
+				"",
+			].join("\n"),
+		);
+	});
+
+	test("a config.yml that cannot be edited in place still gets the right values, and the report says its comments are gone", async () => {
+		const src = source();
+		const agentDir = temp("omp-agent-");
+		src.commit({ "agent/config.yml": "lsp:\n  enabled: false\n" });
+		await apply(src.dir, agentDir);
+		writeTree(agentDir, { "config.yml": "# mine\n{ lsp: { enabled: false }, theme: { dark: x } }\n" });
+		src.commit({ "agent/config.yml": "lsp:\n  enabled: true\n" });
+		const report = await apply(src.dir, agentDir);
+		expect(Bun.YAML.parse(host(agentDir, "config.yml"))).toEqual({ lsp: { enabled: true }, theme: { dark: "x" } });
+		expect(report.notes).toContain("config.yml: could not be edited in place, so it was rewritten without its comments");
+	});
+
 	test("a machine list the repo never delivered keeps the host's entries and adds the repo's after them", async () => {
 		const src = source();
 		const agentDir = temp("omp-agent-");
