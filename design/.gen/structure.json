@@ -757,6 +757,16 @@
     },
     {
       "source": "omomp",
+      "target": "omp.main.settings",
+      "title": "读写各插件的设置，读宿主设置"
+    },
+    {
+      "source": "omomp",
+      "target": "omp.main.ui",
+      "title": "注册命令、快捷键与渲染器，弹通知、对话框与面板"
+    },
+    {
+      "source": "omomp",
       "target": "omp.pluginStore",
       "title": "读插件锁文件"
     },
@@ -822,18 +832,8 @@
     },
     {
       "source": "omomp.actualTerminal",
-      "target": "omp.main.settings",
-      "title": "读插件设置与宿主实验开关"
-    },
-    {
-      "source": "omomp.actualTerminal",
       "target": "omp.main.toolGate",
       "title": "以同名工具替换命令工具并回调原生实现，借用其审批与环境捕获"
-    },
-    {
-      "source": "omomp.actualTerminal",
-      "target": "omp.main.ui",
-      "title": "注册命令与通知渲染器，写状态行并挂终端面板"
     },
     {
       "source": "omomp.actualTerminal",
@@ -872,18 +872,8 @@
     },
     {
       "source": "omomp.antigravityBridge",
-      "target": "omp.main.settings",
-      "title": "读写插件设置并读宿主设置"
-    },
-    {
-      "source": "omomp.antigravityBridge",
       "target": "omp.main.toolGate",
       "title": "注册 agy 工具并读审批策略"
-    },
-    {
-      "source": "omomp.antigravityBridge",
-      "target": "omp.main.ui",
-      "title": "注册 agy 命令与卡片渲染器，写状态行并弹权限选择框"
     },
     {
       "source": "omomp.ask",
@@ -922,11 +912,6 @@
     },
     {
       "source": "omomp.ask",
-      "target": "omp.main.settings",
-      "title": "读插件设置与任务设置"
-    },
-    {
-      "source": "omomp.ask",
       "target": "omp.main.taskExec",
       "title": "开只读顾问与单答子代理并跟进"
     },
@@ -934,11 +919,6 @@
       "source": "omomp.ask",
       "target": "omp.main.toolGate",
       "title": "以同名工具覆盖提问工具并回调原生提问表单"
-    },
-    {
-      "source": "omomp.ask",
-      "target": "omp.main.ui",
-      "title": "注册离席命令与标志，弹通知并自绘结果"
     },
     {
       "source": "omomp.ask",
@@ -1043,7 +1023,7 @@
     {
       "source": "omomp.ompConfig",
       "target": "omp.main.ui",
-      "title": "弹删除确认框，注册渲染器与命令，挂输入框钩子并捕获交互模式"
+      "title": "弹删除确认框，挂输入框钩子并捕获交互模式"
     },
     {
       "source": "omomp.ompConfig",
@@ -1227,11 +1207,6 @@
     },
     {
       "source": "omomp.peers",
-      "target": "omp.main.settings",
-      "title": "读插件开关与跨实例设置"
-    },
-    {
-      "source": "omomp.peers",
       "target": "omp.main.urlRouter",
       "title": "注册对端提问协议并读跨实例名册"
     },
@@ -1259,16 +1234,6 @@
       "source": "omomp.poolRouter",
       "target": "omp.main.models",
       "title": "注册池提供方与自定义流，转发并探测真实模型"
-    },
-    {
-      "source": "omomp.poolRouter",
-      "target": "omp.main.settings",
-      "title": "读插件设置"
-    },
-    {
-      "source": "omomp.poolRouter",
-      "target": "omp.main.ui",
-      "title": "注册路由命令，写状态行并弹通知"
     },
     {
       "source": "omomp.proofKernel",
@@ -1329,11 +1294,6 @@
       "source": "omomp.remoteBuild",
       "target": "omp.main.session",
       "title": "读条目判断隔离子代理并投影上下文"
-    },
-    {
-      "source": "omomp.remoteBuild",
-      "target": "omp.main.settings",
-      "title": "读宿主设置交给准备器"
     },
     {
       "source": "omomp.remoteBuild",
@@ -1457,23 +1417,13 @@
     },
     {
       "source": "omomp.subagentMore",
-      "target": "omp.main.settings",
-      "title": "读插件设置与任务设置"
-    },
-    {
-      "source": "omomp.subagentMore",
       "target": "omp.main.taskExec",
       "title": "经 task 执行器派生子代理，查代理定义与隔离工作区"
     },
     {
       "source": "omomp.subagentMore",
       "target": "omp.main.toolGate",
-      "title": "注册委派工具并取出 task 工具"
-    },
-    {
-      "source": "omomp.subagentMore",
-      "target": "omp.main.ui",
-      "title": "注册拆分请求的渲染器"
+      "title": "注册委派类工具并取出 task 工具"
     },
     {
       "source": "omomp.subagentMore",
@@ -1499,16 +1449,6 @@
       "source": "omomp.thinkingTranslator",
       "target": "omp.main.models",
       "title": "解析翻译角色模型并流式请求翻译"
-    },
-    {
-      "source": "omomp.thinkingTranslator",
-      "target": "omp.main.settings",
-      "title": "读宿主与插件设置并订阅变更"
-    },
-    {
-      "source": "omomp.thinkingTranslator",
-      "target": "omp.main.ui",
-      "title": "注册思考块渲染器与状态命令并弹通知"
     },
     {
       "source": "omomp.todo",
@@ -1547,18 +1487,8 @@
     },
     {
       "source": "omomp.todo",
-      "target": "omp.main.settings",
-      "title": "读插件设置"
-    },
-    {
-      "source": "omomp.todo",
       "target": "omp.main.toolGate",
       "title": "注册待办工具并读写活动工具集"
-    },
-    {
-      "source": "omomp.todo",
-      "target": "omp.main.ui",
-      "title": "注册渲染器、快捷键与命令，挂面板并弹通知与表单"
     },
     {
       "source": "omomp.todo",
@@ -1722,8 +1652,78 @@
     },
     {
       "source": "omp.main.extRunner",
+      "target": "omomp.actualTerminal",
+      "title": "交来会话、代理与工具执行的起止、压缩与回合启动前事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.antigravityBridge",
+      "title": "交来会话、代理、消息与树切换、回合启动前与压缩事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.ask",
+      "title": "交来会话生命周期、目标更新、模式变化、回合启动前与子会话工具调用事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.ompConfig",
+      "title": "交来会话与回合生命周期、回合启动前、工具调用与结果、用户输入事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.ompConfig.omompMeta",
+      "title": "交来主会话启动事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.ompConfig.operationGuards",
+      "title": "交来工具调用、用户输入与会话生命周期事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.ompConfig.promptRewrite",
+      "title": "交来会话与回合开始、回合启动前、工具结果与压缩事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.ompConfig.turnWatch",
+      "title": "交来消息与代理起止、会话切换与用户输入事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.peers",
+      "title": "交来主会话生命周期与助手消息事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.poolRouter",
+      "title": "交来会话、代理与回合起止事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.remoteBuild",
+      "title": "交来会话生命周期、回合启动前、用户输入与工具调用事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.sessions",
+      "title": "交来会话生命周期与归档读取结果事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore",
+      "title": "交来会话生命周期、回合启动前、上下文、压缩、工具调用审查与派生前事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.thinkingTranslator",
+      "title": "交来会话、代理与助手消息的起止和流式更新事件"
+    },
+    {
+      "source": "omp.main.extRunner",
       "target": "omomp.todo",
-      "title": "转来扩展总线上的待办读取请求"
+      "title": "交来会话、回合与消息的起止、回合启动前、上下文、压缩与工具调用事件，并转来扩展总线上的待办读取"
     },
     {
       "source": "omp.main.extRunner",
@@ -1752,68 +1752,8 @@
     },
     {
       "source": "omp.main.loader",
-      "target": "omomp.actualTerminal",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.antigravityBridge",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.ask",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.evalLib",
-      "title": "把插件包里的库收录为 skill"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.ompConfig",
-      "title": "扫描配置目录里的扩展并导入"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.peers",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.poolRouter",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.proofKernel",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.remoteBuild",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.sessions",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.subagentMore",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.thinkingTranslator",
-      "title": "导入插件模块"
-    },
-    {
-      "source": "omp.main.loader",
-      "target": "omomp.todo",
-      "title": "导入插件模块"
+      "target": "omomp",
+      "title": "从已装插件包导入各插件模块，并把包里的库收录为 skill"
     },
     {
       "source": "omp.main.loader",
@@ -1829,46 +1769,6 @@
       "source": "omp.main.loader",
       "target": "omp.pluginStore",
       "title": "读锁文件并导入插件包"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.actualTerminal",
-      "title": "在压缩交接与回合启动前交它注入交接内容"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.antigravityBridge",
-      "title": "在回合启动前拼装提示，并在压缩前后交它处理"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.ask",
-      "title": "在回合启动前注入目标消息并改写 skill 提示"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.ompConfig",
-      "title": "在回合启动前交它改写系统提示、注入规则并重算压缩阈值"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.ompConfig.promptRewrite",
-      "title": "在回合启动前交它改写系统提示、注入规则并按模型重算压缩阈值"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.remoteBuild",
-      "title": "在回合启动前交它注入工具可用性差分"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.subagentMore",
-      "title": "在回合启动前、上下文改写与压缩时交它注入"
-    },
-    {
-      "source": "omp.main.loop",
-      "target": "omomp.todo",
-      "title": "在回合启动前注入计划与提醒，改写上下文并参与压缩交接"
     },
     {
       "source": "omp.main.loop",
@@ -1907,78 +1807,23 @@
     },
     {
       "source": "omp.main.session",
-      "target": "omomp.actualTerminal",
-      "title": "通知会话、代理与工具执行的起止，并分派终端列表命令"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.antigravityBridge",
-      "title": "通知会话、代理、消息起止与树切换，并分派 agy 命令"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.ask",
-      "title": "通知会话启动、切换、分支与目标更新，并分派离席命令"
+      "target": "omomp",
+      "title": "分派插件注册的斜杠命令"
     },
     {
       "source": "omp.main.session",
       "target": "omomp.ompConfig",
-      "title": "通知会话与回合生命周期，并分派看护、更新与更新日志命令"
+      "title": "分派看护、更新与更新日志命令"
     },
     {
       "source": "omp.main.session",
       "target": "omomp.ompConfig.omompMeta",
-      "title": "通知主会话启动，并分派更新与更新日志命令"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.ompConfig.operationGuards",
-      "title": "通知会话生命周期"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.ompConfig.promptRewrite",
-      "title": "通知会话启动、切换与回合开始"
+      "title": "分派更新与更新日志命令"
     },
     {
       "source": "omp.main.session",
       "target": "omomp.ompConfig.turnWatch",
-      "title": "通知消息与代理起止、会话切换，并分派看护命令"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.peers",
-      "title": "通知主会话启动、关闭与助手消息"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.poolRouter",
-      "title": "通知会话、代理与回合起止，并分派路由命令"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.remoteBuild",
-      "title": "通知会话启动、切换、关闭与回合开始"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.sessions",
-      "title": "通知会话启动、切换与关闭"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.subagentMore",
-      "title": "通知会话启动、切换、关闭与回合开始"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.thinkingTranslator",
-      "title": "通知会话、代理与助手消息的起止和流式更新，并分派状态命令"
-    },
-    {
-      "source": "omp.main.session",
-      "target": "omomp.todo",
-      "title": "通知会话、代理、回合与消息的起止，并分派待办命令"
+      "title": "分派看护命令"
     },
     {
       "source": "omp.main.session",
@@ -2008,7 +1853,7 @@
     {
       "source": "omp.main.taskExec",
       "target": "omomp.subagentMore",
-      "title": "派生子代理前征询它，并收录它的代理定义"
+      "title": "收录它随包的代理定义"
     },
     {
       "source": "omp.main.taskExec",
@@ -2053,22 +1898,17 @@
     {
       "source": "omp.main.toolGate",
       "target": "omomp.ask",
-      "title": "执行它的同名提问工具，并交子会话守卫审查工具调用"
+      "title": "执行它的同名提问工具"
     },
     {
       "source": "omp.main.toolGate",
       "target": "omomp.ompConfig",
-      "title": "交它拦截违规调用、补发提示增量，并执行删除、工作树与重启工具"
+      "title": "执行删除、工作树与重启工具"
     },
     {
       "source": "omp.main.toolGate",
       "target": "omomp.ompConfig.operationGuards",
-      "title": "交它拦截删除与违规工具调用，并执行删除工具"
-    },
-    {
-      "source": "omp.main.toolGate",
-      "target": "omomp.ompConfig.promptRewrite",
-      "title": "交它在工具结果后补发提示增量"
+      "title": "执行删除工具"
     },
     {
       "source": "omp.main.toolGate",
@@ -2088,22 +1928,22 @@
     {
       "source": "omp.main.toolGate",
       "target": "omomp.remoteBuild",
-      "title": "交它审查工具调用与结果，并执行容器与环境工具"
+      "title": "执行容器与环境工具"
     },
     {
       "source": "omp.main.toolGate",
       "target": "omomp.sessions",
-      "title": "执行会话查询工具，并交它补注归档读取结果"
+      "title": "执行会话查询工具"
     },
     {
       "source": "omp.main.toolGate",
       "target": "omomp.subagentMore",
-      "title": "交它审查工具调用与结果，并执行委派工具"
+      "title": "执行委派类工具"
     },
     {
       "source": "omp.main.toolGate",
       "target": "omomp.todo",
-      "title": "交它审查工具调用与结果，并执行待办工具"
+      "title": "执行待办工具"
     },
     {
       "source": "omp.main.toolGate",
@@ -2127,23 +1967,13 @@
     },
     {
       "source": "omp.main.ui",
-      "target": "omomp.actualTerminal",
-      "title": "回调工具与通知消息的渲染"
-    },
-    {
-      "source": "omp.main.ui",
-      "target": "omomp.antigravityBridge",
-      "title": "回调事件卡片渲染器"
-    },
-    {
-      "source": "omp.main.ui",
-      "target": "omomp.ask",
-      "title": "通知模式变化并回调结果渲染"
+      "target": "omomp",
+      "title": "回调插件注册的渲染器、命令与快捷键"
     },
     {
       "source": "omp.main.ui",
       "target": "omomp.ompConfig",
-      "title": "交来用户输入与按键，回调提示与更新日志渲染器"
+      "title": "回调渲染器，交来输入框按键"
     },
     {
       "source": "omp.main.ui",
@@ -2158,32 +1988,12 @@
     {
       "source": "omp.main.ui",
       "target": "omomp.ompConfig.operationGuards",
-      "title": "交来用户输入并回调等待提示渲染器"
+      "title": "回调等待提示渲染器"
     },
     {
       "source": "omp.main.ui",
       "target": "omomp.ompConfig.turnWatch",
-      "title": "交来用户输入以判定或加语言指令，并回调判定提示渲染器"
-    },
-    {
-      "source": "omp.main.ui",
-      "target": "omomp.remoteBuild",
-      "title": "交来用户输入以拦截工作树切换，并回调工具渲染"
-    },
-    {
-      "source": "omp.main.ui",
-      "target": "omomp.subagentMore",
-      "title": "回调拆分请求的渲染器"
-    },
-    {
-      "source": "omp.main.ui",
-      "target": "omomp.thinkingTranslator",
-      "title": "回调思考块渲染器"
-    },
-    {
-      "source": "omp.main.ui",
-      "target": "omomp.todo",
-      "title": "回调渲染器与快捷键"
+      "title": "回调判定提示渲染器"
     },
     {
       "source": "omp.main.ui",
@@ -2383,6 +2193,7 @@
         "omp",
         "omp.configDir",
         "omp.main.agentRegistry",
+        "omp.main.extRunner",
         "omp.main.jobs",
         "omp.main.judgment",
         "omp.main.loader",
