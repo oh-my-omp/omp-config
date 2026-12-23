@@ -344,11 +344,111 @@
       "fqn": "omomp.subagentMore",
       "kind": "container",
       "parent": "omomp",
-      "children": [],
+      "children": [
+        "omomp.subagentMore.completionJudge",
+        "omomp.subagentMore.flow",
+        "omomp.subagentMore.forkTask",
+        "omomp.subagentMore.guards",
+        "omomp.subagentMore.overtimeRelay",
+        "omomp.subagentMore.progressNote",
+        "omomp.subagentMore.promptInject",
+        "omomp.subagentMore.swarm",
+        "omomp.subagentMore.usage"
+      ],
       "tags": [
         "business"
       ],
       "group": "编排",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.completionJudge",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "派发与交付关口",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.flow",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "委派",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.forkTask",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "委派",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.guards",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "派发与交付关口",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.overtimeRelay",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "上下文与通报",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.progressNote",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "上下文与通报",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.promptInject",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "上下文与通报",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.swarm",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": "委派",
+      "business": true,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.subagentMore.usage",
+      "kind": "component",
+      "parent": "omomp.subagentMore",
+      "children": [],
+      "tags": [],
+      "group": null,
       "business": true,
       "contract": null
     },
@@ -1363,7 +1463,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omomp.delegationRecords",
-      "title": "写分叉副本、编排日志与检查记录"
+      "title": "读写分叉副本、编排日志与检查记录"
     },
     {
       "source": "omomp.subagentMore",
@@ -1373,7 +1473,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omomp.usageCache",
-      "title": "写用量校准缓存"
+      "title": "读写用量校准缓存"
     },
     {
       "source": "omomp.subagentMore",
@@ -1413,7 +1513,12 @@
     {
       "source": "omomp.subagentMore",
       "target": "omp.main.session",
-      "title": "写进度与待办编辑条目，发拆分请求，分叉会话副本并读分支"
+      "title": "分叉会话副本并读分支，投递拆分请求与超时通知，询问在跑的代理并写进度条目"
+    },
+    {
+      "source": "omomp.subagentMore",
+      "target": "omp.main.settings",
+      "title": "读委派与派发设置，读写用量估算的同意开关"
     },
     {
       "source": "omomp.subagentMore",
@@ -1427,6 +1532,11 @@
     },
     {
       "source": "omomp.subagentMore",
+      "target": "omp.main.ui",
+      "title": "注册用量命令，弹通知与拒绝理由输入框"
+    },
+    {
+      "source": "omomp.subagentMore",
       "target": "omp.main.urlRouter",
       "title": "经代理地址向子代理投递消息"
     },
@@ -1434,6 +1544,266 @@
       "source": "omomp.subagentMore",
       "target": "omp.sessionLog",
       "title": "直接读会话转录并放置分叉副本"
+    },
+    {
+      "source": "omomp.subagentMore.completionJudge",
+      "target": "omp.main.extRunner",
+      "title": "经扩展总线读取待办进度"
+    },
+    {
+      "source": "omomp.subagentMore.completionJudge",
+      "target": "omp.main.models",
+      "title": "请求完成度判断"
+    },
+    {
+      "source": "omomp.subagentMore.completionJudge",
+      "target": "omp.main.session",
+      "title": "读子代理会话分支"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "checkout",
+      "title": "用 git 求树并运行检查命令"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omomp.delegationRecords",
+      "title": "读写编排日志并写检查通过记录"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omomp.subagentMore.forkTask",
+      "title": "请它派生拆分后的各份"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omp.main.jobs",
+      "title": "登记流程作业，等待与取消子代理作业"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omp.main.session",
+      "title": "把拆分请求投递给流程作者"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omp.main.settings",
+      "title": "读代理模型覆盖与隔离设置"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omp.main.taskExec",
+      "title": "经 task 执行器派生子代理并取回隔离改动"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omp.main.toolGate",
+      "title": "注册流程与拆分工具并取出 task 工具"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omp.main.ui",
+      "title": "弹拒绝理由输入框与通知"
+    },
+    {
+      "source": "omomp.subagentMore.flow",
+      "target": "omp.main.urlRouter",
+      "title": "向在跑的子代理投递消息"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "checkout",
+      "title": "把继承的改动应用到子工作区并运行准备命令"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omomp.delegationRecords",
+      "title": "读写分叉来源与暂存副本"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omomp.subagentMore.guards",
+      "title": "派发前请它审查派发项"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omp.main.agentRegistry",
+      "title": "查找分叉来源"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omp.main.loop",
+      "title": "让子会话复用来源的提示与请求前缀"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omp.main.session",
+      "title": "分叉会话副本并清空副本里的待办"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omp.main.settings",
+      "title": "读派发深度、停用代理与模型覆盖"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omp.main.taskExec",
+      "title": "经 task 执行器派生分叉子代理"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omp.main.toolGate",
+      "title": "注册分叉工具并取出 task 工具"
+    },
+    {
+      "source": "omomp.subagentMore.forkTask",
+      "target": "omp.sessionLog",
+      "title": "读来源转录并放置分叉副本"
+    },
+    {
+      "source": "omomp.subagentMore.guards",
+      "target": "omomp.delegationRecords",
+      "title": "读分叉来源"
+    },
+    {
+      "source": "omomp.subagentMore.guards",
+      "target": "omomp.leases",
+      "title": "为子代理租下它编辑的文件"
+    },
+    {
+      "source": "omomp.subagentMore.guards",
+      "target": "omp.main.models",
+      "title": "请求派发项是否合规的判断"
+    },
+    {
+      "source": "omomp.subagentMore.guards",
+      "target": "omp.main.settings",
+      "title": "读委派方式与停用扩展"
+    },
+    {
+      "source": "omomp.subagentMore.overtimeRelay",
+      "target": "omp.main.agentRegistry",
+      "title": "找到直接父代理的会话"
+    },
+    {
+      "source": "omomp.subagentMore.overtimeRelay",
+      "target": "omp.main.session",
+      "title": "在直接父代理的会话里投递超时通知"
+    },
+    {
+      "source": "omomp.subagentMore.progressNote",
+      "target": "omp.main.agentRegistry",
+      "title": "查在跑的后代子代理"
+    },
+    {
+      "source": "omomp.subagentMore.progressNote",
+      "target": "omp.main.session",
+      "title": "询问子代理进度并写进度条目"
+    },
+    {
+      "source": "omomp.subagentMore.promptInject",
+      "target": "checkout",
+      "title": "读项目自带的注入规格"
+    },
+    {
+      "source": "omomp.subagentMore.promptInject",
+      "target": "omp.configDir",
+      "title": "读提示注入规格"
+    },
+    {
+      "source": "omomp.subagentMore.promptInject",
+      "target": "omp.main.session",
+      "title": "读主会话分支里的用户请求"
+    },
+    {
+      "source": "omomp.subagentMore.promptInject",
+      "target": "omp.sessionLog",
+      "title": "主会话不在本线程时读它的转录"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "checkout",
+      "title": "用 git 求当前树"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omomp.delegationRecords",
+      "title": "读检查通过记录"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omomp.leases",
+      "title": "为编排者租下任务路径"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.agentRegistry",
+      "title": "查在跑的编排者及其子代理"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.jobs",
+      "title": "停止编排者并等它的作业结束"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.models",
+      "title": "编排者不能作答时请求冲突判断"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.session",
+      "title": "询问在跑的编排者是否冲突"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.settings",
+      "title": "读委派方式与派发深度"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.taskExec",
+      "title": "经 task 执行器派生编排者"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.toolGate",
+      "title": "注册委派工具并取出 task 工具"
+    },
+    {
+      "source": "omomp.subagentMore.swarm",
+      "target": "omp.main.urlRouter",
+      "title": "向编排者投递消息"
+    },
+    {
+      "source": "omomp.subagentMore.usage",
+      "target": "omomp.usageCache",
+      "title": "读写校准常数与扫描结果"
+    },
+    {
+      "source": "omomp.subagentMore.usage",
+      "target": "omp.main.models",
+      "title": "解析各代理绑定的模型并读额度历史"
+    },
+    {
+      "source": "omomp.subagentMore.usage",
+      "target": "omp.main.settings",
+      "title": "读写同意开关"
+    },
+    {
+      "source": "omomp.subagentMore.usage",
+      "target": "omp.main.toolGate",
+      "title": "注册用量工具并按同意开关启停"
+    },
+    {
+      "source": "omomp.subagentMore.usage",
+      "target": "omp.main.ui",
+      "title": "注册用量命令并弹通知"
+    },
+    {
+      "source": "omomp.subagentMore.usage",
+      "target": "omp.sessionLog",
+      "title": "扫描本机会话记录"
     },
     {
       "source": "omomp.thinkingTranslator",
@@ -1713,7 +2083,52 @@
     {
       "source": "omp.main.extRunner",
       "target": "omomp.subagentMore",
-      "title": "交来会话生命周期、回合启动前、上下文、压缩、工具调用审查与派生前事件"
+      "title": "交来会话生命周期、回合启动前、上下文、压缩、工具调用与结果、派生前与待办超时事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.completionJudge",
+      "title": "交来子代理交付的审查事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.flow",
+      "title": "交来会话开始、切换与派生前事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.forkTask",
+      "title": "交来派生前、回合启动前、工具结果与会话关闭事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.guards",
+      "title": "交来工具调用与结果、派生前与会话事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.overtimeRelay",
+      "title": "转来待办超时、会话与回合启动前事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.progressNote",
+      "title": "交来压缩、上下文与会话关闭事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.promptInject",
+      "title": "交来会话开始与上下文事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.swarm",
+      "title": "交来会话开始、切换、回合启动前与工具调用事件"
+    },
+    {
+      "source": "omp.main.extRunner",
+      "target": "omomp.subagentMore.usage",
+      "title": "交来会话开始与切换事件"
     },
     {
       "source": "omp.main.extRunner",
@@ -1827,6 +2242,16 @@
     },
     {
       "source": "omp.main.session",
+      "target": "omomp.subagentMore",
+      "title": "分派用量命令"
+    },
+    {
+      "source": "omp.main.session",
+      "target": "omomp.subagentMore.usage",
+      "title": "分派用量命令"
+    },
+    {
+      "source": "omp.main.session",
       "target": "omp.main.extRunner",
       "title": "派发会话、代理、回合与消息事件"
     },
@@ -1854,6 +2279,11 @@
       "source": "omp.main.taskExec",
       "target": "omomp.subagentMore",
       "title": "收录它随包的代理定义"
+    },
+    {
+      "source": "omp.main.taskExec",
+      "target": "omomp.subagentMore.swarm",
+      "title": "收录编排者的代理定义"
     },
     {
       "source": "omp.main.taskExec",
@@ -1942,6 +2372,26 @@
     },
     {
       "source": "omp.main.toolGate",
+      "target": "omomp.subagentMore.flow",
+      "title": "执行流程与拆分工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.subagentMore.forkTask",
+      "title": "执行分叉工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.subagentMore.swarm",
+      "title": "执行委派与编排者消息工具"
+    },
+    {
+      "source": "omp.main.toolGate",
+      "target": "omomp.subagentMore.usage",
+      "title": "执行用量工具"
+    },
+    {
+      "source": "omp.main.toolGate",
       "target": "omomp.todo",
       "title": "执行待办工具"
     },
@@ -1994,6 +2444,21 @@
       "source": "omp.main.ui",
       "target": "omomp.ompConfig.turnWatch",
       "title": "回调判定提示渲染器"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.subagentMore",
+      "title": "回调卡片渲染，交来操作员对拆分请求的答复"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.subagentMore.flow",
+      "title": "回调流程卡片渲染，交来操作员对拆分请求的答复"
+    },
+    {
+      "source": "omp.main.ui",
+      "target": "omomp.subagentMore.forkTask",
+      "title": "回调分叉卡片渲染"
     },
     {
       "source": "omp.main.ui",
@@ -2220,6 +2685,40 @@
         "omp.pluginStore",
         "omp.sessionLog",
         "operator"
+      ]
+    },
+    {
+      "id": "subagentMoreView",
+      "of": "omomp.subagentMore",
+      "nodes": [
+        "checkout",
+        "omomp.delegationRecords",
+        "omomp.leases",
+        "omomp.subagentMore",
+        "omomp.subagentMore.completionJudge",
+        "omomp.subagentMore.flow",
+        "omomp.subagentMore.forkTask",
+        "omomp.subagentMore.guards",
+        "omomp.subagentMore.overtimeRelay",
+        "omomp.subagentMore.progressNote",
+        "omomp.subagentMore.promptInject",
+        "omomp.subagentMore.swarm",
+        "omomp.subagentMore.usage",
+        "omomp.usageCache",
+        "omp",
+        "omp.configDir",
+        "omp.main.agentRegistry",
+        "omp.main.extRunner",
+        "omp.main.jobs",
+        "omp.main.loop",
+        "omp.main.models",
+        "omp.main.session",
+        "omp.main.settings",
+        "omp.main.taskExec",
+        "omp.main.toolGate",
+        "omp.main.ui",
+        "omp.main.urlRouter",
+        "omp.sessionLog"
       ]
     }
   ]
