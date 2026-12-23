@@ -289,6 +289,7 @@ model {
   }
 
   omp = system 'omp 宿主' {
+    #external
     description '运行编码代理会话并把插件载入自身进程的代理宿主，由上游发布，omomp 不拥有'
 
     main = container 'omp 主进程' {
@@ -837,24 +838,27 @@ views {
     title 'omomp 容器图'
     description 'omomp 由哪些插件、进程与存储组成，它们各自接到 omp 宿主的哪个运行单元或存储'
     include *, omp.main, omp.evalKernels, omp.cli, omp.configDir, omp.pluginStore, omp.sessionLog
+    exclude omp.** -> omp.**
   }
 
   view subagentMoreView of omomp.subagentMore {
     title '子代理编排组件图'
     description '子代理编排由哪些部分组成，它们各自接到 omp 主进程的哪个部件'
     include *, omp.main.settings, omp.main.extRunner, omp.main.toolGate, omp.main.ui, omp.main.urlRouter, omp.main.session, omp.main.loop, omp.main.models, omp.main.taskExec, omp.main.agentRegistry, omp.main.jobs, omp.sessionLog, omp.configDir
+    exclude omp.** -> omp.**
   }
 
   view ompConfigView of omomp.ompConfig {
     title 'omp-config 扩展组件图'
     description 'omp-config 的扩展由哪些部分组成，它们各自接到 omp 主进程的哪个部件'
     include *, omp.main.loader, omp.main.settings, omp.main.extRunner, omp.main.toolGate, omp.main.ui, omp.main.urlRouter, omp.main.session, omp.main.loop, omp.main.judgment, omp.main.agentRegistry, omp.main.jobs, omp.configDir
+    exclude omp.** -> omp.**
   }
 
   view ompView of omp {
     title 'omp 宿主容器图'
     description 'omp 宿主由哪些运行单元与存储组成，omomp 接到其中哪一个'
-    include *
+    include *, omomp.actualTerminal, omomp.antigravityBridge, omomp.ask, omomp.configUpdater, omomp.evalLib, omomp.ompConfig, omomp.peers, omomp.poolRouter, omomp.proofKernel, omomp.remoteBuild, omomp.sessions, omomp.sessionsEngine, omomp.subagentMore, omomp.thinkingTranslator, omomp.todo
   }
 
   view mainView of omp.main {

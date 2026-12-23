@@ -506,7 +506,9 @@
         "omp.pluginStore",
         "omp.sessionLog"
       ],
-      "tags": [],
+      "tags": [
+        "external"
+      ],
       "group": null,
       "business": false,
       "contract": null
@@ -2564,6 +2566,21 @@
       "nodes": [
         "llm",
         "omomp",
+        "omomp.actualTerminal",
+        "omomp.antigravityBridge",
+        "omomp.ask",
+        "omomp.configUpdater",
+        "omomp.evalLib",
+        "omomp.ompConfig",
+        "omomp.peers",
+        "omomp.poolRouter",
+        "omomp.proofKernel",
+        "omomp.remoteBuild",
+        "omomp.sessions",
+        "omomp.sessionsEngine",
+        "omomp.subagentMore",
+        "omomp.thinkingTranslator",
+        "omomp.todo",
         "omp",
         "omp.cli",
         "omp.configDir",
