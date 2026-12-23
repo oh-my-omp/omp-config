@@ -19,7 +19,7 @@
 
 1. **omp 不用退出码表达配置故障。** 扩展 import 抛错、`session_start` 或 `before_agent_start` 抛错、system-prompt-replace 规则找不到目标，进程都以 0 退出。故障出现在 stderr（如 `Failed to load extension …`、`system-prompt-replace: … found no target …`），RPC 的 `extension_error` 事件，`$HOME/.omp/logs/omp.<date>.<pid>.log` 中 `warn` / `error` 级记录。
 2. **一部分故障要真实模型请求才出现。** `before_agent_start` 只在 prompt 被准备时运行，而 omp 在此之前检查模型凭据；没有可用模型时，启动类检查走不到这些钩子。
-3. **配置引用检查没有凭据的模型。** `task.agentModelOverrides` 引用 anthropic 与 commandcode 模型。翻译偏好归插件与本机，本检查不分发或读取。扩展模型角色（`@input-polish`、`@task-completion-judge`、`@task-split-check`）放在本机 `modelRoles`，检查不指定它们，所以这些扩展继续走宿主 `default` 角色链（绑定免费模型），或自行报告“没有模型”。
+3. **配置引用检查没有凭据的模型。** `task.agentModelOverrides` 引用 anthropic 与 commandcode 模型。翻译偏好归插件与本机，本检查不分发或读取。扩展模型角色（`@task-completion-judge`、`@task-split-check`）放在本机 `modelRoles`，检查不指定它们，所以这些扩展继续走宿主 `default` 角色链（绑定免费模型），或自行报告“没有模型”。
 4. **Kilo 网关的 `:free` 模型允许匿名调用、不计费**（kilo.ai 文档：每 IP 每小时 200 次）。`nvidia/nemotron-3-ultra-550b-a55b:free` 能处理完整配置的 system prompt（约 2 万 token）。同期实测：`bansos` 免费 Muse 与 Zen big-pickle 返回 429 `FreeUsageLimitError`；`opencode-go` 按官方价目收费；Kilo `cohere/north-mini-code:free` 对完整配置的请求返回 422。
 
 ### 需求
@@ -130,7 +130,7 @@ flowchart TB
 - 工具调用与 subagent 派发路径（`todo-ng` 的 `todo` 及其提醒、`isolation-nudge`、`task-split-check`、`task-completion-judge`、`ctx` 等工具的行为）；
 - 模型的措辞与 helper 的判定：本地模式下每条回复都是脚本给出的；
 - 付费模型本身的可用性和凭据；
-- TUI 专属行为（`input-polish` 的按键与预览 picker，`omp-thinking-translator` 的渲染）；本仓库的 UI 表面由 [UI E2E 套件](#ui-e2e-套件) 驱动；
+- TUI 专属行为（`omp-thinking-translator` 的渲染）；本仓库的 UI 表面由 [UI E2E 套件](#ui-e2e-套件) 驱动；
 - 自动更新的联网路径（`auto`、`/omp-config-autoupdate run`）和维护命令（`/update-omp`、`/sync-omp-config`、`/migrate-omp-keys`）；
 - skills：检查以 `skills.enabled: false` 运行，插件自带的 skills 与 omp 的 skill 描述压缩都不经过；
 - Windows 的 `omp-light.exe`。
@@ -191,7 +191,6 @@ CI_KEEP_ROOT=1 bun ci/check.ts       # 保留临时根目录以便排查
 |---|---|---|
 |`watchdog-command`|`/watchdog`|列表、`off <name> session`、再列一次：通知按顺序出现且为通知样式；没有模型请求；watchdog 文件不变|
 |`omp-config-autoupdate-command`|`/omp-config-autoupdate`|状态、`on`、状态：通知按顺序出现；没有模型请求；开关写进本次运行的插件设置。不驱动 `run`，因为它会访问 GitHub|
-|`input-polish-preview-tui`、`input-polish-preview-tern`|`input-polish` widget|在草稿上按快捷键打开带润色稿的预览，Enter 把润色稿作为 prompt 发出，在第二份草稿上再按快捷键重新打开预览，其下的草稿变暗。Tern 使用 `alt+enter`，因为无头 Tern 把 Option+字母组合键作为单个字母发送|
 |`omomp-changelog-start-and-command`|`omomp-changelog-start` 消息、`/omomp-changelog`|升级过的成员显示摘要式启动消息并推进标记；`/omomp-changelog last` 只显示最近一个发布日|
 |`omomp-changelog-start-expanded`|`omomp-changelog-start` 消息|`startup.changelogMode: expanded` 显示各发布日及其分类与条目|
 |`turn-judge-replayed-prompt`|`turn-judge` 消息|恢复的会话中带两条判断的提示渲染出两个标题及其 markdown；下一个请求带上两条提示|

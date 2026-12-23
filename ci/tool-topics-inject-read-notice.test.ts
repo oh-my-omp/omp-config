@@ -54,7 +54,7 @@ describe("tool-topics read-failures-notice injection", () => {
 		expect(
 			await read({
 				path: "/work/docs/extensions.md:175-195",
-				text: "175|### input-polish\n\n[Showing lines 175-195 of 253. Use :196- to continue. Some lines truncated to 768 chars. Use :raw:180-180 to read line 180 whole; cut lines run to line 195, each read the same way]",
+				text: "175|### lang-nag\n\n[Showing lines 175-195 of 253. Use :196- to continue. Some lines truncated to 768 chars. Use :raw:180-180 to read line 180 whole; cut lines run to line 195, each read the same way]",
 			}),
 		).toContain(FAILURES_TOPIC);
 	});

@@ -266,10 +266,6 @@ model {
         description '判断回合是否该继续、语言是否合规，在后台看护会话并重启宿主'
       }
 
-      inputPolish = component '输入润色' {
-        description '在操作员提交前润色输入框里的文字'
-      }
-
       omompMeta = component 'omomp 自维护' {
         description '在主会话启动时运行配置更新器，合并显示各包更新日志，并导出面向人文字的语言'
       }
@@ -818,10 +814,6 @@ model {
   omomp.ompConfig.turnWatch -> omp.main.toolGate '注册宿主重启工具'
   omomp.ompConfig.turnWatch -> omp.main.ui '注册渲染器与看护命令，捕获交互模式以重启宿主'
   omomp.ompConfig.turnWatch -> omp.main.jobs '用受管定时器延迟重启'
-
-  omp.main.ui -> omomp.ompConfig.inputPolish '提交前交它变换输入并转发按键'
-  omomp.ompConfig.inputPolish -> omp.main.ui '挂输入框钩子与预览组件'
-  omomp.ompConfig.inputPolish -> omp.main.session '开辅助会话润色输入并以用户身份提交'
 
   omp.main.extRunner -> omomp.ompConfig.omompMeta '交来主会话启动事件'
   omp.main.session -> omomp.ompConfig.omompMeta '分派更新与更新日志命令'

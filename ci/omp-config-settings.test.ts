@@ -42,7 +42,7 @@ if (command === "list") {
 	save();
 	if (state.clobber) {
 		const config = join(state.path, "..", "..", "config.yml");
-		if (existsSync(config)) writeFileSync(config, readFileSync(config, "utf8").replace(/^(  input-polish: ).*@smol.*$/m, "$1x/other"));
+		if (existsSync(config)) writeFileSync(config, readFileSync(config, "utf8").replace(/^(  task-completion-judge: ).*@smol.*$/m, "$1x/other"));
 	}
 	const overrides = join(process.cwd(), ".omp", "plugin-overrides.json");
 	const project = existsSync(overrides) ? (JSON.parse(readFileSync(overrides, "utf8")).settings?.["omp-config"] ?? {}) : {};
@@ -132,6 +132,8 @@ const HOST_OMOMP = [
 	"  key: ctrl+enter",
 	"  instruction: tighten it",
 	"  fallbackRole: smol",
+	"task-completion-judge:",
+	"  fallbackRole: smol",
 	"tool-policy-nag:",
 	"  detector: heuristic",
 	"  form:",
@@ -185,8 +187,6 @@ describe("settings move", () => {
 		expect(state.path).toBe(join(agentDir, "extensions/_shared"));
 		expect(state.settings).toEqual({
 			"lang-nag.instruction": "speak plainly",
-			"input-polish.key": "ctrl+enter",
-			"input-polish.instruction": "tighten it",
 			"tool-policy-nag.form.afterHits": 5,
 			"omp-config-autoupdate.enabled": true,
 			"omp-config-autoupdate.exclude": "PERSONALITY.md",
@@ -201,9 +201,10 @@ describe("settings move", () => {
 			"---\nname: task:free1\ndescription: worker\ncompletionJudge: true\nsplitCheck: true\n---\nBody.\n",
 		);
 		expect(Bun.YAML.parse(readFileSync(join(agentDir, "config.yml"), "utf8"))).toEqual({
-			modelRoles: { default: "x/main", "task-split-check": "x/pinned:medium", "input-polish": "@smol" },
+			modelRoles: { default: "x/main", "task-split-check": "x/pinned:medium", "task-completion-judge": "@smol" },
 		});
-		expect(report.notes).toContain("input-polish.fallbackRole became modelRoles.input-polish: @smol");
+		expect(report.notes).toContain("task-completion-judge.fallbackRole became modelRoles.task-completion-judge: @smol");
+		expect(report.notes).toContain("input-polish section dropped: the input-polish extension is retired");
 		expect(report.notes).toContain(
 			'modelRoles.task-split-check already assigned ("x/pinned:medium"); task-split-check.fallbackRole @smol not applied',
 		);
@@ -263,18 +264,20 @@ describe("settings move", () => {
 		const src = repo();
 		const agentDir = temp("omp-settings-agent-");
 		writeTree(agentDir, {
-			"omomp.yml": "input-polish:\n  fallbackRole: smol\n",
+			"omomp.yml": "task-completion-judge:\n  fallbackRole: smol\n",
 			"config.yml": "modelRoles:\n  default: x/main\n",
 		});
 		const omp = fakeOmp({ clobber: true });
 		const report = applyCli(src, agentDir, omp.env);
 		expect(report.errors).toEqual([]);
-		expect(report.notes).toContain("input-polish.fallbackRole became modelRoles.input-polish: @smol");
+		expect(report.notes).toContain("task-completion-judge.fallbackRole became modelRoles.task-completion-judge: @smol");
 		expect(Bun.YAML.parse(readFileSync(join(agentDir, "config.yml"), "utf8"))).toEqual({
-			modelRoles: { default: "x/main", "input-polish": "x/other" },
+			modelRoles: { default: "x/main", "task-completion-judge": "x/other" },
 		});
-		expect(report.notes).toContain('omomp section input-polish left in place: not stored: modelRoles.input-polish as "@smol"');
-		expect(readFileSync(join(agentDir, "omomp.yml"), "utf8")).toBe("input-polish:\n  fallbackRole: smol\n");
+		expect(report.notes).toContain(
+			'omomp section task-completion-judge left in place: not stored: modelRoles.task-completion-judge as "@smol"',
+		);
+		expect(readFileSync(join(agentDir, "omomp.yml"), "utf8")).toBe("task-completion-judge:\n  fallbackRole: smol\n");
 	}, 60_000);
 
 	test("invalid, customized, refused and excluded sections stay with a note while the rest moves and retired ones drop", () => {
@@ -530,7 +533,7 @@ describe("project sections move", () => {
 			[".omp/model-compaction.json", ".omp/omomp.yml", ".omp/plugin-overrides.json"].map((rel) => join(project, rel)),
 		);
 		const result = migrateProject(work);
-		expect(result.kept.map((entry) => entry.section).toSorted()).toEqual(["input-polish", "omomp-lang"]);
+		expect(result.kept.map((entry) => entry.section).toSorted()).toEqual(["omomp-lang"]);
 		expect(JSON.parse(readFileSync(join(project, ".omp/plugin-overrides.json"), "utf8"))).toEqual({
 			disabled: ["other"],
 			settings: { "omp-config": { "lang-nag.language": "English", "lang-nag.instruction": "project voice" } },
@@ -542,11 +545,10 @@ describe("project sections move", () => {
 			],
 		});
 		expect(Bun.YAML.parse(readFileSync(join(project, ".omp/omomp.yml"), "utf8"))).toEqual({
-			"input-polish": { fallbackRole: "smol" },
 			"omomp-lang": { language: "en" },
 		});
 		const again = planProject(project, manifest);
-		expect(again.kind === "stuck" && again.kept.map((entry) => entry.section).toSorted()).toEqual(["input-polish", "omomp-lang"]);
+		expect(again.kind === "stuck" && again.kept.map((entry) => entry.section).toSorted()).toEqual(["omomp-lang"]);
 	});
 
 	test("a file left with nothing is deleted; a project without omomp sections has nothing to move", () => {

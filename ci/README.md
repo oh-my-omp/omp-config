@@ -19,7 +19,7 @@ The following properties come from measurements in an isolated HOME (omp 18.8.7,
 
 1. **omp does not report config faults through its exit code.** An extension import that throws, a `session_start` or `before_agent_start` that throws, or a system-prompt-replace rule that finds no target all exit the process with 0. Faults show up in stderr (such as `Failed to load extension …` or `system-prompt-replace: … found no target …`), RPC `extension_error` events, and `warn` / `error` records in `$HOME/.omp/logs/omp.<date>.<pid>.log`.
 2. **Some faults appear only with a real model request.** `before_agent_start` runs only when a prompt is prepared, and omp checks model credentials before that; without a usable model, startup-only checks never reach these hooks.
-3. **The config references models whose credentials the check does not have.** `task.agentModelOverrides` names anthropic and commandcode models. Translator preferences are plugin/machine-owned and are neither shipped nor read by this check. Extension model roles (`@input-polish`, `@task-completion-judge`, `@task-split-check`) live in machine-local `modelRoles`, which the check leaves unassigned, so those extensions continue to the host `default` role chain (bound to the free model) or report "no model" on their own.
+3. **The config references models whose credentials the check does not have.** `task.agentModelOverrides` names anthropic and commandcode models. Translator preferences are plugin/machine-owned and are neither shipped nor read by this check. Extension model roles (`@task-completion-judge`, `@task-split-check`) live in machine-local `modelRoles`, which the check leaves unassigned, so those extensions continue to the host `default` role chain (bound to the free model) or report "no model" on their own.
 4. **The Kilo gateway's `:free` models allow anonymous calls at no charge** (kilo.ai docs: 200 per IP per hour). `nvidia/nemotron-3-ultra-550b-a55b:free` handles the full config's system prompt (about 20k tokens). Measured at the same time: the free `bansos` Muse and Zen big-pickle returned 429 `FreeUsageLimitError`; `opencode-go` charges by its official price list; Kilo `cohere/north-mini-code:free` returned 422 for the full config's request.
 
 ### Requirements
@@ -130,7 +130,7 @@ The check does not cover:
 - tool calls and subagent dispatch paths (the behavior of tools such as `todo-ng`'s `todo` and its reminders, `isolation-nudge`, `task-split-check`, `task-completion-judge` and `ctx`);
 - the model's wording and helper verdicts: in local mode every reply is scripted;
 - the availability and credentials of the paid models themselves;
-- TUI-only behavior (`input-polish`'s keys and preview picker, `omp-thinking-translator`'s rendering); the [UI E2E suite](#ui-e2e-suite) drives this repository's UI surfaces;
+- TUI-only behavior (`omp-thinking-translator`'s rendering); the [UI E2E suite](#ui-e2e-suite) drives this repository's UI surfaces;
 - the networked path of automatic update (`auto`, `/omp-config-autoupdate run`) and the maintenance commands (`/update-omp`, `/sync-omp-config`, `/migrate-omp-keys`);
 - skills: the check runs with `skills.enabled: false`, so neither the skills plugins ship nor omp's skill description compression is exercised;
 - `omp-light.exe` on Windows.
@@ -191,7 +191,6 @@ The failure feedback is split by event:
 |---|---|---|
 |`watchdog-command`|`/watchdog`|List, `off <name> session`, list again: the notices in order and in notice style; no model request; the watchdog file is unchanged|
 |`omp-config-autoupdate-command`|`/omp-config-autoupdate`|Status, `on`, status: the notices in order; no model request; the switch lands in the run's plugin settings. `run` is not driven, because it fetches GitHub|
-|`input-polish-preview-tui`, `input-polish-preview-tern`|`input-polish` widget|The key on a draft opens the preview with the polished draft, Enter sends the polished draft as the prompt, the key on a second draft opens the preview again with the draft dimmed under it. Tern uses `alt+enter`, because headless Tern sends an Option+letter chord as the plain letter|
 |`omomp-changelog-start-and-command`|`omomp-changelog-start` message, `/omomp-changelog`|An upgraded member shows the summary start message and advances the marker; `/omomp-changelog last` shows only the latest release day|
 |`omomp-changelog-start-expanded`|`omomp-changelog-start` message|`startup.changelogMode: expanded` shows the release days with their categories and entries|
 |`turn-judge-replayed-prompt`|`turn-judge` message|A resumed session holding a prompt with two judgments renders both heads and their markdown; the next request carries both prompts|

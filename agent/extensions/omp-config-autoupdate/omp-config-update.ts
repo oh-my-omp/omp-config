@@ -235,7 +235,6 @@ function retired(ctx: Pick<PlanContext, "todoRequired" | "subagentRequired">, le
 const SUPERSEDED: readonly Supersession[] = [
 	...[
 		"append-system-model",
-		"input-polish",
 		"lang-nag",
 		"omp-config-autoupdate",
 		"repo-rules",

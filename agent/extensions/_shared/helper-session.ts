@@ -17,14 +17,11 @@ interface HelperPrompt {
 	readonly prompt: string;
 	readonly cwd?: string;
 	readonly toolNames?: readonly string[];
-	readonly systemPrompt: "default" | "none";
 	readonly signal?: AbortSignal;
 	readonly hooks?: readonly HelperHook[];
-	/** Must not throw; throttle in the caller. */
-	readonly onText?: (partial: string) => void;
 }
 
-export type HelperResult =
+type HelperResult =
 	| { readonly kind: "text"; readonly text: string }
 	| { readonly kind: "canceled" }
 	| { readonly kind: "provider-error"; readonly message: string }
@@ -70,7 +67,6 @@ export async function runHelperPrompt(ctx: ExtensionContext, request: HelperProm
 				factory,
 				error: null,
 			})),
-			...(request.systemPrompt === "none" ? { systemPrompt: [] } : {}),
 		}));
 	} catch (error) {
 		return { kind: "failed", message: errorText(error) };
@@ -85,10 +81,7 @@ export async function runHelperPrompt(ctx: ExtensionContext, request: HelperProm
 	const unsubscribe = session.subscribe((event) => {
 		if (event.type === "message_update") {
 			const update = event.assistantMessageEvent;
-			if (update.type === "text_delta") {
-				partial += update.delta;
-				if (!signal?.aborted) request.onText?.(partial);
-			}
+			if (update.type === "text_delta") partial += update.delta;
 		} else if (event.type === "agent_end") {
 			final.answer = finalAnswer(event.messages);
 		}

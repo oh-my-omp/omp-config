@@ -37,12 +37,11 @@ const LEGACY_SOURCES: Partial<Record<Section, readonly string[]>> = {
 
 const FALLBACK_ROLES: Partial<Record<Section, readonly string[]>> = {
 	judge: [],
-	"input-polish": ["input-polish"],
 	"task-completion-judge": ["task-completion-judge"],
 	"task-split-check": ["task-split-check"],
 };
 
-const RETIRED: readonly Section[] = ["doc-polish"];
+const RETIRED: readonly Section[] = ["doc-polish", "input-polish"];
 
 const MOVED: Partial<Record<Section, string>> = {
 	"subagent-usage": "its consent is now the omp-subagent-ng plugin's subagent-usage.enabled; run /subagent-usage on to grant it again",

@@ -17,16 +17,15 @@
 | 7 | `turn-judge` | [turn-judge](#turn-judge) | 主 + 子，按文件条件 | 否 | `TURN-JUDGE-*.md`（仓库示例或本机文件） | 编写判定问题、触发规则、提醒和会话条件，绑定适合的判定或聊天模型 |
 | 8 | `lang-nag` | [lang-nag](#lang-nag) | 主会话 | 是 | `lang-nag.language`、`lang-nag.instruction` | 在本机或项目中选择回复语言与提醒措辞；需要专用聊天判定时绑定 `@lang-nag` |
 | 9 | `child-memory-warning` | [child-memory-warning](#child-memory-warning) | 进程全局，仅 macOS | 是 | `child-memory-warning.thresholdGiB` | 在本机或项目中按自己的硬件和负载选择告警阈值 |
-| 10 | `input-polish` | [input-polish](#input-polish) | 主 TUI | 是 | `input-polish.key`、`input-polish.instruction` | 选择快捷键和改写指令；将 `@input-polish` 绑定到自己的可用模型；快捷键同时被占用时告警一次 |
-| 11 | `wt-tool` | [wt-tool](#wt-tool) | 主 TUI | 是 | 无配置文件 | 通过工具选择工作树分支，并核对移除时的状态 |
-| 12 | `harness-restart` | [harness-restart](#harness-restart) | 主 TUI | 是 | 无配置文件 | 带原因请求重启，重启后恢复会话 |
-| 13 | `omp-config-autoupdate` | [安装、同步与维护](operations.zh-CN.md#omp-config-autoupdate) | 根主会话 | 是 | `omp-config-autoupdate.enabled`、`.conflicts`、`.exclude` | 通过 `/omp-config-autoupdate` 选择启动更新及冲突处理方式，按需适配冲突 |
-| 14 | `omomp-lang` | [omomp-lang](#omomp-lang) | 进程全局 | 是 | `omomp-lang.language` 或环境变量 | 在本机设置中选择界面语言，或用 `OMOMP_LANG` 覆盖 |
-| 15 | `tool-topics` | [tool-topics](#tool-topics) | 主 + 子；进程全局路由 | 是 | 同目录的 `TOPIC-*.md` 和 `SURFACE-*.md` | 修改或添加 OMP 自有工具的说明、专题与 `inject` 投递规则，重启 OMP 后加载 |
-| 16 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 是 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
-| 17 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
-| 18 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
-| 19 | `wait-guard` | [wait-guard](#wait-guard) | 主 + 子 | 是 | `wait-guard.enabled`、`wait-guard.maxSeconds`、`wait-guard.instruction` | 在本机或项目中定制连续 `wait` 最长时间与超时后的强制排查指令 |
+| 10 | `wt-tool` | [wt-tool](#wt-tool) | 主 TUI | 是 | 无配置文件 | 通过工具选择工作树分支，并核对移除时的状态 |
+| 11 | `harness-restart` | [harness-restart](#harness-restart) | 主 TUI | 是 | 无配置文件 | 带原因请求重启，重启后恢复会话 |
+| 12 | `omp-config-autoupdate` | [安装、同步与维护](operations.zh-CN.md#omp-config-autoupdate) | 根主会话 | 是 | `omp-config-autoupdate.enabled`、`.conflicts`、`.exclude` | 通过 `/omp-config-autoupdate` 选择启动更新及冲突处理方式，按需适配冲突 |
+| 13 | `omomp-lang` | [omomp-lang](#omomp-lang) | 进程全局 | 是 | `omomp-lang.language` 或环境变量 | 在本机设置中选择界面语言，或用 `OMOMP_LANG` 覆盖 |
+| 14 | `tool-topics` | [tool-topics](#tool-topics) | 主 + 子；进程全局路由 | 是 | 同目录的 `TOPIC-*.md` 和 `SURFACE-*.md` | 修改或添加 OMP 自有工具的说明、专题与 `inject` 投递规则，重启 OMP 后加载 |
+| 15 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 是 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
+| 16 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
+| 17 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
+| 18 | `wait-guard` | [wait-guard](#wait-guard) | 主 + 子 | 是 | `wait-guard.enabled`、`wait-guard.maxSeconds`、`wait-guard.instruction` | 在本机或项目中定制连续 `wait` 最长时间与超时后的强制排查指令 |
 
 ---
 
@@ -185,16 +184,6 @@ cwd: /absolute/path/to/leader-checkout
 - 跨连续未结清的 `wait` 调用累计等待时长（含带增量 `hasNewOutput` 输出行的超时快照、空 job 的回复/服务超时以及非本扩展触发的外部打断）。无论第 1 次还是第 N 次调用 `wait`，只要累计时间达到 `maxSeconds`，就向运行中的 `wait` 发送 `omp-config/wait-guard` 的 `aside` 消息（`attribution: "agent"`，以 warning section 渲染）强制打断并让 `wait` 立即返回；若 `wait` 在同一时刻已自然超时返回，则在 `tool_result` 附加 `additionalContext`。指令要求模型立刻检查，明确指出性能过慢、网络异常与卡死都属于故障。
 - 达限后进入强制检查状态：在至少一次实质检查/处置工具（除 `wait`、`todo`、`think` 外的工具）执行完成、某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩之前，在 `tool_call` 中拦截后续 `wait`（包括与尚未完成检查工具同批并发的 `wait`）。若会话活动工具中除 `wait`/`todo`/`think`/`yield` 外没有任何可用检查工具，则不死锁拦截，而是按新窗口放行。同时向 `_shared/omomp-shared/compact-handoff.ts` 注册 `StatelessNoiseGuard`，将瞬时超时提醒排除出压缩摘要。
 - 检查只开启新的 `maxSeconds` 窗口，不结束这段等待：一段等待从上次清零后的第一次 `wait` 开始，只有某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩才结束。每次触发（打断、自然超时返回，或外部打断使窗口越过上限后的第一次拦截）都记下这段等待第几次触发、自首次 `wait` 起经过的时间和 `wait` 累计时长；第 2 次起，指令与拦截理由以这些累计开头，指出前几次检查都没有让等待结束，要求查清目标为何未完成、催办或缩小范围（必要时终止）、并行推进不依赖它的工作，主会话还要用 `write out://` 告诉用户。渲染头改为「wait-guard：同一段等待第 N 次触发 — 自首次 wait 起已过 <经过>，wait 累计 <累计>（每窗口上限 <上限>）— 必须处置」。
-
-### input-polish
-
-源码：`agent/extensions/input-polish/`。仅在主会话交互式 TUI 运行。
-
-经 `ctx.ui.composer`（按键处理、装饰与提交变换）接入输入框；预览打开期间另经 `ctx.ui.onTerminalInput` 读取原始终端输入里的 `Esc` 与 `Ctrl+C`，否则这两个键会先被 omp 自己的输入框绑定（`app.interrupt`、`app.clear`）拿走，到不了 composer 钩子。在输入框按下 `input-polish.key` 设置（`omp-config`；默认 `alt+s`：omp 既不保留它，也没有键位动作占用它，所以它能到达 composer 钩子，且不会出现下文的告警；可选值 `alt+enter` 被 omp 保留给编辑器的换行键，没有键位动作占用它，同样能到达 composer 钩子，但会出现下文「omp 保留了该键」的告警，启用 `input-polish` 后它不再换行，换行仍可用 `shift+enter` 与 `ctrl+j`；可选值 `ctrl+enter` 要先把 omp 的 `app.approval.approve` 与 `app.message.followUp` 从它上面改绑走才生效）时，用 `@input-polish` 及 `default` 角色链（改写指令取 `input-polish.instruction`，manifest 默认 `在不改变原意的前提下，改写到听起来会让人更加想努力、能激动人心，但不要太夸张。`；项目覆盖优先于机器值）在 `taskDepth: 1` 无工具内存会话中改写草稿，流式显示在贴着输入框的非模态 picker 中（role `input-polish.preview`；Tern 里从输入框升起，终端里位于输入框上方），输入框内原草稿不变并变暗：
-
-- 生成完成后按 `Enter` 发出改写稿：picker 关闭、输入框清空，改写稿作为一条用户消息发出一次（`pi.sendUserMessage`：空闲时开始一轮，agent 正在输出时与 `Enter` 一样作为 steer）；从 Tern 输入框发送时，这次发送被取消，改写稿同样这样发出。点击 picker 的「使用润色稿」按钮把改写稿放入输入框但不发送。按 `Esc` 或 `Ctrl+C` 取消并保留原草稿。改写仍在流式生成或已失败时，`Enter` 与发送都被拦下。
-- 空白草稿及以 `/`、`!`、`$` 开头的草稿不处理。草稿按纯文本读取，改写稿也按纯文本发出：草稿里的粘贴、图片或其他 chip 只以标签交给模型，发出改写稿时 chip 的内容会丢失。若改写结果改变了字面的 `[Paste #N …]` 或 `[Image #N …]` 文本，直接报错并显示在 picker 中。
-- 主会话交互式 TUI 附着时，若快捷键同时被 omp 或其他扩展占用，每个进程告警一次（写入日志并显示）：点名占用它的 omp 键位动作（可在 `~/.omp/agent/keybindings.yml` 中改绑），或说明 omp 保留了该键，或点名绑定它的扩展。omp 的键位动作与其他扩展的快捷键先于 composer 钩子响应按键：快捷键被其中之一占用时（omp 默认把 `ctrl+enter` 给了 `app.approval.approve` 与 `app.message.followUp`），按下它执行的是那个动作，改绑之前不会开始润色；omp 只是保留而没有动作占用的键（如 `alt+enter`）会先于编辑器的换行处理交给 `input-polish`。
 
 ### wt-tool
 

@@ -10,6 +10,7 @@
 
 ### Removed
 
+- Removed the `input-polish` extension with its shortcut, its `input-polish.*` settings and its `@input-polish` model role; an update drops an old `input-polish` section of `omomp.*` with a note, and a `modelRoles.input-polish` you set yourself stays unused until you delete it
 - Removed the `omp-playbooks` plugin from the plugin list, install script comments, and plugin documentation
 
 ### Fixed

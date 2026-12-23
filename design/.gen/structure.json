@@ -184,7 +184,6 @@
       "kind": "container",
       "parent": "omomp",
       "children": [
-        "omomp.ompConfig.inputPolish",
         "omomp.ompConfig.omompMeta",
         "omomp.ompConfig.operationGuards",
         "omomp.ompConfig.promptRewrite",
@@ -193,16 +192,6 @@
       ],
       "tags": [],
       "group": "宿主配置",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.ompConfig.inputPolish",
-      "kind": "component",
-      "parent": "omomp.ompConfig",
-      "children": [],
-      "tags": [],
-      "group": null,
       "business": false,
       "contract": null
     },
@@ -1129,16 +1118,6 @@
       "source": "omomp.ompConfig",
       "target": "omp.main.urlRouter",
       "title": "替换内置帮助协议"
-    },
-    {
-      "source": "omomp.ompConfig.inputPolish",
-      "target": "omp.main.session",
-      "title": "开辅助会话润色输入并以用户身份提交"
-    },
-    {
-      "source": "omomp.ompConfig.inputPolish",
-      "target": "omp.main.ui",
-      "title": "挂输入框钩子与预览组件"
     },
     {
       "source": "omomp.ompConfig.omompMeta",
@@ -2352,11 +2331,6 @@
     },
     {
       "source": "omp.main.ui",
-      "target": "omomp.ompConfig.inputPolish",
-      "title": "提交前交它变换输入并转发按键"
-    },
-    {
-      "source": "omp.main.ui",
       "target": "omomp.ompConfig.omompMeta",
       "title": "回调更新日志渲染器"
     },
@@ -2568,7 +2542,6 @@
         "checkout",
         "omomp.configUpdater",
         "omomp.ompConfig",
-        "omomp.ompConfig.inputPolish",
         "omomp.ompConfig.omompMeta",
         "omomp.ompConfig.operationGuards",
         "omomp.ompConfig.promptRewrite",

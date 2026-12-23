@@ -256,7 +256,6 @@ export async function runReviewer(
 		model: reviewer.model,
 		thinkingLevel: reviewer.thinkingLevel,
 		prompt: buildReviewPrompt(spec.guidance, transcript, spec.inject, spec.tools, watchedSession(ctx)),
-		systemPrompt: "default",
 		toolNames: spec.tools,
 		signal: AbortSignal.any([signal, AbortSignal.timeout(REVIEW_TIMEOUT_MS)]),
 	});
@@ -357,7 +356,6 @@ export async function runObserver(
 		model: observer.model,
 		thinkingLevel: observer.thinkingLevel,
 		prompt: buildObservePrompt(spec.guidance, transcript, spec.tools, watchedSession(ctx)),
-		systemPrompt: "default",
 		toolNames: spec.tools,
 		hooks: [failedCommandGuard(envPrefix(spec.env)), ...(spec.env.length > 0 ? [bashEnvHook(spec.env)] : [])],
 		signal: AbortSignal.any([signal, deadline]),

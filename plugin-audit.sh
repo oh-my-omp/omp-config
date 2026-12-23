@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE="5974c4fa2f237b951befa935d45d8cd8efd5d30e"
+BASE="c5be53973ac1992f96da8b380d2b9613006aa6ef"
 SCRIPT="install-plugins.sh"
 PLUGINS_PKG="$HOME/.omp/plugins/package.json"
 

@@ -16,7 +16,6 @@ import {
 	tuiStylesDiffer,
 	type UiE2eFixtureContext,
 	type UiE2eRequest,
-	type UiE2eScenario,
 } from "../agent/extensions/_shared/omomp-shared/ui-e2e.ts";
 
 const EXTENSIONS = "agent/extensions";
@@ -46,10 +45,6 @@ function newInput(request: UiE2eRequest): string {
 		.slice(start)
 		.map((message) => message.text)
 		.join("\n");
-}
-
-function lastUserText(request: UiE2eRequest): string {
-	return wireMessages(request).findLast((message) => message.role === "user")?.text ?? "";
 }
 
 function tuiShows(screen: TuiScreen, needle: string): TuiTextMatch {
@@ -145,43 +140,6 @@ const WATCHDOG_OFF = "e2e-guard: OFF · global on · session off";
 const AUTOUPDATE_OFF = "omp-config: auto-update is off, conflicts are only notified";
 const AUTOUPDATE_SWITCHED = "omp-config: auto-update on; takes effect from the next OMP start";
 const AUTOUPDATE_ON = "omp-config: auto-update is on, conflicts are only notified";
-
-const FIRST_DRAFT = "ship the e2e draft";
-const FIRST_POLISHED = "Ship the polished e2e draft today";
-const SECOND_DRAFT = "check the second draft";
-const SECOND_POLISHED = "Check the second polished draft now";
-const POLISH_REPLY = "Main model got the polished draft";
-const POLISH_READY = "Polished draft";
-const POLISH_USE = "Use polished text";
-const POLISH_KEEP = "Keep original";
-
-const polishBase = {
-	covers: [{ kind: "widget", file: `${EXTENSIONS}/input-polish/composer.ts`, name: "input-polish" }],
-	extensions: [`${EXTENSIONS}/input-polish/index.ts`],
-	models: [{ id: "main" }, { id: "polisher" }],
-	model: "scripted/main",
-	config: { modelRoles: { default: "scripted/main", "input-polish": "scripted/polisher" } },
-	provider: {
-		kind: "dynamic",
-		reply(request) {
-			if (request.model !== "polisher") return { text: POLISH_REPLY };
-			return { text: lastUserText(request).includes(JSON.stringify(SECOND_DRAFT)) ? SECOND_POLISHED : FIRST_POLISHED };
-		},
-	},
-} satisfies Partial<UiE2eScenario>;
-
-function assertPolishRequests(requests: readonly UiE2eRequest[]): void {
-	const polisher = requests.filter((request) => request.model === "polisher");
-	const main = requests.filter((request) => request.model === "main");
-	assert.equal(polisher.length, 2, "input-polish did not ask its role model once per chord");
-	assert.ok(
-		polisher[0] !== undefined && lastUserText(polisher[0]).includes(JSON.stringify(FIRST_DRAFT)),
-		"the first polish prompt lacks the draft",
-	);
-	assert.equal(main.length, 1, "accepting the preview did not send exactly one prompt");
-	const sent = main[0] === undefined ? "" : lastUserText(main[0]);
-	assert.ok(sent.endsWith(FIRST_POLISHED) && !sent.includes(FIRST_DRAFT), `accepting the preview sent ${JSON.stringify(sent)}`);
-}
 
 const MEMBER = "omomp-e2e-member";
 const CHANGELOG = [
@@ -489,91 +447,6 @@ export default defineUiE2eSuite({
 					notice.tree.text.includes("/omp-config-autoupdate run updates now"),
 					`the Tern notice lost the run hint: ${notice.tree.text}`,
 				);
-			},
-		},
-		{
-			...polishBase,
-			id: "input-polish-preview-tui",
-			backends: ["tui"],
-			steps: [
-				{ kind: "type", text: FIRST_DRAFT },
-				{ kind: "type", text: "\u001bs" },
-				{ kind: "expect-text", text: FIRST_POLISHED },
-				{ kind: "expect-text", text: POLISH_READY },
-				{ kind: "key", combo: "Enter" },
-				{ kind: "expect-text", text: POLISH_REPLY },
-				{ kind: "type", text: SECOND_DRAFT },
-				{ kind: "type", text: "\u001bs" },
-				{ kind: "expect-text", text: SECOND_POLISHED },
-				{ kind: "expect-text", text: POLISH_READY },
-			],
-			activationMarkers: [FIRST_POLISHED, POLISH_REPLY, SECOND_POLISHED, POLISH_READY],
-			assertCommon({ requests }) {
-				assertPolishRequests(requests);
-			},
-			assertTui({ screen }) {
-				const sent = tuiShows(screen, FIRST_POLISHED);
-				const reply = tuiShows(screen, POLISH_REPLY);
-				const title = tuiShows(screen, "Polish preview");
-				const ready = tuiShows(screen, POLISH_READY);
-				const body = screen.findText(SECOND_POLISHED).find((match) => match.row > ready.row);
-				const actions = tuiShows(screen, "use polished text");
-				const draft = tuiShows(screen, SECOND_DRAFT);
-				assert.ok(body !== undefined, `the preview has no body under its item\n${screen.dumpAnnotated()}`);
-				for (const [upper, lower] of [
-					[sent, reply],
-					[reply, title],
-					[title, ready],
-					[ready, body],
-					[body, actions],
-					[actions, draft],
-				] as const) {
-					tuiBelow(screen, upper, lower);
-				}
-				assert.ok(ready.lineText.includes(SECOND_POLISHED), `the preview item does not show the polished text\n${screen.dumpAnnotated()}`);
-				assert.ok(
-					tuiStylesDiffer(ready.dominantStyle, actions.dominantStyle),
-					`the preview item (${tuiStyleKey(ready.dominantStyle)}) is styled like its action hints (${tuiStyleKey(actions.dominantStyle)})`,
-				);
-				assert.notEqual(
-					tuiColorKey(draft.dominantStyle.fg),
-					tuiColorKey(sent.dominantStyle.fg),
-					`the draft under the open preview is not dimmed\n${screen.dumpAnnotated()}`,
-				);
-			},
-		},
-		{
-			...polishBase,
-			id: "input-polish-preview-tern",
-			backends: ["tern"],
-			pluginSettings: { "omp-config": { "input-polish.key": "alt+enter" } },
-			steps: [
-				{ kind: "type", text: FIRST_DRAFT },
-				{ kind: "key", combo: "Alt+Enter" },
-				{ kind: "tern-shot", name: "preview" },
-			],
-			activationMarkers: ["input-polish: omp reserves alt+enter; input-polish still takes it"],
-			async assertTern({ screen, requests }) {
-				try {
-					await ternShows(screen, ".pk-label", POLISH_READY);
-					await ternShows(screen, ".pk-detail", FIRST_POLISHED);
-					await screen.key("Enter");
-					await screen.expectSurface(POLISH_REPLY);
-					await screen.type(SECOND_DRAFT);
-					await screen.key("Alt+Enter");
-					const detail = await ternShows(screen, ".pk-detail", SECOND_POLISHED);
-					const ready = await ternShows(screen, ".pk-label", POLISH_READY);
-					await ternShows(screen, ".lbl", POLISH_USE);
-					await ternShows(screen, ".lbl", POLISH_KEEP);
-					await ternShows(screen, ".sf-t-dim", SECOND_DRAFT);
-					ternBelow(ready, detail);
-					ternDistinct(ready, detail);
-					assertPolishRequests(requests);
-				} finally {
-					// The runner exits omp by typing /exit into the composer: a draft left there becomes a prompt, omp keeps running and every later Tern scenario fails to boot.
-					await screen.key("Escape");
-					await screen.key("Ctrl+c");
-				}
 			},
 		},
 		{
