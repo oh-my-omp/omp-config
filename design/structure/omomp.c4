@@ -21,7 +21,7 @@ model {
     subagentMore = container '子代理编排' {
       #business
       technology 'omp 插件，在 omp 主进程内运行'
-      description '派发、分叉与编排子代理，审查委派与交回，上报待办超时，并估算子代理用量'
+      description '派发、分叉与编排子代理并补充它们的上下文，审查委派与交回，通报进度与待办超时，并估算子代理用量'
       metadata {
         group '编排'
       }
@@ -467,8 +467,8 @@ model {
   omomp -> openbao '读取远端构建凭据'
   omomp -> afkSolver '提交离席提问'
 
-  omp.main -> omomp.subagentMore '派发事件与派生前征询，执行委派工具'
-  omomp.subagentMore -> omp.main '派生与停止子代理，写会话条目，读代理注册表与设置'
+  omp.main -> omomp.subagentMore '派发事件与派生前征询，执行委派工具与用量命令，交来操作员答复'
+  omomp.subagentMore -> omp.main '派生、联络与停止子代理，请求模型判断，写会话条目，注册工具与命令'
   omomp.subagentMore -> omp.sessionLog '直接读会话转录并放置分叉副本'
   omomp.subagentMore -> omp.configDir '读提示注入规格'
   omomp.subagentMore -> omomp.delegationRecords '读写分叉副本、编排日志与检查记录'
@@ -628,7 +628,7 @@ model {
 
   omp.main.extRunner -> omomp.subagentMore.forkTask '交来派生前、回合启动前、工具结果与会话关闭事件'
   omp.main.toolGate -> omomp.subagentMore.forkTask '执行分叉工具'
-  omomp.subagentMore.forkTask -> omp.main.taskExec '经 task 执行器派生分叉子代理'
+  omomp.subagentMore.forkTask -> omp.main.taskExec '派生分叉子代理'
   omomp.subagentMore.forkTask -> omp.main.session '分叉会话副本并清空副本里的待办'
   omomp.subagentMore.forkTask -> omp.main.loop '让子会话复用来源的提示与请求前缀'
   omomp.subagentMore.forkTask -> omp.sessionLog '读来源转录并放置分叉副本'
@@ -639,9 +639,9 @@ model {
   omp.main.extRunner -> omomp.subagentMore.flow '交来会话开始、切换与派生前事件'
   omp.main.toolGate -> omomp.subagentMore.flow '执行流程与拆分工具'
   omp.main.ui -> omomp.subagentMore.flow '回调流程卡片渲染，交来操作员对拆分请求的答复'
-  omomp.subagentMore.flow -> omp.main.taskExec '经 task 执行器派生子代理并取回隔离改动'
+  omomp.subagentMore.flow -> omp.main.taskExec '派生子代理并取回隔离改动'
   omomp.subagentMore.flow -> omp.main.jobs '登记流程作业，等待与取消子代理作业'
-  omomp.subagentMore.flow -> omp.main.session '把拆分请求投递给流程作者'
+  omomp.subagentMore.flow -> omp.main.session '把拆分请求投递给发起流程的会话'
   omomp.subagentMore.flow -> omomp.delegationRecords '读写编排日志并写检查通过记录'
   omomp.subagentMore.flow -> checkout '用 git 求树并运行检查命令'
   omomp.subagentMore.flow -> omomp.subagentMore.forkTask '请它派生拆分后的各份'
@@ -649,8 +649,8 @@ model {
   omp.main.extRunner -> omomp.subagentMore.swarm '交来会话开始、切换、回合启动前与工具调用事件'
   omp.main.toolGate -> omomp.subagentMore.swarm '执行委派与编排者消息工具'
   omp.main.taskExec -> omomp.subagentMore.swarm '收录编排者的代理定义'
-  omomp.subagentMore.swarm -> omp.main.toolGate '注册委派工具并取出 task 工具'
-  omomp.subagentMore.swarm -> omp.main.taskExec '经 task 执行器派生编排者'
+  omomp.subagentMore.swarm -> omp.main.toolGate '注册委派工具并取用派生工具'
+  omomp.subagentMore.swarm -> omp.main.taskExec '派生编排者'
   omomp.subagentMore.swarm -> omp.main.agentRegistry '查在跑的编排者及其子代理'
   omomp.subagentMore.swarm -> omp.main.jobs '停止编排者并等它的作业结束'
   omomp.subagentMore.swarm -> omp.main.session '询问在跑的编排者是否冲突'
@@ -665,7 +665,7 @@ model {
   omomp.subagentMore.guards -> omomp.leases '为子代理租下它编辑的文件'
 
   omp.main.extRunner -> omomp.subagentMore.completionJudge '交来子代理交付的审查事件'
-  omomp.subagentMore.completionJudge -> omp.main.extRunner '经扩展总线读取待办进度'
+  omomp.subagentMore.completionJudge -> omp.main.extRunner '读取待办进度'
   omomp.subagentMore.completionJudge -> omp.main.session '读子代理会话分支'
   omomp.subagentMore.completionJudge -> omp.main.models '请求完成度判断'
 

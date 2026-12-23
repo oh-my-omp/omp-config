@@ -1462,7 +1462,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omp.main",
-      "title": "派生与停止子代理，写会话条目，读代理注册表与设置"
+      "title": "派生、联络与停止子代理，请求模型判断，写会话条目，注册工具与命令"
     },
     {
       "source": "omomp.subagentMore",
@@ -1527,7 +1527,7 @@
     {
       "source": "omomp.subagentMore.completionJudge",
       "target": "omp.main.extRunner",
-      "title": "经扩展总线读取待办进度"
+      "title": "读取待办进度"
     },
     {
       "source": "omomp.subagentMore.completionJudge",
@@ -1562,12 +1562,12 @@
     {
       "source": "omomp.subagentMore.flow",
       "target": "omp.main.session",
-      "title": "把拆分请求投递给流程作者"
+      "title": "把拆分请求投递给发起流程的会话"
     },
     {
       "source": "omomp.subagentMore.flow",
       "target": "omp.main.taskExec",
-      "title": "经 task 执行器派生子代理并取回隔离改动"
+      "title": "派生子代理并取回隔离改动"
     },
     {
       "source": "omomp.subagentMore.forkTask",
@@ -1597,7 +1597,7 @@
     {
       "source": "omomp.subagentMore.forkTask",
       "target": "omp.main.taskExec",
-      "title": "经 task 执行器派生分叉子代理"
+      "title": "派生分叉子代理"
     },
     {
       "source": "omomp.subagentMore.forkTask",
@@ -1672,12 +1672,12 @@
     {
       "source": "omomp.subagentMore.swarm",
       "target": "omp.main.taskExec",
-      "title": "经 task 执行器派生编排者"
+      "title": "派生编排者"
     },
     {
       "source": "omomp.subagentMore.swarm",
       "target": "omp.main.toolGate",
-      "title": "注册委派工具并取出 task 工具"
+      "title": "注册委派工具并取用派生工具"
     },
     {
       "source": "omomp.subagentMore.swarm",
@@ -1867,7 +1867,7 @@
     {
       "source": "omp.main",
       "target": "omomp.subagentMore",
-      "title": "派发事件与派生前征询，执行委派工具"
+      "title": "派发事件与派生前征询，执行委派工具与用量命令，交来操作员答复"
     },
     {
       "source": "omp.main",
