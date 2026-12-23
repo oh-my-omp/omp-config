@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-12-23
+
 ### Fixed
 
 - An update no longer removes the comments, quoting and blank lines of your own `config.yml`: it changes only the lines of the keys and list entries that differ, and adds a note to its report in the rare case the file has to be rewritten whole
