@@ -1437,12 +1437,12 @@
     {
       "source": "omomp.subagentMore",
       "target": "checkout",
-      "title": "用 git 求树、应用补丁并运行检查命令"
+      "title": "用 git 取出并应用继承的改动，运行准备命令"
     },
     {
       "source": "omomp.subagentMore",
       "target": "omomp.delegationRecords",
-      "title": "读写分叉副本、编排日志与检查记录"
+      "title": "读写分叉副本与编排日志"
     },
     {
       "source": "omomp.subagentMore",
@@ -1462,7 +1462,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omp.main",
-      "title": "派生、联络与停止子代理，请求模型判断，写会话条目，注册工具与命令"
+      "title": "派生、联络与停止子代理，请求模型判断，写会话条目并读其中的定理，注册工具与命令"
     },
     {
       "source": "omomp.subagentMore",
@@ -1492,7 +1492,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omp.main.session",
-      "title": "分叉会话副本并读分支，投递拆分请求与超时通知，询问在跑的代理并写进度条目"
+      "title": "分叉会话副本，读分支与其中的定理，投递拆分请求与超时通知，询问在跑的代理并写进度条目"
     },
     {
       "source": "omomp.subagentMore",
@@ -1542,12 +1542,12 @@
     {
       "source": "omomp.subagentMore.flow",
       "target": "checkout",
-      "title": "用 git 求树并运行检查命令"
+      "title": "用 git 取出前次会话留下的改动"
     },
     {
       "source": "omomp.subagentMore.flow",
       "target": "omomp.delegationRecords",
-      "title": "读写编排日志并写检查通过记录"
+      "title": "读写编排日志"
     },
     {
       "source": "omomp.subagentMore.flow",
@@ -1641,11 +1641,6 @@
     },
     {
       "source": "omomp.subagentMore.swarm",
-      "target": "omomp.delegationRecords",
-      "title": "读检查通过记录"
-    },
-    {
-      "source": "omomp.subagentMore.swarm",
       "target": "omomp.leases",
       "title": "为编排者租下任务路径"
     },
@@ -1667,7 +1662,7 @@
     {
       "source": "omomp.subagentMore.swarm",
       "target": "omp.main.session",
-      "title": "询问在跑的编排者是否冲突"
+      "title": "询问在跑的编排者是否冲突，并读编排者会话里的定理"
     },
     {
       "source": "omomp.subagentMore.swarm",
@@ -1727,7 +1722,7 @@
     {
       "source": "omomp.todo",
       "target": "checkout",
-      "title": "读工作区状态并运行验收命令"
+      "title": "读验收检查清单与工作区状态，运行验收命令并提交改动"
     },
     {
       "source": "omomp.todo",

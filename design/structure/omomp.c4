@@ -34,14 +34,14 @@ model {
       }
 
       flow = component '流程编排' {
-        description '按调用方给出的步骤派发子代理、运行检查并交接结果，并受理子代理的拆分请求'
+        description '按调用方给出的步骤派发子代理并交接结果，并受理子代理的拆分请求'
         metadata {
           group '委派'
         }
       }
 
       swarm = component '编排者委派' {
-        description '把主会话的一项任务交给一个编排者子代理完成，并凭检查通过记录放行它的交回'
+        description '把主会话的一项任务交给一个编排者子代理完成，并凭会话里证明任务已满足的定理放行它的交回'
         metadata {
           group '委派'
         }
@@ -106,7 +106,7 @@ model {
 
     delegationRecords = store '委派记录' {
       technology '会话制品目录中的文件'
-      description '分叉副本、编排日志、看板与检查通过记录'
+      description '分叉副本、编排日志与看板'
       metadata {
         group '编排'
       }
@@ -468,13 +468,13 @@ model {
   omomp -> afkSolver '提交离席提问'
 
   omp.main -> omomp.subagentMore '派发事件与派生前征询，执行委派工具与用量命令，交来操作员答复'
-  omomp.subagentMore -> omp.main '派生、联络与停止子代理，请求模型判断，写会话条目，注册工具与命令'
+  omomp.subagentMore -> omp.main '派生、联络与停止子代理，请求模型判断，写会话条目并读其中的定理，注册工具与命令'
   omomp.subagentMore -> omp.sessionLog '直接读会话转录并放置分叉副本'
   omomp.subagentMore -> omp.configDir '读提示注入规格'
-  omomp.subagentMore -> omomp.delegationRecords '读写分叉副本、编排日志与检查记录'
+  omomp.subagentMore -> omomp.delegationRecords '读写分叉副本与编排日志'
   omomp.subagentMore -> omomp.leases '抢占与释放路径租约'
   omomp.subagentMore -> omomp.usageCache '读写用量校准缓存'
-  omomp.subagentMore -> checkout '用 git 求树、应用补丁并运行检查命令'
+  omomp.subagentMore -> checkout '用 git 取出并应用继承的改动，运行准备命令'
 
   omp.main -> omomp.proofKernel '执行内核工具'
   omomp.proofKernel -> omp.main '登记快照，派发推进与求值子代理，执行检查并写定理条目'
@@ -485,7 +485,7 @@ model {
 
   omp.main -> omomp.todo '派发事件，执行待办工具并回调渲染'
   omomp.todo -> omp.main '投递提醒，写计划条目，注册界面并请求验收判断'
-  omomp.todo -> checkout '读工作区状态并运行验收命令'
+  omomp.todo -> checkout '读验收检查清单与工作区状态，运行验收命令并提交改动'
   omomp.todo -> tern '管理配套 Tern 插件'
 
   omp.main -> omomp.ask '派发事件并执行提问工具'
@@ -616,7 +616,7 @@ model {
   omomp.subagentMore -> omp.main.toolGate '注册委派类工具并取出 task 工具'
   omomp.subagentMore -> omp.main.taskExec '经 task 执行器派生子代理，查代理定义与隔离工作区'
   omomp.subagentMore -> omp.main.agentRegistry '查代理注册表并停止编排代理'
-  omomp.subagentMore -> omp.main.session '分叉会话副本并读分支，投递拆分请求与超时通知，询问在跑的代理并写进度条目'
+  omomp.subagentMore -> omp.main.session '分叉会话副本，读分支与其中的定理，投递拆分请求与超时通知，询问在跑的代理并写进度条目'
   omomp.subagentMore -> omp.main.loop '为分叉子会话复制提示与模型调用钩子'
   omomp.subagentMore -> omp.main.jobs '等待子代理作业并停止运行'
   omomp.subagentMore -> omp.main.models '解析角色模型链并直接请求派发与完成判断'
@@ -642,8 +642,8 @@ model {
   omomp.subagentMore.flow -> omp.main.taskExec '派生子代理并取回隔离改动'
   omomp.subagentMore.flow -> omp.main.jobs '登记流程作业，等待与取消子代理作业'
   omomp.subagentMore.flow -> omp.main.session '把拆分请求投递给发起流程的会话'
-  omomp.subagentMore.flow -> omomp.delegationRecords '读写编排日志并写检查通过记录'
-  omomp.subagentMore.flow -> checkout '用 git 求树并运行检查命令'
+  omomp.subagentMore.flow -> omomp.delegationRecords '读写编排日志'
+  omomp.subagentMore.flow -> checkout '用 git 取出前次会话留下的改动'
   omomp.subagentMore.flow -> omomp.subagentMore.forkTask '请它派生拆分后的各份'
 
   omp.main.extRunner -> omomp.subagentMore.swarm '交来会话开始、切换、回合启动前与工具调用事件'
@@ -653,11 +653,10 @@ model {
   omomp.subagentMore.swarm -> omp.main.taskExec '派生编排者'
   omomp.subagentMore.swarm -> omp.main.agentRegistry '查在跑的编排者及其子代理'
   omomp.subagentMore.swarm -> omp.main.jobs '停止编排者并等它的作业结束'
-  omomp.subagentMore.swarm -> omp.main.session '询问在跑的编排者是否冲突'
+  omomp.subagentMore.swarm -> omp.main.session '询问在跑的编排者是否冲突，并读编排者会话里的定理'
   omomp.subagentMore.swarm -> omp.main.models '编排者不能作答时请求冲突判断'
   omomp.subagentMore.swarm -> omp.main.urlRouter '向编排者投递消息'
   omomp.subagentMore.swarm -> omomp.leases '为编排者租下任务路径'
-  omomp.subagentMore.swarm -> omomp.delegationRecords '读检查通过记录'
 
   omp.main.extRunner -> omomp.subagentMore.guards '交来工具调用与结果、派生前与会话事件'
   omomp.subagentMore.guards -> omp.main.models '请求派发项是否合规的判断'
