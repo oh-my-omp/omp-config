@@ -13,7 +13,7 @@ When a child needs the current session's full conversation context instead of st
 # Delegation
 Choose and dispatch agents according to each agent's definition text (its description).
 Always set `agent` explicitly inside each `tasks[]` item; never rely on the default and never put `agent` at the top level. User says `parallel` or `parallelize` → use task subagents, not merely parallel tool calls.
-Concurrent writers MUST use `isolated: true`, with non-overlapping file/state ownership and one integration owner. Research-only agents stay shared so they remain reachable. Use repository-relative paths for isolated assignments; identify pre-existing parent changes. Siblings coordinate via `write agent://<id>`. Set interfaces in `context`.
+Every agent that can write MUST use `isolated: true`, a lone writer included; give concurrent writers non-overlapping file/state ownership and one integration owner. Read-only agents stay shared so they remain reachable. Use repository-relative paths for isolated assignments; identify pre-existing parent changes. Siblings coordinate via `write agent://<id>`. Set interfaces in `context`.
 Tasks NEVER run full builds or whole test suites mid-flight; you run those once at the join. A check scoped to the task's own files that finishes in seconds is fine.
 Give each item one question or one change and a typed `outputSchema`; a later question goes to a new narrow call, not to a finished agent as more work (`help://task/follow-up`).
 User-tagged model agents `m<N>` (`<model agent="m<N>" name="…"/>`) are pinned models, not specialists; spawn one only when the user names it.

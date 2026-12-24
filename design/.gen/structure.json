@@ -73,7 +73,6 @@
         "omomp.configUpdater",
         "omomp.delegationRecords",
         "omomp.evalLib",
-        "omomp.leases",
         "omomp.ompConfig",
         "omomp.peers",
         "omomp.poolRouter",
@@ -162,16 +161,6 @@
     {
       "fqn": "omomp.evalLib",
       "kind": "container",
-      "parent": "omomp",
-      "children": [],
-      "tags": [],
-      "group": "编排",
-      "business": false,
-      "contract": null
-    },
-    {
-      "fqn": "omomp.leases",
-      "kind": "store",
       "parent": "omomp",
       "children": [],
       "tags": [],
@@ -1448,11 +1437,6 @@
     },
     {
       "source": "omomp.subagentMore",
-      "target": "omomp.leases",
-      "title": "抢占与释放路径租约"
-    },
-    {
-      "source": "omomp.subagentMore",
       "target": "omomp.usageCache",
       "title": "读写用量校准缓存"
     },
@@ -1608,11 +1592,6 @@
     },
     {
       "source": "omomp.subagentMore.guards",
-      "target": "omomp.leases",
-      "title": "为子代理租下它编辑的文件"
-    },
-    {
-      "source": "omomp.subagentMore.guards",
       "target": "omp.main.models",
       "title": "请求派发项是否合规的判断"
     },
@@ -1640,11 +1619,6 @@
       "source": "omomp.subagentMore.promptInject",
       "target": "omp.main.session",
       "title": "读主会话分支里的用户请求"
-    },
-    {
-      "source": "omomp.subagentMore.swarm",
-      "target": "omomp.leases",
-      "title": "为编排者租下任务路径"
     },
     {
       "source": "omomp.subagentMore.swarm",
@@ -2504,7 +2478,6 @@
         "omomp.configUpdater",
         "omomp.delegationRecords",
         "omomp.evalLib",
-        "omomp.leases",
         "omomp.ompConfig",
         "omomp.peers",
         "omomp.poolRouter",
@@ -2598,7 +2571,6 @@
       "nodes": [
         "checkout",
         "omomp.delegationRecords",
-        "omomp.leases",
         "omomp.subagentMore",
         "omomp.subagentMore.completionJudge",
         "omomp.subagentMore.flow",

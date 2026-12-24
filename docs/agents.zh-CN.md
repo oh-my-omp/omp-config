@@ -40,4 +40,4 @@
 - **`agent` 与 `effort`**：普通 `task` 显式填写 `agent`，避免落入已禁用的默认值。用户未要求时不传 `effort`。
 - **请求预算**：`agent/config.yml` 用 `task.agentSoftRequestBudget` 把 `task:low` 的预算设为每次运行 120 个请求；其余 agent 沿用 OMP `task.softRequestBudget` 的默认值 200。超过预算时注入一次收尾提醒，到预算的 1.5 倍时运行被停止并交回已有结果，因此 `task:low` 的片段按远低于该预算的规模切分。
 - **worker 执行流程**：`task:*` 子代理在修改代码前先阅读相关代码，只在片段原来比预想更含糊、跨切面或有风险时咨询 `mentor:default`，只读审计、按已定事实更新文档与机械迁移从不咨询（递归深度上限处的子代理没有 `task` 工具，也就没有 mentor）。工作切片（会改动文件、配置、git 或外部状态）全程使用 `todo` 记录步骤，仍有未完成项时不得提前 `yield`，也不得用 `drop`/`rm` 缩小任务范围；非工作切片（调查、讨论、回答问题）不建 `todo`。
-- **并发写入与 `isolated: true`**：同一仓库有两个及以上 agent 并发写入时，每个 writer 都必须显式填写 `isolated: true`。共享只读代理仍可继续联系，plan mode 强制共享、只读。隔离任务使用仓库相对路径；`task.isolation.merge: branch` 逐个 cherry-pick 子代理提交，保留说明与 Todo trailer，需检查返回的合并或无变更结果。
+- **写入与 `isolated: true`**：每个能写文件的 agent 都必须显式填写 `isolated: true`，只有一个 writer 时也一样；否则 omp-subagent-ng 拒绝派发。共享只读代理仍可继续联系，plan mode 强制共享、只读。隔离任务使用仓库相对路径；`task.isolation.merge: branch` 逐个 cherry-pick 子代理提交，保留说明与 Todo trailer，需检查返回的合并或无变更结果。

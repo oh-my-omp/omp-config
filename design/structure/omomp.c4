@@ -48,7 +48,7 @@ model {
       }
 
       guards = component '派发守卫' {
-        description '拦截不合规的子代理派发与工具调用，并为子代理租下它编辑的文件'
+        description '拦截不合规的子代理派发与工具调用，不让能写文件的子代理进入共享工作区'
         metadata {
           group '派发与交付关口'
         }
@@ -107,14 +107,6 @@ model {
     delegationRecords = store '委派记录' {
       technology '会话制品目录中的文件'
       description '分叉副本、编排日志与看板'
-      metadata {
-        group '编排'
-      }
-    }
-
-    leases = store '文件占用登记' {
-      technology '检出 git 目录中的文件'
-      description '共享工作区里哪些路径正被哪个子代理独占修改'
       metadata {
         group '编排'
       }
@@ -473,7 +465,6 @@ model {
   omomp.subagentMore -> omp.sessionLog '直接读会话转录并放置分叉副本'
   omomp.subagentMore -> omp.configDir '读提示注入规格'
   omomp.subagentMore -> omomp.delegationRecords '读写分叉副本与编排日志'
-  omomp.subagentMore -> omomp.leases '抢占与释放路径租约'
   omomp.subagentMore -> omomp.usageCache '读写用量校准缓存'
   omomp.subagentMore -> checkout '用 git 取出并应用继承的改动，运行准备命令'
 
@@ -657,12 +648,10 @@ model {
   omomp.subagentMore.swarm -> omp.main.session '询问在跑的编排者是否冲突，并读编排者会话里的定理'
   omomp.subagentMore.swarm -> omp.main.models '编排者不能作答时请求冲突判断'
   omomp.subagentMore.swarm -> omp.main.urlRouter '向编排者投递消息'
-  omomp.subagentMore.swarm -> omomp.leases '为编排者租下任务路径'
 
   omp.main.extRunner -> omomp.subagentMore.guards '交来工具调用与结果、派生前与会话事件'
   omomp.subagentMore.guards -> omp.main.models '请求派发项是否合规的判断'
   omomp.subagentMore.guards -> omp.main.settings '读委派方式与停用扩展'
-  omomp.subagentMore.guards -> omomp.leases '为子代理租下它编辑的文件'
 
   omp.main.extRunner -> omomp.subagentMore.completionJudge '交来子代理交付的审查事件'
   omomp.subagentMore.completionJudge -> omp.main.extRunner '读取待办进度'
