@@ -165,8 +165,8 @@ describe("system-prompt-replace rule evaluation on tool results", () => {
 		const session = startSession(dir, ["host prompt with ALPHA-TARGET inside"]);
 		expect(await session.start("revive")).toBeUndefined();
 		const delivered = contextOf(await session.afterTool());
-		expect(delivered).toContain("<original>\nALPHA-TARGET\n</original>");
-		expect(delivered).toContain("<replacement>\nBETA-REPLACEMENT\n</replacement>");
+		expect(delivered).toContain("<original>\nhost prompt with ALPHA-TARGET inside\n</original>");
+		expect(delivered).toContain("<replacement>\nhost prompt with BETA-REPLACEMENT inside\n</replacement>");
 		fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-test.yml"), '- literal: "ALPHA-TARGET"\n  replace: "OMEGA-LATER"\n');
 		expect(await toolResults(session, 2)).toEqual(["", ""]);
 	});
@@ -198,8 +198,8 @@ describe("system-prompt-replace rule behavior that stays", () => {
 		await session.start("prompt");
 		session.setPrompt(["rebuilt prompt with ALPHA-TARGET"]);
 		const delivered = contextOf(await session.afterTool());
-		expect(delivered).toContain("<original>\nALPHA-TARGET\n</original>");
-		expect(delivered).toContain("<replacement>\nBETA-REPLACEMENT\n</replacement>");
+		expect(delivered).toContain("<original>\nrebuilt prompt with ALPHA-TARGET\n</original>");
+		expect(delivered).toContain("<replacement>\nrebuilt prompt with BETA-REPLACEMENT\n</replacement>");
 	});
 
 	test("an edited, added, deleted or broken rule file takes effect at the next prompt, and a broken one warns once", async () => {

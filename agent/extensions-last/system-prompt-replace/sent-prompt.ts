@@ -53,9 +53,13 @@ export function headToRepeat(ctx: ExtensionContext): PersistedHead | undefined {
 	return prefixIsGone(ctx) ? undefined : newestSentHead(ctx);
 }
 
-export function recordSentHead(pi: ExtensionAPI, ctx: ExtensionContext, wire: WireTools | undefined): void {
+export interface SentRequest {
+	readonly systemPrompt: string[];
+	readonly wire: WireTools | undefined;
+}
+
+export function recordSentHead(pi: ExtensionAPI, ctx: ExtensionContext, { systemPrompt, wire }: SentRequest): void {
 	if (ctx.model === undefined) return;
-	const systemPrompt = ctx.getSystemPrompt();
 	const known = newestSentHead(ctx);
 	if (known !== undefined) {
 		const { promptHash, toolsHash } = headHashes(systemPrompt, wire);

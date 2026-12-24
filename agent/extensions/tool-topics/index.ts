@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
-import { promptRebuildSettled } from "../_shared/prompt-rebuild.ts";
+import { promptRebuildSettled, registerBasePromptRewrite } from "../_shared/prompt-rebuild.ts";
 import { reportNotice } from "../_shared/report.ts";
 import { loadCatalog, type ToolDocs } from "./catalog.ts";
 import { findToolSession, installToolTopicInjection } from "./injection.ts";
@@ -112,9 +112,15 @@ export default function toolTopics(pi: ExtensionAPI): void {
 			warn("cannot add help topics to the session's tools", error);
 		}
 	};
-	pi.on("session_start", (_event, ctx) => addTopics(ctx));
+	const offerRewrite = (ctx: ExtensionContext): void =>
+		registerBasePromptRewrite(ctx, (base) => rewritePrompt(pi, ctx, base, covered) ?? base);
+	pi.on("session_start", (_event, ctx) => {
+		addTopics(ctx);
+		offerRewrite(ctx);
+	});
 
 	pi.on("before_agent_start", async (event, ctx) => {
+		offerRewrite(ctx);
 		if (event.reason === "revive") {
 			addTopics(ctx);
 			return;

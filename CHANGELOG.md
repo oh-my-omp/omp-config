@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- What changes in the system prompt or the tool declarations while the model is working now reaches it with the next tool result instead of waiting for your next message, and it is no longer lost when the turn compacts midway
+- The first message after a restart already tells the model what changed since the last one, and a turn that starts on its own after a restart (a finished background job, a woken subagent) keeps the system prompt sent before and no longer goes out with OMP's unedited one
+
 ## [2.3.7] - 2026-12-24
 
 ### Changed
