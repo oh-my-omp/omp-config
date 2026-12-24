@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.8] - 2026-12-24
+
 ### Fixed
 
 - What changes in the system prompt or the tool declarations while the model is working now reaches it with the next tool result instead of waiting for your next message, and it is no longer lost when the turn compacts midway
