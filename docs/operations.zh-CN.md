@@ -171,9 +171,9 @@ OMP 只在 `~/.omp/agent/extensions/` 下向下一层发现扩展：每个扩展
 
 ### 工具专题
 
-`help://<tool>/<topic>` 统一承载 OMP 原生 `help://` 协议上的全部工具专题：[tool-topics](extensions.zh-CN.md#tool-topics) 加载自己的 `TOPIC-*.md` 文件，并包装 `InternalUrlRouter.instance()` 上原生的 `help` handler，将内置工具专题、宿主原生 `docTopics()`（`help://read/urls`、`help://read/sources`、`help://eval/*`）与独立插件通过 `registerToolTopics(owner, docs)` 注册的专题合并呈现。
+`help://<tool>/<topic>` 统一承载 OMP 原生 `help://` 协议上的全部工具专题：OMP 从工具自己的 `docTopics()` 读取每个专题。[tool-topics](extensions.zh-CN.md#tool-topics) 用 `addSessionToolTopics(session, owner, docs)` 把自己的 `TOPIC-*.md` 加到当前会话的工具上，排在工具已有的专题（如 `help://read/urls`、`help://read/sources`、`help://eval/*`）之后。
 
-本仓库扩展或插件注册的工具，通过 `_shared/omomp-shared/internal-url.ts` 的 `registerToolTopics(owner, docs)` 与 `docTopics: toDocTopics(docs)` 暴露专题；所有内置工具与独立插件的专题统一共存于 `help://` / `help://<tool>` / `help://<tool>/<topic>`，其 `inject` 规则（`param`/`pattern`、`onError`、`resultPattern`）由 `tool-topics` 的 `tool_result` 注入引擎统一执行。
+本仓库扩展或插件注册的工具，通过 `_shared/omomp-shared/internal-url.ts` 的 `registerToolTopics(owner, docs)` 与 `docTopics: toDocTopics(docs)` 暴露专题：`help://<tool>` 与 `help://<tool>/<topic>` 提供的是 `docTopics`；`registerToolTopics` 把专题放进共享专题总线，其中的 `inject` 规则（`param`/`pattern`、`onError`、`resultPattern`）由 `tool-topics` 的 `tool_result` 注入引擎统一执行。
 
 ### 渐进式专题注入 API
 

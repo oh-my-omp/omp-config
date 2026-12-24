@@ -1,84 +1,117 @@
 import { describe, expect, test } from "bun:test";
 import { InternalUrlRouter, type ResolveContext } from "@oh-my-pi/pi-coding-agent/internal-urls";
+import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
+import { isLocalAgentSession } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import { getToolTopicInjections, registerToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
 import type { ToolDocs } from "../agent/extensions/tool-topics/catalog.ts";
 import { installToolTopicInjection } from "../agent/extensions/tool-topics/injection.ts";
 import { publishTopics } from "../agent/extensions/tool-topics/registry.ts";
-import { createToolTopicsHost, isolateToolTopicsState, toolSession, withRegisteredSession } from "./tool-topics-host.ts";
+import {
+	createToolTopicsHost,
+	isolateToolTopicsState,
+	loadToolTopics,
+	type NativeTools,
+	type ToolTopicsHost,
+	withRegisteredSession,
+} from "./tool-topics-host.ts";
 
-const noWarn = (): void => {};
+type ReadHelp = (url: string) => Promise<string>;
+
+const SESSION = { id: "ToolTopicsServed", sessionId: "sess-served" };
+
+async function inSession(
+	tools: NativeTools,
+	body: (host: ToolTopicsHost, help: ReadHelp) => Promise<void>,
+	agent: typeof SESSION = SESSION,
+): Promise<void> {
+	await withRegisteredSession({ ...agent, tools }, async () => {
+		const session = AgentRegistry.global().get(agent.id)?.session;
+		if (!session || !isLocalAgentSession(session)) throw new Error("the test session is not registered");
+		// SAFETY: omp's help:// handler reads only getToolByName from the tool session
+		const context: ResolveContext = { session: session as unknown as NonNullable<ResolveContext["session"]> };
+		const host = loadToolTopics({ sessionId: agent.sessionId, agentId: agent.id });
+		await body(host, async (url) => String((await InternalUrlRouter.instance().resolve(url, context)).content));
+	});
+}
 
 isolateToolTopicsState();
 
 describe("tool-topics unified help:// integration and auto-injection", () => {
-	test("wraps native help:// without registering tool://, merging hub topics and native docTopics", async () => {
-		const ownTopics: ToolDocs[] = [
+	test("omp's own help:// lists and serves native, plugin and tool-topics topics once the session starts", async () => {
+		const native = InternalUrlRouter.instance().getHandler("help");
+		await inSession(
 			{
-				tool: "read",
-				surface: undefined,
-				topics: [
-					{
-						name: "failures",
-						title: "Read failures",
-						when: "after a read fails",
-						body: "# Read failures body",
-						hiddenFromIndex: true,
-						inject: [{ id: "read-err", tool: "read", match: { onError: true } }],
-					},
-				],
-			},
-		];
-		const nativeReference = InternalUrlRouter.instance().getHandler("help")?.promptReference?.();
-		expect(nativeReference).toBeString();
-		publishTopics(ownTopics, () => ["read", "ask", "native_only"], noWarn);
-		registerToolTopics("omp-ask-ng", [
-			{
-				tool: "ask",
-				topic: "routing",
-				title: "Ask routing",
-				when: "when asking questions",
-				body: "# Ask routing body",
-				inject: [{ onError: true }],
-			},
-		]);
-
-		const router = InternalUrlRouter.instance();
-		expect(router.getHandler("tool")).toBeUndefined();
-		expect(router.getHandler("help")?.promptReference?.()).toBe(nativeReference);
-
-		const resolveCtx: ResolveContext = {
-			session: toolSession({
-				read: { urls: "# Native read URLs", sources: "# Native read sources" },
+				read: { sources: "# Native read sources", urls: "# Native read URLs" },
+				bash: { shell: "# Plugin shell" },
 				native_only: { guide: "# Native guide" },
-			}),
-		};
+			},
+			async (host, help) => {
+				await host.sessionStart();
+				expect(InternalUrlRouter.instance().getHandler("help")).toBe(native);
 
-		const index = await router.resolve("help://", resolveCtx);
-		expect(index.content).toContain("## read");
-		expect(index.content).toContain("help://read/urls");
-		expect(index.content).toContain("## ask");
-		expect(index.content).toContain("help://ask/routing");
-		expect(index.content).toContain("## native_only");
-		expect(index.content).toContain("help://native_only/guide");
+				const readTopics = (await help("help://read")).split("\n");
+				expect(readTopics.slice(0, 2)).toEqual(["help://read/sources", "help://read/urls"]);
+				expect(readTopics).toContain("help://read/json");
+				expect(readTopics).toContain("help://read/failures");
+				for (const url of readTopics) expect((await help(url)).trim()).not.toBe("");
+				expect(await help("help://read/sources")).toBe("# Native read sources");
+				expect(await help("help://read/json")).toContain("# Querying JSON with jq");
 
-		const readList = await router.resolve("help://read", resolveCtx);
-		expect(readList.content).toContain("help://read/failures");
-		expect(readList.content).toContain("help://read/urls");
+				const bashTopics = (await help("help://bash")).split("\n");
+				expect(bashTopics[0]).toBe("help://bash/shell");
+				expect(bashTopics).toContain("help://bash/output");
+				expect(await help("help://native_only")).toBe("help://native_only/guide");
 
-		const nativeOnlyList = await router.resolve("help://native_only", resolveCtx);
-		expect(nativeOnlyList.content).toContain("help://native_only/guide");
-
-		expect((await router.resolve("help://read/failures", resolveCtx)).content).toBe("# Read failures body");
-		expect((await router.resolve("help://read/urls", resolveCtx)).content).toBe("# Native read URLs");
-		expect((await router.resolve("help://ask/routing", resolveCtx)).content).toBe("# Ask routing body");
-		expect((await router.resolve("help://native_only/guide", resolveCtx)).content).toBe("# Native guide");
-
-		await expect(router.resolve("help://read/no-such-topic", resolveCtx)).rejects.toThrow(
-			"Unknown topic 'no-such-topic' for read. Available: failures, sources, urls. Read help://read for the topic index.",
+				await expect(help("help://read/no-such-topic")).rejects.toThrow(
+					/^Unknown topic 'no-such-topic' for read\. Available: sources, urls, .*json/,
+				);
+				await expect(help("help://")).rejects.toThrow("help:// needs a tool and topic");
+				expect(host.warnings).toEqual([]);
+			},
 		);
-		await expect(router.resolve("help://ask/no-such-topic", resolveCtx)).rejects.toThrow(
-			"Unknown topic 'no-such-topic' for ask. Available: routing. Read help://ask for the topic index.",
-		);
+	});
+
+	test("a tool that joins after the session started has its topics from the next prompt, listed once", async () => {
+		const tools: Record<string, Record<string, string>> = { read: { sources: "# Native read sources" } };
+		await inSession(tools, async (host, help) => {
+			await host.sessionStart();
+			tools.find = {};
+			await host.beforeAgentStart([]);
+			await host.beforeAgentStart([]);
+			expect(await help("help://find")).toBe("help://find/coverage");
+			const readTopics = (await help("help://read")).split("\n");
+			expect(new Set(readTopics).size).toBe(readTopics.length);
+		});
+	});
+
+	test("a subagent's session gets the topics on its own tools, beside its parent's", async () => {
+		const tools = (): NativeTools => ({ read: { sources: "# Native read sources" } });
+		await inSession(tools(), async (parent, parentHelp) => {
+			await parent.sessionStart();
+			const parentTopics = await parentHelp("help://read");
+			await inSession(
+				tools(),
+				async (child, childHelp) => {
+					expect(await childHelp("help://read")).toBe("help://read/sources");
+					await child.sessionStart();
+					expect(await childHelp("help://read")).toBe(parentTopics);
+					expect(await childHelp("help://read/json")).toContain("# Querying JSON with jq");
+				},
+				{ id: "ToolTopicsChild", sessionId: "sess-child" },
+			);
+			expect(await parentHelp("help://read")).toBe(parentTopics);
+		});
+	});
+
+	test("a topic name the tool already has keeps its body and is logged once", async () => {
+		await inSession({ find: { coverage: "# Native coverage" } }, async (host, help) => {
+			await host.sessionStart();
+			await host.beforeAgentStart([]);
+			expect(await help("help://find/coverage")).toBe("# Native coverage");
+			expect(host.warnings.map((entry) => entry.message)).toEqual([
+				"tool-topics: help://find/coverage already exists; TOPIC-find-coverage.md is not served",
+			]);
+		});
 	});
 
 	test("injects onError, resultPattern, and external hub plugin rules via help:// once per context", async () => {
@@ -101,7 +134,7 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 				],
 			},
 		];
-		publishTopics(ownTopics, () => [], noWarn);
+		publishTopics(ownTopics);
 		registerToolTopics("omp-sessions", [
 			{
 				tool: "session_query",
@@ -154,7 +187,7 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 				],
 			},
 		];
-		publishTopics(ownTopics, () => ["read", "bash"], noWarn);
+		publishTopics(ownTopics);
 		expect(getToolTopicInjections()).toEqual([]);
 
 		const host = createToolTopicsHost();
@@ -192,7 +225,7 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 	});
 
 	test("resolves native help:// topics with session context and guards missing session without throwing", async () => {
-		publishTopics([], () => ["read"], noWarn);
+		publishTopics([]);
 
 		const detached = createToolTopicsHost({ sessionId: "sess-missing", agentId: "Missing" });
 		installToolTopicInjection(detached.pi, [{ id: "native-read", tool: "read", topic: "help://read/sources", match: { onError: true } }]);
