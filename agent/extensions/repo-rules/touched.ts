@@ -23,12 +23,7 @@ export function touchedFiles(event: ToolResultEvent, cwd: string, localRoot: str
 function collectedFiles(event: ToolResultEvent, cwd: string): string[] {
 	if (event.isError) return [];
 	if (resultOf(event, "read")) return readFiles(event.details);
-	if (resultOf(event, "write")) {
-		// Do not read `resolvedPath` from the event's typed details: they are typed `undefined`, yet the write result carries it.
-		// Once the host types them, the line below stops compiling; then delete the parse and read the typed details.
-		const hostDetails: undefined = event.details;
-		return writeFiles(event.input, hostDetails);
-	}
+	if (resultOf(event, "write")) return writeFiles(event.input, event.details);
 	if (resultOf(event, "edit")) return editFiles(event.details);
 	if (resultOf(event, "bash")) return bashFiles(event.input, event.details, cwd);
 	if (event.toolName === "eval") return normalizePaths(changedFilePaths(event.details), cwd);
@@ -102,13 +97,15 @@ const writeDetailsSchema: zod.ZodLikeSchema<Pick<WriteToolDetails, "resolvedPath
 	resolvedPath: z.string().optional(),
 });
 
-function writeFiles(input: unknown, details: unknown): string[] {
+function writeFiles(input: unknown, details: BuiltinResult<"write">["details"]): string[] {
 	const target = writeInputSchema.safeParse(input);
-	if (!target.success) return [];
-	if (isUri(target.data.path)) return [];
+	if (!target.success || isUri(target.data.path)) return [];
+	return details?.resolvedPath === undefined ? [] : [details.resolvedPath];
+}
+
+function writeFilesFromUnknown(input: unknown, details: unknown): string[] {
 	const parsed = writeDetailsSchema.safeParse(details);
-	const resolvedPath = parsed.success ? parsed.data.resolvedPath : undefined;
-	return resolvedPath === undefined ? [] : [resolvedPath];
+	return parsed.success ? writeFiles(input, parsed.data) : [];
 }
 
 function editFiles(details: BuiltinResult<"edit">["details"]): string[] {
@@ -138,7 +135,7 @@ function toolCommandFiles(details: unknown): string[] {
 				files.push(...readFilesFromUnknown(dispatch.inner));
 				break;
 			case "write":
-				files.push(...writeFiles(dispatch.args, dispatch.inner));
+				files.push(...writeFilesFromUnknown(dispatch.args, dispatch.inner));
 				break;
 			case "edit":
 				files.push(...editDetailsPaths(dispatch.inner));

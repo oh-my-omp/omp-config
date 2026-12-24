@@ -5,6 +5,7 @@
 ### Changed
 
 - The system prompt now follows OMP 19.8.14's bundled template word for word, except for the few parts this configuration's plugins need: reading `help://` topics, choosing `ast_grep`/`ast_edit` for syntax-shaped work, delegating through `subagent_swarm`, and keeping a todo for every change. Sessions learn the `:::` blocks and clickable references OMP's UI draws, verify with the cheapest check that covers a change instead of a mandatory smoke run, and print mode no longer gets LaTeX and color guidance
+- `repo-rules` reads the path of a written file from the result type omp 19.8.14 now publishes
 
 ### Fixed
 
