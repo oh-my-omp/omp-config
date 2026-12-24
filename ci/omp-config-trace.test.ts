@@ -52,7 +52,7 @@ function fragmentText(body: string): string {
 	return `---\ntarget: main\n---\n${body}\n`;
 }
 
-async function traced(extensions: readonly string[]): Promise<Trace> {
+async function traced(extensions: readonly string[], afterReplace: readonly string[] = []): Promise<Trace> {
 	const cwd = mkdtempSync("/tmp/omp-config-trace-work-");
 	workspaces.push(cwd);
 	mkdirSync(join(cwd, ".git"));
@@ -69,7 +69,7 @@ async function traced(extensions: readonly string[]): Promise<Trace> {
 			omp: OMP,
 			modelsYaml: modelsYaml(provider.baseUrl, [{ id: MAIN }, { id: AUX }]),
 			model: `${SCRIPTED_PROVIDER}/${MAIN}`,
-			extensions: [APPEND, ...extensions, REPLACE],
+			extensions: [APPEND, ...extensions, REPLACE, ...afterReplace],
 			cwd,
 			config: {
 				modelRoles: {
@@ -145,7 +145,7 @@ beforeAll(async () => {
 		traced([]),
 		traced([TAMPER_HISTORY]),
 		traced([TAMPER_DROP]),
-		traced([TAMPER_SYSTEM]),
+		traced([], [TAMPER_SYSTEM]),
 	]);
 }, RUN_TIMEOUT_MS * 2);
 

@@ -17,6 +17,7 @@ import {
 } from "../../extensions/_shared/prompt-conditions.ts";
 import { promptRebuildSettled } from "../../extensions/_shared/prompt-rebuild.ts";
 import { discoverSpecFiles } from "../../extensions/_shared/spec-files.ts";
+import { type Edit, promptEdits, promptToRepeat, recordSentPrompt, samePrompt } from "./sent-prompt.ts";
 
 const FILE_PATTERN = /^REPLACE-SYSTEM-.+\.ya?ml$/i;
 const DIGIT = /^[0-9]$/;
@@ -41,11 +42,6 @@ interface Rule {
 	readonly matcher: Matcher;
 	readonly replace: string;
 	readonly conditions: SessionConditions;
-}
-
-interface Edit {
-	readonly original: string;
-	readonly replacement: string;
 }
 
 type Parse<T> = { readonly kind: "ok"; readonly value: T } | { readonly kind: "invalid"; readonly reason: string };
@@ -433,33 +429,45 @@ type Evaluation =
 	| { readonly kind: "rewritten"; readonly blocks: readonly string[] }
 	| { readonly kind: "delivered"; readonly prompt: readonly string[]; readonly edits: readonly Edit[] };
 
-function samePrompt(left: readonly string[], right: readonly string[]): boolean {
-	return left.length === right.length && left.every((block, index) => block === right[index]);
-}
-
 export default function systemPromptReplace(pi: ExtensionAPI): void {
 	const deltas = createDeltaStream("omp-config/system-prompt-replace");
 	const parsedFiles = new Map<string, ParsedFile>();
 	let evaluation: Evaluation | undefined;
+	let request: "awaited" | "recorded" = "recorded";
 	pi.on("turn_start", () => {
+		request = "awaited";
 		deltas.turnStarted();
 	});
+	// CACHE-PREFIX-EXEMPT(system-prompt): repeats the last request's system prompt while its cached prefix lasts and sends what changed as a delta
 	pi.on("before_agent_start", async (event, ctx) => {
 		if (event.reason === "revive") return;
 		evaluation = undefined;
 		try {
 			await promptRebuildSettled(ctx);
 			const { blocks, edits } = await applyRules(pi, ctx, event.systemPrompt, parsedFiles);
+			const repeated = promptToRepeat(ctx);
+			if (repeated !== undefined && !samePrompt(repeated, blocks)) {
+				evaluation = { kind: "rewritten", blocks: repeated };
+				return { systemPrompt: [...repeated], ...deltas.atPrompt(ctx, editsDelta(promptEdits(repeated, blocks))) };
+			}
 			const retraction = deltas.atPrompt(ctx, { kind: "none" });
 			if (edits.length === 0) {
 				evaluation = { kind: "delivered", prompt: [...event.systemPrompt], edits };
 				return retraction;
 			}
 			evaluation = { kind: "rewritten", blocks };
-			// CACHE-PREFIX-EXEMPT(system-prompt): applies the REPLACE-SYSTEM rule files to the host prompt, giving the same blocks every turn until a rule file changes
 			return { systemPrompt: [...blocks], ...retraction };
 		} catch (error) {
 			pi.logger.warn("system-prompt-replace: cannot deliver edits", { error: errorText(error) });
+		}
+	});
+	pi.on("after_provider_response", (_event, ctx) => {
+		if (request === "recorded") return;
+		request = "recorded";
+		try {
+			recordSentPrompt(pi, ctx);
+		} catch (error) {
+			pi.logger.warn("system-prompt-replace: cannot record the sent system prompt", { error: errorText(error) });
 		}
 	});
 	pi.on("tool_result", async (_event, ctx) => {

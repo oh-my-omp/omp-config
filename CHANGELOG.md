@@ -7,6 +7,10 @@
 - `wt` and a confirmed `wt_remove` now act at the call instead of waiting for the model to finish its turn: the other calls of the same batch finish, the turn stops without another model request, the session moves, and the model continues in the new directory by itself
 - `help://` is now served by OMP alone: `tool-topics` adds its topics to the session's own tools, so `help://<tool>` lists OMP's topics first and then the added ones, and an unknown topic gets OMP's error with every topic of the tool
 
+### Fixed
+
+- A message sent after a restart, or after a turn that compacted midway, no longer makes the provider process the whole conversation again: the system prompt already sent stays unchanged while its cache lasts, and what OMP or a rule file changed since reaches the model as a hidden message
+
 ### Removed
 
 - `help://` without a tool no longer lists every tool's topics, `help://<tool>` lists topic URLs without their titles and conditions, and `help://` no longer supports `grep`, `find` or completion

@@ -80,6 +80,7 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 				kind: "main",
 				session: sessionHandle({
 					sessionManager,
+					getPromptCacheStatus: () => undefined,
 					runToolRegistryMutation: (mutation) => {
 						queued.resolve();
 						return finished.then(mutation);

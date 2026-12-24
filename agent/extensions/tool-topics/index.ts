@@ -123,7 +123,7 @@ export default function toolTopics(pi: ExtensionAPI): void {
 			await promptRebuildSettled(ctx);
 			addTopics(ctx);
 			const systemPrompt = rewritePrompt(pi, ctx, event.systemPrompt, covered);
-			// CACHE-PREFIX-EXEMPT(system-prompt): rewrites host tool descriptions from the active tool set, so the prompt changes only with the tool set
+			// CACHE-PREFIX-EXEMPT(system-prompt): rewrites host tool descriptions in the prompt it is handed; system-prompt-replace, loaded last, keeps the sent prompt unchanged
 			return systemPrompt === undefined ? undefined : { systemPrompt };
 		} catch (error) {
 			warn("cannot rewrite tool descriptions", error);
