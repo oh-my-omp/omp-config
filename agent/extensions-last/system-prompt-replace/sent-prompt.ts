@@ -1,10 +1,10 @@
-import { type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
+import { type WireTools, wireModelKey } from "@oh-my-pi/pi-agent-core";
+import type { AgentSession, ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { headHashes, type PersistedHead, type PersistedHeadData, persistedHeadOf } from "@oh-my-pi/pi-coding-agent/session/session-tools";
 import { structuredPatchHunks } from "@oh-my-pi/pi-natives";
 import { callerSession } from "../../extensions/_shared/caller-session.ts";
 
-const SENT_PROMPT_ENTRY = "omp-config/system-prompt-replace.sent";
-
-const sentPromptSchema = z.object({ model: z.string(), systemPrompt: z.array(z.string()) });
+const SENT_HEAD_ENTRY = "omp-config/system-prompt-replace.sent";
 
 export interface Edit {
 	readonly original: string;
@@ -15,18 +15,19 @@ export function samePrompt(left: readonly string[], right: readonly string[]): b
 	return left.length === right.length && left.every((block, index) => block === right[index]);
 }
 
-function modelKey(ctx: ExtensionContext): string {
-	return ctx.model === undefined ? "" : `${ctx.model.provider}/${ctx.model.id}`;
+export function sessionOf(ctx: ExtensionContext): AgentSession | undefined {
+	return callerSession(ctx);
 }
 
-function newestSentPrompt(ctx: ExtensionContext): readonly string[] | undefined {
-	const model = modelKey(ctx);
+function newestSentHead(ctx: ExtensionContext): PersistedHead | undefined {
+	if (ctx.model === undefined) return undefined;
+	const modelKey = wireModelKey(ctx.model);
 	const branch = ctx.sessionManager.getBranch();
 	for (let index = branch.length - 1; index >= 0; index--) {
 		const entry = branch[index];
-		if (entry?.type !== "custom" || entry.customType !== SENT_PROMPT_ENTRY) continue;
-		const parsed = sentPromptSchema.safeParse(entry.data);
-		if (parsed.success && parsed.data.model === model) return parsed.data.systemPrompt;
+		if (entry?.type !== "custom" || entry.customType !== SENT_HEAD_ENTRY) continue;
+		const head = persistedHeadOf(entry.data);
+		if (head?.modelKey === modelKey) return head;
 	}
 	return undefined;
 }
@@ -43,19 +44,32 @@ function compactedSinceReply(ctx: ExtensionContext): boolean {
 
 function prefixIsGone(ctx: ExtensionContext): boolean {
 	if (compactedSinceReply(ctx)) return true;
-	const status = callerSession(ctx)?.getPromptCacheStatus();
-	return status?.state === "cold" && status.reason?.kind !== "system-prompt";
+	const status = sessionOf(ctx)?.getPromptCacheStatus();
+	if (status?.state !== "cold") return false;
+	return status.reason?.kind !== "system-prompt" && status.reason?.kind !== "tools";
 }
 
-export function promptToRepeat(ctx: ExtensionContext): readonly string[] | undefined {
-	return prefixIsGone(ctx) ? undefined : newestSentPrompt(ctx);
+export function headToRepeat(ctx: ExtensionContext): PersistedHead | undefined {
+	return prefixIsGone(ctx) ? undefined : newestSentHead(ctx);
 }
 
-export function recordSentPrompt(pi: ExtensionAPI, ctx: ExtensionContext): void {
+export function recordSentHead(pi: ExtensionAPI, ctx: ExtensionContext, wire: WireTools | undefined): void {
+	if (ctx.model === undefined) return;
 	const systemPrompt = ctx.getSystemPrompt();
-	const known = newestSentPrompt(ctx);
-	if (known !== undefined && samePrompt(known, systemPrompt)) return;
-	pi.appendEntry(SENT_PROMPT_ENTRY, { model: modelKey(ctx), systemPrompt });
+	const known = newestSentHead(ctx);
+	if (known !== undefined) {
+		const { promptHash, toolsHash } = headHashes(systemPrompt, wire);
+		if (known.promptHash === promptHash && known.toolsHash === toolsHash) return;
+	}
+	const head: PersistedHeadData = { modelKey: wireModelKey(ctx.model), systemPrompt, wire };
+	pi.appendEntry(SENT_HEAD_ENTRY, head);
+}
+
+export function renderEdit(edit: Edit): string {
+	const passage = `The passage\n<original>\n${edit.original}\n</original>\n`;
+	return edit.replacement === ""
+		? `${passage}does not apply in this session.`
+		: `${passage}reads instead\n<replacement>\n${edit.replacement}\n</replacement>`;
 }
 
 export function promptEdits(sent: readonly string[], wanted: readonly string[]): Edit[] {

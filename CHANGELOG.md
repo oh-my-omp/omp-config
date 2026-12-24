@@ -9,7 +9,7 @@
 
 ### Fixed
 
-- A message sent after a restart, or after a turn that compacted midway, no longer makes the provider process the whole conversation again: the system prompt already sent stays unchanged while its cache lasts, and what OMP or a rule file changed since reaches the model as a hidden message
+- A message sent after a restart, or after a turn that compacted midway, no longer makes the provider process the whole conversation again: the system prompt and the tool declarations already sent stay unchanged while their cache lasts, and what OMP, a plugin or a rule file changed since reaches the model as a hidden message
 
 ### Removed
 

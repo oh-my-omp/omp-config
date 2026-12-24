@@ -17,7 +17,8 @@ import {
 } from "../../extensions/_shared/prompt-conditions.ts";
 import { promptRebuildSettled } from "../../extensions/_shared/prompt-rebuild.ts";
 import { discoverSpecFiles } from "../../extensions/_shared/spec-files.ts";
-import { type Edit, promptEdits, promptToRepeat, recordSentPrompt, samePrompt } from "./sent-prompt.ts";
+import { type Edit, headToRepeat, promptEdits, recordSentHead, renderEdit, samePrompt } from "./sent-prompt.ts";
+import { keepSentTools } from "./sent-tools.ts";
 
 const FILE_PATTERN = /^REPLACE-SYSTEM-.+\.ya?ml$/i;
 const DIGIT = /^[0-9]$/;
@@ -366,13 +367,6 @@ function applyRule(
 	return { blocks: next ?? blocks, hits, edits };
 }
 
-function renderEdit(edit: Edit): string {
-	const passage = `The passage\n<original>\n${edit.original}\n</original>\n`;
-	return edit.replacement === ""
-		? `${passage}does not apply in this session.`
-		: `${passage}reads instead\n<replacement>\n${edit.replacement}\n</replacement>`;
-}
-
 async function applyRules(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
@@ -445,7 +439,7 @@ export default function systemPromptReplace(pi: ExtensionAPI): void {
 		try {
 			await promptRebuildSettled(ctx);
 			const { blocks, edits } = await applyRules(pi, ctx, event.systemPrompt, parsedFiles);
-			const repeated = promptToRepeat(ctx);
+			const repeated = headToRepeat(ctx)?.systemPrompt;
 			if (repeated !== undefined && !samePrompt(repeated, blocks)) {
 				evaluation = { kind: "rewritten", blocks: repeated };
 				return { systemPrompt: [...repeated], ...deltas.atPrompt(ctx, editsDelta(promptEdits(repeated, blocks))) };
@@ -461,13 +455,14 @@ export default function systemPromptReplace(pi: ExtensionAPI): void {
 			pi.logger.warn("system-prompt-replace: cannot deliver edits", { error: errorText(error) });
 		}
 	});
+	const sentTools = keepSentTools(pi);
 	pi.on("after_provider_response", (_event, ctx) => {
 		if (request === "recorded") return;
 		request = "recorded";
 		try {
-			recordSentPrompt(pi, ctx);
+			recordSentHead(pi, ctx, sentTools.dispatched());
 		} catch (error) {
-			pi.logger.warn("system-prompt-replace: cannot record the sent system prompt", { error: errorText(error) });
+			pi.logger.warn("system-prompt-replace: cannot record the sent request head", { error: errorText(error) });
 		}
 	});
 	pi.on("tool_result", async (_event, ctx) => {

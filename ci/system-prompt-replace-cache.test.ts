@@ -63,9 +63,12 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 		}),
 	});
 	const emit = async (name: string, event: unknown): Promise<unknown> => {
-		let last: unknown;
-		for (const handler of handlers.get(name) ?? []) last = await handler(event, ctx);
-		return last;
+		let merged: object | undefined;
+		for (const handler of handlers.get(name) ?? []) {
+			const result = await handler(event, ctx);
+			if (typeof result === "object" && result !== null) merged = { ...merged, ...result };
+		}
+		return merged;
 	};
 	return {
 		notices,
