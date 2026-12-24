@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.6] - 2026-12-24
+
 ### Changed
 
 - `wt` and a confirmed `wt_remove` now act at the call instead of waiting for the model to finish its turn: the other calls of the same batch finish, the turn stops without another model request, the session moves, and the model continues in the new directory by itself
