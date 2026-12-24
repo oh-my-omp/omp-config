@@ -11,7 +11,7 @@
 
 ## 子代理定义与模型绑定
 
-子代理的职责、工具限制和 `spawns` 列表写在 omp-subagent-ng 的 `agents/<name>.md` 中，这些定义的 `description` 不写模型；具体模型链写在 `agent/config.yml` 的 `task.agentModelOverrides` 下（修改模型绑定若改变了档位或成本量级，需同步更新下表）。`config.yml` 设置了 `task.structured: true`：定义声明了 `output`、或调用方传了 schema 的子代理必须通过 `yield` 交付结果，omp-subagent-ng 的 `task-completion-judge` 拦截的也是这次调用。`task:readonly` 不声明，最后一条消息原样就是结果；除它和 `reviewer` 外，每个定义都声明同一个 `output` schema `{ report: string }`，父会话收到的结果在 `report` 里；`reviewer` 保留内置的裁决 schema（`overall_correctness`、`explanation`、`confidence`、可选 `findings`）；调用方传的 `outputSchema` 仍会在该次调用中覆盖它；[tool-topics](extensions.zh-CN.md#tool-topics) 渲染的 `task` 说明要求调用方传一个：用带类型的结构（裁决枚举、逐项检查的布尔值、`{ file, line, claim, verified }` 记录）配合 `schemaMode: "strict"`，而不是散文 `report`。
+子代理的职责、工具限制和 `spawns` 列表写在 omp-subagent-ng 的 `agents/<name>.md` 中，这些定义的 `description` 不写模型；具体模型链写在 `agent/config.yml` 的 `task.agentModelOverrides` 下（修改模型绑定若改变了档位或成本量级，需同步更新下表）。`config.yml` 设置了 `task.structured: true`：每个 task 子代理都必须通过 `yield` 交付结果，omp-subagent-ng 的 `task-completion-judge` 拦截的也是这次调用。除 `reviewer` 外每个定义都声明同一个 `output` schema `{ report: string }`，父会话收到的结果在 `report` 里；`reviewer` 保留内置的裁决 schema（`overall_correctness`、`explanation`、`confidence`、可选 `findings`）；调用方传的 `outputSchema` 仍会在该次调用中覆盖它；[tool-topics](extensions.zh-CN.md#tool-topics) 渲染的 `task` 说明要求调用方传一个：用带类型的结构（裁决枚举、逐项检查的布尔值、`{ file, line, claim, verified }` 记录）配合 `schemaMode: "strict"`，而不是散文 `report`。
 
 | 子代理 | 模型 | `config.yml` 绑定的模型链 | 允许派生 (`spawns`) / 工具 (`tools`) | 职责与限制 |
 |---|---|---|---|---|
@@ -38,6 +38,6 @@
 - **选择 agent**：按各 agent 的定义文本（其 `description`）选择并派发。
 - **递归深度上限为 5**：`agent/config.yml` 设置 `task.maxRecursionDepth: 5`；OMP 19.4.0 起默认值为 1，会让 depth 1 的子代理失去 `task` 工具。主会话为 depth 0。插件默认的 `delegation: swarm` 下编排者在 depth 1，其 worker 在 depth 2、worker 的 mentor 在 depth 3，`task:high` worker 的子代理在 depth 3、它们的 mentor 在 depth 4；`direct` 下没有编排者，每一层都浅一级。`task:high` 是唯一可继续展开可执行任务切片的 worker 档位；OMP 在 depth 5 移除 `task` 工具，因此该层的子代理没有 mentor 可咨询。
 - **`agent` 与 `effort`**：普通 `task` 显式填写 `agent`，避免落入已禁用的默认值。用户未要求时不传 `effort`。
-- **请求预算**：`agent/config.yml` 用 `task.agentSoftRequestBudget` 把 `task:low` 的预算设为每次运行 120 个请求，`task:readonly` 设为 80 个；其余 agent 沿用 OMP `task.softRequestBudget` 的默认值 200。超过预算时注入一次收尾提醒，到预算的 1.5 倍时运行被停止并交回已有结果，因此这两档的片段都按远低于各自预算的规模切分。
+- **请求预算**：`agent/config.yml` 用 `task.agentSoftRequestBudget` 把 `task:low` 的预算设为每次运行 120 个请求；其余 agent 沿用 OMP `task.softRequestBudget` 的默认值 200。超过预算时注入一次收尾提醒，到预算的 1.5 倍时运行被停止并交回已有结果，因此 `task:low` 的片段按远低于该预算的规模切分。
 - **worker 执行流程**：`task:*` 子代理在修改代码前先阅读相关代码，只在片段原来比预想更含糊、跨切面或有风险时咨询 `mentor:default`，只读审计、按已定事实更新文档与机械迁移从不咨询（递归深度上限处的子代理没有 `task` 工具，也就没有 mentor）。工作切片（会改动文件、配置、git 或外部状态）全程使用 `todo` 记录步骤，仍有未完成项时不得提前 `yield`，也不得用 `drop`/`rm` 缩小任务范围；非工作切片（调查、讨论、回答问题）不建 `todo`。
 - **写入与 `isolated: true`**：每个能写文件的 agent 都必须显式填写 `isolated: true`，只有一个 writer 时也一样；否则 omp-subagent-ng 拒绝派发。共享只读代理仍可继续联系，plan mode 强制共享、只读。隔离任务使用仓库相对路径；`task.isolation.merge: branch` 逐个 cherry-pick 子代理提交，保留说明与 Todo trailer，需检查返回的合并或无变更结果。

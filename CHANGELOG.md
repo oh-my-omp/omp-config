@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `task:readonly` no longer has a request budget of its own and is back on OMP's default
+
 ## [2.3.6] - 2026-12-24
 
 ### Changed

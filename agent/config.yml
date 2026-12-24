@@ -52,7 +52,6 @@ task:
     task:free: commandcode/deepseek/deepseek-v4.1-flash:low
   agentSoftRequestBudget:
     task:low: 120
-    task:readonly: 80
   agentPrewalk:
     {}
   isolation:
