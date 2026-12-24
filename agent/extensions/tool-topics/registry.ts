@@ -9,8 +9,6 @@ import type { ToolDocs } from "./catalog.ts";
 
 const OWNER = "omp-config/tool-topics";
 
-export type Warn = (message: string, error: unknown) => void;
-
 function topicDocs(docs: readonly ToolDocs[]): ToolTopicDoc[] {
 	return docs.flatMap(({ tool, topics }) =>
 		topics.map(

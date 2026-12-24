@@ -5,7 +5,7 @@ import { reportNotice } from "../_shared/report.ts";
 import { loadCatalog, type ToolDocs } from "./catalog.ts";
 import { findToolSession, installToolTopicInjection } from "./injection.ts";
 import { indexPrompt, type Rewrite, toolLines } from "./prompt.ts";
-import { addTopicsToSession, publishTopics, type Warn } from "./registry.ts";
+import { addTopicsToSession, publishTopics } from "./registry.ts";
 
 const reported = new Set<string>();
 
@@ -73,7 +73,7 @@ function rewritePrompt(pi: ExtensionAPI, ctx: ExtensionContext, systemPrompt: re
 }
 
 export default function toolTopics(pi: ExtensionAPI): void {
-	const warn: Warn = (message, error) =>
+	const warn = (message: string, error: unknown): void =>
 		reportNotice(pi, "warning", { line: `tool-topics: ${message}`, context: { error: errorText(error) } }, { kind: "none" });
 	let docsList: ToolDocs[];
 	try {
