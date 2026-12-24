@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentToolResult } from "@oh-my-pi/pi-agent-core";
+import type { AgentBeforeModelCall, AgentToolResult } from "@oh-my-pi/pi-agent-core";
 import type { AssistantMessage } from "@oh-my-pi/pi-ai";
 import type { AgentEndEvent, ExtensionAPI, ToolInfo } from "@oh-my-pi/pi-coding-agent";
 import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
@@ -50,6 +50,8 @@ type Host = {
 	timerCallbacks(): (() => void)[];
 	nextMessage(): Promise<Sent>;
 	runQueued(): Promise<Sent>;
+	gates: Set<AgentBeforeModelCall>;
+	stopsBeforeModelCall(): Promise<boolean>;
 	cwd(): string;
 };
 
@@ -204,8 +206,19 @@ async function startHost(
 		getSessionId: () => session.sessionId,
 		getSessionFile: () => undefined,
 	});
+	const gates = new Set<AgentBeforeModelCall>();
 	const mode: InteractiveMode = Object.create(InteractiveMode.prototype);
 	Object.defineProperties(mode, {
+		session: {
+			value: {
+				agent: {
+					addBeforeModelCall: (gate: AgentBeforeModelCall) => {
+						gates.add(gate);
+						return () => gates.delete(gate);
+					},
+				},
+			},
+		},
 		sessionManager: { value: sessionManager },
 		settings: { value: settings },
 		collabGuest: { get: () => world.collabGuest },
@@ -360,6 +373,11 @@ async function startHost(
 			host.tick();
 			return host.nextMessage();
 		},
+		gates,
+		stopsBeforeModelCall: async () => {
+			const results = await Promise.all([...gates].map((gate) => gate({ messages: [] })));
+			return results.some((result) => result?.stop === true);
+		},
 		cwd: () => sessionManager.getCwd(),
 	};
 	hosts.push(host);
@@ -429,7 +447,7 @@ describe("wt creates a worktree for the session", () => {
 			const queued = await host.call("wt", { branch: "  feat-x  " });
 			expect(queued.isError).toBeUndefined();
 			expect(queued.details).toEqual({ kind: "queued-create", branch: "feat-x" });
-			expect(textOf(queued)).toStartWith("Queued: a new worktree on branch `feat-x` is created once this turn ends.");
+			expect(textOf(queued)).toStartWith("Switching to a new worktree on branch `feat-x`: this turn stops here");
 			expect(host.world.worktreeCalls).toEqual([]);
 			expect(checkouts(repo.mainDir)).toHaveLength(1);
 
@@ -747,7 +765,7 @@ describe("wt and wt_remove refuse before queueing anything", () => {
 			await host.call("wt", { branch: "first" });
 			const second = await host.call("wt", { branch: "second" });
 			expect(second.details).toEqual({ kind: "blocked", why: { kind: "already-queued", request: "create" } });
-			expect(textOf(second)).toBe("wt: /wt is already queued for the end of this turn; end your turn.");
+			expect(textOf(second)).toBe("wt: /wt is already under way; its outcome arrives as the next message.");
 			const removal = await host.call("wt_remove", { confirm: "whatever" });
 			expect(removal.details).toEqual({ kind: "blocked", why: { kind: "already-queued", request: "create" } });
 			const sent = await host.runQueued();
@@ -758,7 +776,69 @@ describe("wt and wt_remove refuse before queueing anything", () => {
 			await queueRemoval(other);
 			const blocked = await other.call("wt");
 			expect(blocked.details).toEqual({ kind: "blocked", why: { kind: "already-queued", request: "remove" } });
-			expect(textOf(blocked)).toBe("wt: worktree removal is already queued for the end of this turn; end your turn.");
+			expect(textOf(blocked)).toBe("wt: worktree removal is already under way; its outcome arrives as the next message.");
+		},
+		TEST_TIMEOUT_MS,
+	);
+});
+
+describe("an accepted call stops the turn before the next model call", () => {
+	const promptStarts = (host: Host): Promise<void> => host.emit("before_agent_start", { type: "before_agent_start", prompt: "go" });
+
+	test.concurrent.each(["create", "remove"] as const)(
+		"the %s request stops the run at once, and model calls go through before it and after it ran",
+		async (request) => {
+			const repo = makeRepo();
+			const host = await startHost(repo, request === "create" ? repo.mainDir : addCheckout(repo, "feat"));
+			await promptStarts(host);
+			await promptStarts(host);
+			expect(host.gates.size).toBe(1);
+			expect(await host.stopsBeforeModelCall()).toBe(false);
+
+			if (request === "create") await host.call("wt");
+			else await queueRemoval(host);
+			expect(await host.stopsBeforeModelCall()).toBe(true);
+
+			await host.runQueued();
+			expect(await host.stopsBeforeModelCall()).toBe(false);
+		},
+		TEST_TIMEOUT_MS,
+	);
+
+	test.concurrent(
+		"a check, a refused call and a user interrupt leave the run going",
+		async () => {
+			const repo = makeRepo();
+			const host = await startHost(repo, addCheckout(repo, "feat"));
+			await promptStarts(host);
+			await host.call("wt_remove");
+			await host.call("wt_remove", { confirm: "stale" });
+			await host.call("wt");
+			expect(await host.stopsBeforeModelCall()).toBe(false);
+
+			await queueRemoval(host);
+			await host.endTurn({ messages: [assistant("aborted", USER_INTERRUPT_LABEL)] });
+			expect(await host.stopsBeforeModelCall()).toBe(false);
+		},
+		TEST_TIMEOUT_MS,
+	);
+
+	test.concurrent(
+		"the gate is only on the interactive main session, and leaves with the session",
+		async () => {
+			const repo = makeRepo();
+			const sub = await startHost(repo, repo.mainDir);
+			sub.world.agentKind = "sub";
+			await promptStarts(sub);
+			expect(sub.gates.size).toBe(0);
+
+			const host = await startHost(repo, repo.mainDir);
+			for (const event of ["session_switch", "session_shutdown"]) {
+				await promptStarts(host);
+				expect(host.gates.size).toBe(1);
+				await host.emit(event, { type: event });
+				expect(host.gates.size).toBe(0);
+			}
 		},
 		TEST_TIMEOUT_MS,
 	);
@@ -1137,7 +1217,7 @@ describe("wt_remove confirm", () => {
 			const queued = await host.call("wt_remove", { confirm: `\n ${first.confirm} ` });
 			expect(queued.isError).toBeUndefined();
 			expect(queued.details).toEqual({ kind: "queued-remove", worktree: linked, branch: "feat", mainDir: repo.mainDir });
-			expect(textOf(queued)).toStartWith(`Queued removal of \`${linked}\` (branch \`feat\` is kept).`);
+			expect(textOf(queued)).toStartWith(`Removing \`${linked}\` (branch \`feat\` is kept):`);
 		},
 		TEST_TIMEOUT_MS,
 	);

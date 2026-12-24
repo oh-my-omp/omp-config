@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `wt` and a confirmed `wt_remove` now act at the call instead of waiting for the model to finish its turn: the other calls of the same batch finish, the turn stops without another model request, the session moves, and the model continues in the new directory by itself
 - `help://` is now served by OMP alone: `tool-topics` adds its topics to the session's own tools, so `help://<tool>` lists OMP's topics first and then the added ones, and an unknown topic gets OMP's error with every topic of the tool
 
 ### Removed

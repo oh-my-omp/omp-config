@@ -194,7 +194,7 @@ The failure feedback is split by event:
 |`omomp-changelog-start-and-command`|`omomp-changelog-start` message, `/omomp-changelog`|An upgraded member shows the summary start message and advances the marker; `/omomp-changelog last` shows only the latest release day|
 |`omomp-changelog-start-expanded`|`omomp-changelog-start` message|`startup.changelogMode: expanded` shows the release days with their categories and entries|
 |`turn-judge-replayed-prompt`|`turn-judge` message|A resumed session holding a prompt with two judgments renders both heads and their markdown; the next request carries both prompts|
-|`wt-create`|`wt` tool card, `wt-tool` message|`wt` queues `/wt`, the session moves into a new worktree under the run's home, and the created report renders|
+|`wt-create`|`wt` tool card, `wt-tool` message|`wt` stops the turn without another model request, `/wt` moves the session into a new worktree under the run's home, and the created report renders|
 |`wt-remove`|`wt_remove` tool card, `wt-tool` message|The check card (SAFE and its confirm value), the confirmed call with that value, the removal report; the worktree directory is gone and its branch kept|
 
 - **Blind spots**: real model replies and the role models' wording; the networked `/omp-config-autoupdate run` and startup auto-update; the default `alt+s` key in Tern; `turn-judge`'s judging itself, whose prompt the suite replays.

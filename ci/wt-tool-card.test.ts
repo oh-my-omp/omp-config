@@ -93,7 +93,7 @@ function draw(
 }
 
 const QUEUED_CREATE =
-	"Queued: a new worktree on branch `acc-wt` is created once this turn ends. End your turn now without further tool calls; the outcome arrives as the next message.";
+	"Switching to a new worktree on branch `acc-wt`: this turn stops here and the worktree is created now. Make no further tool calls; the outcome arrives as the next message.";
 
 const check = (overrides: Partial<CheckCard> = {}): CheckCard => ({
 	worktree: "/w/acc\t1",
@@ -112,13 +112,13 @@ const check = (overrides: Partial<CheckCard> = {}): CheckCard => ({
 });
 
 describe("wt and wt_remove tool cards", () => {
-	test("in Tern a queued wt shows the queued state and branch from details, and none of the model's instructions", () => {
+	test("in Tern an accepted wt shows the switch and branch from details, and none of the model's instructions", () => {
 		setNativeRenderingForTest(true);
 		const view = legacyView({ head: { title: "Worktree" } }, draw("wt", { kind: "queued-create", branch: "acc-wt" }, QUEUED_CREATE));
-		expect(statusOf(view?.body)).toEqual([{ tone: "info", text: "Queued: the new worktree is created when this turn ends" }]);
+		expect(statusOf(view?.body)).toEqual([{ tone: "info", text: "Switching to a new worktree now" }]);
 		expect(kvOf(view?.body)).toEqual([["Branch", "acc-wt"]]);
 		const text = shownText(view?.body);
-		expect(text).not.toContain("End your turn");
+		expect(text).not.toContain("Make no further tool calls");
 		expect(ofKind(view?.body, "row")).toEqual([]);
 	});
 
@@ -233,14 +233,14 @@ describe("wt and wt_remove tool cards", () => {
 		expect(texts).toEqual([
 			"Only the main session of the interactive TUI can use this tool",
 			"The session is in vibe mode; nothing was queued",
-			"worktree removal is already queued for the end of this turn",
+			"worktree removal is already under way",
 			"the interactive   TUI is gone",
 			"Session moves are host-only during a collab session",
 			"Failed",
 		]);
 		process.env[LANGUAGE_ENV] = "zh";
 		const zh = draw("wt", { kind: "blocked", why: { kind: "already-queued", request: "create" } }, "x", { isError: true }).parts;
-		expect(statusOf(zh)[0]?.text).toBe("/wt已排队，等本轮结束执行");
+		expect(statusOf(zh)[0]?.text).toBe("/wt正在执行");
 		expect(ofKind(zh, "row")[0]?.children()[1]?.props()).toMatchObject({ spans: [{ t: "工作树", s: "toolTitle strong" }] });
 	});
 

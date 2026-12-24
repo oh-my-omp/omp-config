@@ -327,12 +327,12 @@ function waitGuardSession(cwd: string): string {
 }
 
 const WT_BRANCH = "e2e-wt";
-const WT_QUEUED = "Queued: the new worktree is created when this turn ends";
+const WT_QUEUED = "Switching to a new worktree now";
 const WT_CREATED = "Moved to a new worktree";
 const WT_CREATE_REPLY = "Now working in the e2e worktree.";
 const WT_CHECKED = "Check only; nothing changed";
 const WT_SAFE = "SAFE: no file in the worktree would be lost";
-const WT_REMOVE_QUEUED = "Queued: when this turn ends the session moves to the main checkout and the worktree is removed";
+const WT_REMOVE_QUEUED = "Moving to the main checkout and removing the worktree now";
 const WT_REMOVED = "Worktree removed";
 const WT_BRANCH_KEPT = "kept; all commits are on the main checkout's HEAD";
 const WT_REMOVE_REPLY = "Back in the main checkout.";
@@ -706,7 +706,6 @@ export default defineUiE2eSuite({
 				reply(request) {
 					const input = newInput(request);
 					if (input.includes("Make a worktree for e2e")) return { calls: [{ name: "wt", arguments: { branch: WT_BRANCH } }] };
-					if (input.includes("Queued: a new worktree")) return { text: "Ending the turn so /wt runs." };
 					if (input.includes("New worktree created")) return { text: WT_CREATE_REPLY };
 					return { text: `unexpected input: ${input.slice(0, 200)}` };
 				},
@@ -719,13 +718,13 @@ export default defineUiE2eSuite({
 			],
 			activationMarkers: [WT_QUEUED, WT_CREATED, WT_CREATE_REPLY],
 			assertCommon({ requests }) {
-				assert.equal(requests.length, 3, "the wt flow did not take three model turns");
+				assert.equal(requests.length, 2, "the wt call did not stop the turn before the next model call");
 				assert.ok(
 					requests[0]?.toolNames.includes("wt") && requests[0].toolNames.includes("wt_remove"),
 					"the main TUI session did not get wt and wt_remove",
 				);
 				assert.ok(
-					requests[2] !== undefined && newInput(requests[2]).includes("New worktree created; this session moved from"),
+					requests[1] !== undefined && newInput(requests[1]).includes("New worktree created; this session moved from"),
 					"the created report did not reach the model",
 				);
 			},
@@ -796,7 +795,6 @@ export default defineUiE2eSuite({
 					if (input.includes("Remove this worktree")) return { calls: [{ name: "wt_remove", arguments: {} }] };
 					const confirm = /confirm="([^"]+)"/.exec(input)?.[1];
 					if (input.includes(`${WT_CHECKED}.`) && confirm !== undefined) return { calls: [{ name: "wt_remove", arguments: { confirm } }] };
-					if (input.includes("Queued removal")) return { text: "Ending the turn so the removal runs." };
 					if (input.includes("Removed the worktree")) return { text: WT_REMOVE_REPLY };
 					return { text: `unexpected input: ${input.slice(0, 200)}` };
 				},
@@ -809,13 +807,9 @@ export default defineUiE2eSuite({
 			],
 			activationMarkers: [WT_SAFE, WT_REMOVE_QUEUED, WT_REMOVED, WT_REMOVE_REPLY],
 			assertCommon({ requests }) {
-				assert.equal(requests.length, 4, "the wt_remove flow did not take four model turns");
+				assert.equal(requests.length, 3, "the confirmed wt_remove did not stop the turn before the next model call");
 				assert.ok(
-					requests[2] !== undefined && newInput(requests[2]).includes("Queued removal"),
-					"the confirmed wt_remove did not queue the removal",
-				);
-				assert.ok(
-					requests[3] !== undefined && newInput(requests[3]).includes("Removed the worktree"),
+					requests[2] !== undefined && newInput(requests[2]).includes("Removed the worktree"),
 					"the removal report did not reach the model",
 				);
 			},
