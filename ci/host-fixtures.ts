@@ -1,8 +1,10 @@
+import { Agent } from "@oh-my-pi/pi-agent-core";
 import type { AgentSession, ExtensionAgentIdentity, ExtensionCommandContext, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
 import type { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { createNoOpUIContext } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/noop-ui-context";
 import type { AgentSessionHandle, AgentSessionManagerHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import { type ReadonlySessionManager, SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
+import { ToolChoiceQueue } from "@oh-my-pi/pi-coding-agent/session/tool-choice-queue";
 import { logger } from "@oh-my-pi/pi-utils";
 import { stubExtensionContext, UnstubbedHostMember } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 
@@ -13,6 +15,11 @@ type SessionMembers = {
 	readonly dispose?: AgentSessionHandle["dispose"];
 	readonly runToolRegistryMutation?: AgentSession["runToolRegistryMutation"];
 	readonly getPromptCacheStatus?: AgentSession["getPromptCacheStatus"];
+	readonly agent?: AgentSession["agent"];
+	readonly baseSystemPrompt?: AgentSession["baseSystemPrompt"];
+	readonly headChangeHeld?: AgentSession["headChangeHeld"];
+	readonly toolChoiceQueue?: AgentSession["toolChoiceQueue"];
+	readonly getToolByName?: AgentSession["getToolByName"];
 };
 
 export const MAIN_AGENT: ExtensionAgentIdentity = { kind: "main", id: "main", name: "main", depth: 0 };
@@ -56,4 +63,21 @@ export function commandContext(ui: ExtensionUIContext, waitForIdle: ExtensionCom
 export function sessionHandle(members: SessionMembers): AgentSessionHandle {
 	// SAFETY: the code under test reads only these members of a registered session; the rest of the handle is never touched.
 	return members as unknown as AgentSessionHandle;
+}
+
+export function promptSession(
+	sessionManager: ReadonlySessionManager,
+	prompt: readonly string[],
+	runToolRegistryMutation: AgentSession["runToolRegistryMutation"] = (mutation) => Promise.resolve().then(mutation),
+): AgentSessionHandle {
+	return sessionHandle({
+		sessionManager,
+		agent: new Agent({ initialState: { systemPrompt: [...prompt] } }),
+		baseSystemPrompt: [...prompt],
+		headChangeHeld: false,
+		toolChoiceQueue: new ToolChoiceQueue(),
+		getToolByName: () => undefined,
+		getPromptCacheStatus: () => undefined,
+		runToolRegistryMutation,
+	});
 }

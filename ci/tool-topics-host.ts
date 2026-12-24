@@ -15,10 +15,11 @@ import { InternalUrlRouter } from "@oh-my-pi/pi-coding-agent/internal-urls";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
 import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent/session/session-entries";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import { clearToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
 import toolTopics from "../agent/extensions/tool-topics/index.ts";
-import { loggerOf, MAIN_AGENT, sessionManagerOf } from "./host-fixtures.ts";
+import { loggerOf, MAIN_AGENT, promptSession, sessionManagerOf } from "./host-fixtures.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -63,6 +64,7 @@ export interface ToolTopicsHost {
 	runTurn(call: ToolCall): Promise<string[]>;
 	sessionStart(): Promise<void>;
 	beforeAgentStart(systemPrompt: readonly string[]): Promise<readonly string[] | undefined>;
+	rewrittenPrompt(systemPrompt: readonly string[]): Promise<readonly string[] | undefined>;
 }
 
 const INJECTED_TOPIC = /<tool-topic-injection rule="[^"]*" topic="([^"]+)">/g;
@@ -118,6 +120,7 @@ export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolT
 	let turns = 0;
 
 	const pi = stubExtensionApi({
+		events: new EventBus(),
 		on<F extends Handler>(event: string, handler: F) {
 			handlers.set(event, [...(handlers.get(event) ?? []), handler]);
 		},
@@ -131,15 +134,17 @@ export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolT
 	});
 
 	const cwd = tmpdir();
+	const sessionManager = sessionManagerOf(cwd, {
+		getLeafId: () => entries.at(-1)?.id ?? null,
+		getEntry: (id) => entries.find((entry) => entry.id === id),
+		...(sessionId === undefined ? {} : { getSessionId: () => sessionId }),
+	});
 	const ctx = stubExtensionContext({
 		cwd,
 		hasUI: false,
 		agent: { ...MAIN_AGENT, id: agentId },
-		sessionManager: sessionManagerOf(cwd, {
-			getLeafId: () => entries.at(-1)?.id ?? null,
-			getEntry: (id) => entries.find((entry) => entry.id === id),
-			...(sessionId === undefined ? {} : { getSessionId: () => sessionId }),
-		}),
+		model: undefined,
+		sessionManager,
 	});
 
 	async function toolResult({ toolName, text, input = {}, isError = false }: ToolCall): Promise<ToolResultEventResult | undefined> {
@@ -165,6 +170,12 @@ export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolT
 		entries.push(deliveredEntry(`entry-${entries.length}`, entries.at(-1)?.id ?? null, result.additionalContext));
 	}
 
+	async function beforeAgentStart(systemPrompt: readonly string[]): Promise<readonly string[] | undefined> {
+		const event: BeforeAgentStartEvent = { type: "before_agent_start", reason: "prompt", prompt: "", systemPrompt: [...systemPrompt] };
+		const [result] = await emit(handlers, "before_agent_start", event, ctx);
+		return result === undefined ? undefined : beforeAgentStartOutput.parse(result).systemPrompt;
+	}
+
 	return {
 		pi,
 		warnings,
@@ -181,10 +192,16 @@ export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolT
 		async sessionStart() {
 			await emit(handlers, "session_start", { type: "session_start" }, ctx);
 		},
-		async beforeAgentStart(systemPrompt) {
-			const event: BeforeAgentStartEvent = { type: "before_agent_start", reason: "prompt", prompt: "", systemPrompt: [...systemPrompt] };
-			const [result] = await emit(handlers, "before_agent_start", event, ctx);
-			return result === undefined ? undefined : beforeAgentStartOutput.parse(result).systemPrompt;
+		beforeAgentStart,
+		async rewrittenPrompt(systemPrompt) {
+			const registry = AgentRegistry.global();
+			const session = promptSession(sessionManager, systemPrompt);
+			registry.register({ id: agentId, displayName: agentId, kind: "main", status: "running", session, sessionFile: null });
+			try {
+				return await beforeAgentStart(systemPrompt);
+			} finally {
+				registry.unregister(agentId);
+			}
 		},
 	};
 }

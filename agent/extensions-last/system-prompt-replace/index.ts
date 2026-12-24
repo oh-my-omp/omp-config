@@ -3,12 +3,11 @@
 // entry would be dropped as a duplicate path.
 
 import * as fs from "node:fs";
-import type { Agent } from "@oh-my-pi/pi-agent-core";
 import { resolveDelegationBias } from "@oh-my-pi/pi-catalog/compat/delegation";
 import { type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../../extensions/_shared/errors.ts";
 import { tr } from "../../extensions/_shared/i18n.ts";
-import { createDeltaStream, type Delta } from "../../extensions/_shared/omomp-shared/context-delta.ts";
+import { registerPromptRewrite } from "../../extensions/_shared/omomp-shared/request-head.ts";
 import {
 	CONDITION_KEYS,
 	type ConditionProblem,
@@ -16,19 +15,7 @@ import {
 	parseSessionConditions,
 	type SessionConditions,
 } from "../../extensions/_shared/prompt-conditions.ts";
-import { promptRebuildSettled, rewriteBasePrompt } from "../../extensions/_shared/prompt-rebuild.ts";
 import { discoverSpecFiles } from "../../extensions/_shared/spec-files.ts";
-import {
-	type Edit,
-	headToRepeat,
-	promptEdits,
-	recordSentHead,
-	renderEdit,
-	type SentRequest,
-	samePrompt,
-	sessionOf,
-} from "./sent-prompt.ts";
-import { keepSentTools, sameToolSet } from "./sent-tools.ts";
 
 const FILE_PATTERN = /^REPLACE-SYSTEM-.+\.ya?ml$/i;
 const DIGIT = /^[0-9]$/;
@@ -56,8 +43,6 @@ interface Rule {
 }
 
 type Parse<T> = { readonly kind: "ok"; readonly value: T } | { readonly kind: "invalid"; readonly reason: string };
-
-const PREAMBLE = "OMP's system prompt keeps its original text. In this session, read it with these edits, applied in the order listed:";
 
 const reported = new Set<string>();
 
@@ -400,141 +385,7 @@ async function applyRules(
 	return blocks;
 }
 
-interface Wanted {
-	readonly base: readonly string[];
-	readonly model: ExtensionContext["model"];
-	readonly blocks: readonly string[];
-	readonly laterEdits: readonly Edit[];
-	readonly from: "base" | "other-extension";
-}
-
-function promptDelta(sent: readonly string[], wanted: Wanted): Delta {
-	const edits = samePrompt(sent, wanted.blocks) ? wanted.laterEdits : [...promptEdits(sent, wanted.blocks), ...wanted.laterEdits];
-	return edits.length === 0 ? { kind: "none" } : { kind: "text", body: [PREAMBLE, ...edits.map(renderEdit)].join("\n\n") };
-}
-
 export default function systemPromptReplace(pi: ExtensionAPI): void {
-	const deltas = createDeltaStream("omp-config/system-prompt-replace");
 	const parsedFiles = new Map<string, ParsedFile>();
-	const tools = keepSentTools(pi);
-	let wanted: Wanted | undefined;
-	let offered: readonly string[] | undefined;
-	let dispatched: SentRequest | undefined;
-	let compared: { readonly sent: readonly string[]; readonly wanted: Wanted; readonly delta: Delta } | undefined;
-	let detach: (() => void) | undefined;
-	let request: "awaited" | "recorded" = "recorded";
-
-	const currentWanted = async (ctx: ExtensionContext): Promise<Wanted> => {
-		const base = sessionOf(ctx)?.baseSystemPrompt ?? ctx.getSystemPrompt();
-		if (wanted !== undefined && wanted.model === ctx.model && (wanted.from === "other-extension" || samePrompt(wanted.base, base))) {
-			return wanted;
-		}
-		const blocks = await applyRules(pi, ctx, rewriteBasePrompt(ctx, base), parsedFiles);
-		wanted = { base, model: ctx.model, blocks, laterEdits: [], from: "base" };
-		return wanted;
-	};
-
-	const deltaFrom = (sent: readonly string[], current: Wanted): Delta => {
-		if (compared === undefined || compared.wanted !== current || !samePrompt(compared.sent, sent)) {
-			compared = { sent, wanted: current, delta: promptDelta(sent, current) };
-		}
-		return compared.delta;
-	};
-
-	const send = (agent: Agent, prompt: readonly string[]): void => {
-		if (samePrompt(agent.state.systemPrompt, prompt)) return;
-		// CACHE-PREFIX-EXEMPT(system-prompt): repeats the last request's system prompt while its cached prefix lasts and sends what changed as a delta
-		agent.setSystemPrompt([...prompt]);
-	};
-
-	const foldHeldChange = async (ctx: ExtensionContext): Promise<boolean> => {
-		const session = sessionOf(ctx);
-		if (!session?.headChangeHeld) return false;
-		const head = headToRepeat(ctx);
-		const live = session.agent.liveWireTools();
-		if (head?.wire === undefined || live === undefined || !sameToolSet(head.wire, live)) return false;
-		const before = session.baseSystemPrompt;
-		await session.forceHeadFold();
-		send(session.agent, head.systemPrompt);
-		tools.settle(session.agent, head.wire);
-		return !samePrompt(before, session.baseSystemPrompt);
-	};
-
-	const noteLaterRewrite = (agent: Agent, ctx: ExtensionContext): void => {
-		const left = offered;
-		offered = undefined;
-		const current = agent.state.systemPrompt;
-		if (left === undefined || wanted === undefined || samePrompt(current, left)) return;
-		if (samePrompt(current, sessionOf(ctx)?.baseSystemPrompt ?? current)) return;
-		wanted = samePrompt(left, wanted.blocks)
-			? { ...wanted, blocks: current, from: "other-extension" }
-			: { ...wanted, laterEdits: promptEdits(left, current), from: "other-extension" };
-	};
-
-	const keepHead = async (agent: Agent, ctx: ExtensionContext): Promise<void> => {
-		try {
-			noteLaterRewrite(agent, ctx);
-			await foldHeldChange(ctx);
-			const repeated = headToRepeat(ctx);
-			if (repeated === undefined) await promptRebuildSettled(ctx);
-			send(agent, repeated?.systemPrompt ?? (await currentWanted(ctx)).blocks);
-			tools.settle(agent, repeated?.wire);
-		} catch (error) {
-			pi.logger.warn("system-prompt-replace: cannot keep the sent request head", { error: errorText(error) });
-		}
-		dispatched = { systemPrompt: agent.state.systemPrompt, wire: agent.wireTools };
-	};
-
-	const attach = (ctx: ExtensionContext): void => {
-		const agent = sessionOf(ctx)?.agent;
-		if (detach === undefined && agent !== undefined) detach = agent.addBeforeModelCallHook(() => keepHead(agent, ctx));
-	};
-
-	pi.on("session_start", (_event, ctx) => attach(ctx));
-	pi.on("session_shutdown", () => {
-		detach?.();
-		detach = undefined;
-	});
-	pi.on("turn_start", () => {
-		request = "awaited";
-		deltas.turnStarted();
-	});
-	// CACHE-PREFIX-EXEMPT(system-prompt): repeats the last request's system prompt while its cached prefix lasts and sends what changed as a delta
-	pi.on("before_agent_start", async (event, ctx) => {
-		attach(ctx);
-		if (event.reason === "revive") return;
-		try {
-			await promptRebuildSettled(ctx);
-			if (await foldHeldChange(ctx)) return { systemPrompt: [...event.systemPrompt] };
-			const base = sessionOf(ctx)?.baseSystemPrompt ?? event.systemPrompt;
-			const blocks = await applyRules(pi, ctx, event.systemPrompt, parsedFiles);
-			const from = samePrompt(rewriteBasePrompt(ctx, base), event.systemPrompt) ? "base" : "other-extension";
-			wanted = { base, model: ctx.model, blocks, laterEdits: [], from };
-			const sent = headToRepeat(ctx)?.systemPrompt ?? blocks;
-			offered = sent;
-			const told = deltas.atPrompt(ctx, deltaFrom(sent, wanted));
-			return samePrompt(sent, event.systemPrompt) ? told : { systemPrompt: [...sent], ...told };
-		} catch (error) {
-			pi.logger.warn("system-prompt-replace: cannot deliver edits", { error: errorText(error) });
-		}
-	});
-	pi.on("after_provider_response", (_event, ctx) => {
-		if (request === "recorded" || dispatched === undefined) return;
-		request = "recorded";
-		try {
-			recordSentHead(pi, ctx, dispatched);
-		} catch (error) {
-			pi.logger.warn("system-prompt-replace: cannot record the sent request head", { error: errorText(error) });
-		}
-	});
-	pi.on("tool_result", async (_event, ctx) => {
-		try {
-			await foldHeldChange(ctx);
-			const sent = dispatched?.systemPrompt ?? ctx.getSystemPrompt();
-			return deltas.afterTools(ctx, deltaFrom(sent, await currentWanted(ctx)));
-		} catch (error) {
-			pi.logger.warn("system-prompt-replace: cannot deliver edits", { error: errorText(error) });
-		}
-	});
-	tools.deliver();
+	registerPromptRewrite(pi, "omp-config/system-prompt-replace", (ctx, blocks) => applyRules(pi, ctx, blocks, parsedFiles));
 }

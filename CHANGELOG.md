@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Changed
+
+- When a tool is added or removed while the conversation is still cached, the tool list sent before stays and the model is told about the change, so the cached conversation is no longer sent anew
+
+### Fixed
+
+- A `fork_task` child no longer receives a reminder that retells a whole system prompt; it keeps its parent's prompt and tools and is told only how its own session differs
+- State a plugin restores after a compaction now also arrives when the compaction comes in the middle of a turn, and after a prompt that was interrupted before it was sent
+- `/force` with a tool the model was not yet sent a declaration for no longer produces a request the provider may refuse
+
 ## [2.3.8] - 2026-12-24
 
 ### Fixed
