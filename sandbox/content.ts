@@ -37,7 +37,7 @@ const AGENT_EXCLUDES = [
 	"plugins/node_modules",
 ];
 
-const EXCLUDED_PLUGINS = ["omp-remote-build"];
+const EXCLUDED_PLUGINS = ["omp-config", "omp-remote-build"];
 
 const EXTENSION_ROOT_ITEMS = ["skills", "rules"];
 
