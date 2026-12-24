@@ -3,16 +3,16 @@
 		{
 			"file": "agent/extensions-last/system-prompt-replace/index.ts",
 			"rule": "system-prompt",
-			"reason": "applies the REPLACE-SYSTEM rule files to the host prompt, giving the same blocks every turn until a rule file changes",
-			"sharedSuite": "test/harness-exempt-e2e.test.ts",
-			"case": "omp-config system-prompt-replace: a matched rule file rewrites the base prompt identically on every turn"
+			"reason": "repeats the last request's system prompt while its cached prefix lasts and sends what changed as a delta",
+			"sharedSuite": "test/harness-e2e.test.ts",
+			"case": "a session resumed after a skill description changed keeps the system prompt it was sent with on every later prompt"
 		},
 		{
 			"file": "agent/extensions/tool-topics/index.ts",
 			"rule": "system-prompt",
-			"reason": "rewrites host tool descriptions from the active tool set, so the prompt changes only with the tool set",
-			"sharedSuite": "test/harness-exempt-e2e.test.ts",
-			"case": "omp-config tool-topics: rewritten tool descriptions stay byte-identical across turns"
+			"reason": "rewrites host tool descriptions in the prompt it is handed; system-prompt-replace, loaded last, keeps the sent prompt unchanged",
+			"sharedSuite": "test/harness-e2e.test.ts",
+			"case": "the prompt after a turn that compacted midway keeps the system prompt that turn went on with"
 		}
 	]
 }

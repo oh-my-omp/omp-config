@@ -12,6 +12,7 @@ type SessionMembers = {
 	readonly settings?: Settings;
 	readonly dispose?: AgentSessionHandle["dispose"];
 	readonly runToolRegistryMutation?: AgentSession["runToolRegistryMutation"];
+	readonly getPromptCacheStatus?: AgentSession["getPromptCacheStatus"];
 };
 
 export const MAIN_AGENT: ExtensionAgentIdentity = { kind: "main", id: "main", name: "main", depth: 0 };
