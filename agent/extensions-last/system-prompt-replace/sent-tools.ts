@@ -1,5 +1,5 @@
 import { type Agent, type WireTools, wireToolsHash } from "@oh-my-pi/pi-agent-core";
-import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { createDeltaStream, type Delta } from "../../extensions/_shared/omomp-shared/context-delta.ts";
 import { headToRepeat, promptEdits, renderEdit, sessionOf } from "./sent-prompt.ts";
 
@@ -58,17 +58,22 @@ function toolsDelta(sent: WireTools | undefined, current: WireTools | undefined)
 	return edits.length === 0 ? { kind: "none" } : { kind: "text", body: [PREAMBLE, ...edits].join("\n\n") };
 }
 
-export function keepSentTools(pi: ExtensionAPI): { dispatched(): WireTools | undefined } {
+export function sameToolSet(sent: WireTools, current: WireTools): boolean {
+	return samePairs(sent, current) !== undefined;
+}
+
+export interface SentTools {
+	settle(agent: Agent, sent: WireTools | undefined): void;
+	deliver(): void;
+}
+
+export function keepSentTools(pi: ExtensionAPI): SentTools {
 	const deltas = createDeltaStream("omp-config/sent-tools");
-	let detach: (() => void) | undefined;
-	let settled: WireTools | undefined;
 	let held: Held | undefined;
 
-	const settle = (agent: Agent, ctx: ExtensionContext): void => {
+	const settle = (agent: Agent, sent: WireTools | undefined): void => {
 		const current = agent.wireTools;
 		if (held !== undefined && current !== held.sent) held = undefined;
-		if (held === undefined && current === settled) return;
-		const sent = headToRepeat(ctx)?.wire;
 		if (held !== undefined) {
 			if (sent !== undefined) return;
 			agent.setWireTools(held.folded);
@@ -77,30 +82,21 @@ export function keepSentTools(pi: ExtensionAPI): { dispatched(): WireTools | und
 			agent.setWireTools(sent);
 			held = { sent, folded: current };
 		}
-		settled = agent.wireTools;
 	};
 
-	const attach = (ctx: ExtensionContext): void => {
-		const agent = sessionOf(ctx)?.agent;
-		if (detach !== undefined || agent === undefined) return;
-		detach = agent.addBeforeModelCallHook(() => settle(agent, ctx));
+	return {
+		settle,
+		deliver() {
+			pi.on("turn_start", () => deltas.turnStarted());
+			pi.on("before_agent_start", (event, ctx) => {
+				if (event.reason === "revive") return;
+				const sent = headToRepeat(ctx)?.wire;
+				return deltas.atPrompt(ctx, sent === undefined ? { kind: "none" } : toolsDelta(sent, sessionOf(ctx)?.agent.liveWireTools()));
+			});
+			pi.on("tool_result", (_event, ctx) => {
+				if (held === undefined) return;
+				return deltas.afterTools(ctx, toolsDelta(held.sent, sessionOf(ctx)?.agent.liveWireTools()));
+			});
+		},
 	};
-
-	pi.on("session_start", (_event, ctx) => attach(ctx));
-	pi.on("session_shutdown", () => {
-		detach?.();
-		detach = undefined;
-	});
-	pi.on("turn_start", () => deltas.turnStarted());
-	pi.on("before_agent_start", (event, ctx) => {
-		if (event.reason === "revive") return;
-		attach(ctx);
-		const agent = sessionOf(ctx)?.agent;
-		return deltas.atPrompt(ctx, toolsDelta(headToRepeat(ctx)?.wire, agent?.liveWireTools()));
-	});
-	pi.on("tool_result", (_event, ctx) => {
-		if (held === undefined) return;
-		return deltas.afterTools(ctx, toolsDelta(held.sent, sessionOf(ctx)?.agent.liveWireTools()));
-	});
-	return { dispatched: () => settled };
 }
