@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.4] - 2026-12-24
+
 ### Changed
 
 - `task:readonly` runs on a budget of 80 requests: at 80 it is asked to wrap up, and at 120 it is stopped and hands back what it has found
