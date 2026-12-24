@@ -156,6 +156,10 @@ describe("structured files", () => {
 				"task:",
 				"  eager: preferred",
 				"  maxConcurrency: 64",
+				"  agentModelOverrides: {worker: repo/worker}",
+				"retry: {fallbackChains: {web: [repo/web]}}",
+				"cycleOrder: [repo]",
+				"modelTags: {worker: {name: Repo}}",
 				"lsp:",
 				"  enabled: false",
 				"modelRoles:",
@@ -174,6 +178,10 @@ describe("structured files", () => {
 				"task:",
 				"  eager: default",
 				"  maxConcurrency: 8",
+				"  agentModelOverrides: {worker: mine/worker}",
+				"retry: {fallbackChains: {web: [mine/web]}}",
+				"cycleOrder: [mine]",
+				"modelTags: {worker: {name: Mine}}",
 				"lsp:",
 				"  enabled: false",
 				"modelRoles:",
@@ -197,7 +205,10 @@ describe("structured files", () => {
 		expect(report.conflicts.map((conflict) => (conflict.kind === "key" ? conflict.path : []))).toEqual([["task", "eager"]]);
 		expect(Bun.YAML.parse(host(agentDir, "config.yml"))).toEqual({
 			extensions: ["~/.claude", "repo-ext-2"],
-			task: { eager: "default", maxConcurrency: 8 },
+			task: { eager: "default", maxConcurrency: 8, agentModelOverrides: { worker: "mine/worker" } },
+			retry: { fallbackChains: { web: ["mine/web"] } },
+			cycleOrder: ["mine"],
+			modelTags: { worker: { name: "Mine" } },
 			lsp: { enabled: true },
 			modelRoles: { default: "mine/model" },
 		});
@@ -208,7 +219,7 @@ describe("structured files", () => {
 		const agentDir = temp("omp-agent-");
 		src.commit({
 			"agent/config.yml":
-				"modelTags:\n  gone:\n    name: Gone\n  kept:\n    name: Kept\nlsp:\n  enabled: false\ntools:\n  deny:\n    - one\n    - two\n    - three\n",
+				"labels:\n  gone:\n    name: Gone\n  kept:\n    name: Kept\nlsp:\n  enabled: false\ntools:\n  deny:\n    - one\n    - two\n    - three\n",
 		});
 		await apply(src.dir, agentDir);
 		writeTree(agentDir, {
@@ -217,7 +228,7 @@ describe("structured files", () => {
 				"modelRoles:",
 				"  # default: spare/model",
 				"  default: 'mine/model' # quoted on purpose",
-				"modelTags:",
+				"labels:",
 				"  gone:",
 				"    name: Gone",
 				"  # about kept",
@@ -238,7 +249,7 @@ describe("structured files", () => {
 		});
 		src.commit({
 			"agent/config.yml":
-				"modelTags:\n  kept:\n    name: Kept\n  added:\n    name: Added\nlsp:\n  enabled: true\ntools:\n  deny:\n    - one\n    - three\n    - four\n",
+				"labels:\n  kept:\n    name: Kept\n  added:\n    name: Added\nlsp:\n  enabled: true\ntools:\n  deny:\n    - one\n    - three\n    - four\n",
 		});
 		const report = await apply(src.dir, agentDir);
 		expect(report.conflicts).toEqual([]);
@@ -248,7 +259,7 @@ describe("structured files", () => {
 				"modelRoles:",
 				"  # default: spare/model",
 				"  default: 'mine/model' # quoted on purpose",
-				"modelTags:",
+				"labels:",
 				"  # about kept",
 				"  kept:",
 				"    name: Kept",

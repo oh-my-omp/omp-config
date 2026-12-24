@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- New installs leave model selection to the local OMP setup, including subagents, model picker labels, cycle order and web fallbacks. Updates preserve local choices. The shared configuration no longer disables the Google provider.
+
 ## [2.3.5] - 2026-12-24
 
 ### Fixed

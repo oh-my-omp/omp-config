@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 `omp-config` holds the reviewable inputs of the user's Oh My Pi (`omp`)
-configuration: harness config (subagent model bindings included), prompt
+configuration: harness config, prompt
 templates, local extensions, the plugin list, and the tooling that moves them between this repo
 and a machine's `~/.omp/agent`. Runtime state, plugin state, credentials and
 installed plugins never enter the repo.
@@ -60,8 +60,8 @@ Behavior is described where it lives; read the matching one before changing it:
   customization reaches the model as the extension's delta stream from
   `_shared/omomp-shared/context-delta.ts`.
 - **Subagents.** The roster and its dispatch extensions ship with the
-  omp-subagent-ng plugin; this repo ships no agent `.md` and binds the
-  roster's models only in `config.yml` `task.agentModelOverrides`.
+  omp-subagent-ng plugin. Keep model roles, picker labels, cycle order,
+  subagent bindings and fallback chains on the machine, not in shared config.
 - **Commits and releases.** Commit with lgit: `git add`, then
   `uvx --from lgit-cli lgit`. Its entries go under `## [Unreleased]` of the
   repo-root `CHANGELOG.md`, which covers every file of the repo, including
@@ -104,8 +104,8 @@ last-loaded one). `bun run check` enforces format, lint and types; the gate
   an extension owns sit beside it and are read via `import.meta.dir`, never
   via `getAgentDir()`.
 - **Models:** an extension that picks its own model uses the OMP role
-  `@<extension>` through `roleModels` and lists the role in `config.yml`
-  `modelTags`; an unbound role falls back to the host `default` role chain —
+  `@<extension>` through `roleModels`. An unbound role falls back to the
+  host `default` role chain —
   no `fallbackRole`. Judgments that return only answer probabilities go
   through `openJudge`; a verdict that must carry a written reason back to
   the agent is a completion over `roleModels`. Extensions add no other LLM fallback of their own.

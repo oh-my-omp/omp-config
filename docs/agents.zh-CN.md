@@ -2,28 +2,27 @@
 
 [返回首页](../README.zh-CN.md) · [English](agents.md) | 简体中文
 
-`agent/config.yml` 在 `task.disabledAgents` 中禁用了 OMP 内置子代理（`task`、`scout`、`sonic`、`security-reviewer`；即使写进 `spawns` 也会在 preflight 被拒）。可选的 worker/顾问定义与 `reviewer`（OMP 内置审查代理的副本，按同名覆盖内置定义）随 [`omp-subagent-ng`](https://github.com/oh-my-omp/omp-subagent-ng#readme) 插件放在其 `agents/` 目录（frontmatter 陷阱记录在它的 `agents/README.txt`）；本仓库只为它们绑定模型并设置宿主的 `task.*`。`~/.omp/agent/agents/` 或项目 `.omp/agents/` 中的同名定义优先于插件的。
+`agent/config.yml` 在 `task.disabledAgents` 中禁用了 OMP 内置子代理（`task`、`scout`、`sonic`、`security-reviewer`；即使写进 `spawns` 也会在 preflight 被拒）。可选的 worker/顾问定义与 `reviewer`（OMP 内置审查代理的副本，按同名覆盖内置定义）随 [`omp-subagent-ng`](https://github.com/oh-my-omp/omp-subagent-ng#readme) 插件放在其 `agents/` 目录（frontmatter 陷阱记录在它的 `agents/README.txt`）；本仓库不指定模型，只设置宿主的 `task.*`。`~/.omp/agent/agents/` 或项目 `.omp/agents/` 中的同名定义优先于插件的。
 
-子代理体系基于以下设计原则：
-1. **跨模型特性互补**：以少量调用延迟换取不同模型的特性组合——`claude-opus` 适合发散设计（`discuss:divergent`、`task:high`），DeepSeek V4.1 Flash 承担执行、保守讨论与顾问（`task:mid`、`task:low`、`task:readonly`、`task:free`、`discuss:steady`、`mentor:default`）——通过跨模型校验收敛单一模型的推理偏差。
-2. **每条绑定在应用本仓库的机器上都能解析**：链里只写机器带有凭据的渠道（`anthropic`、`commandcode`），不留答不了的回退环；`task.disabledAgents` 里的 agent 不设绑定。Gemini 模型禁用：任何绑定、角色与 `retry.fallbackChains` 条目都不写 Gemini 模型，`config.yml` 在 `disabledProviders` 中列出 `google`，把该 provider 的模型（Gemini，以及本仓库不用的 Google 开放模型 Gemma）从模型解析、角色链、task 模型与 `/model` 中移除。OMP 没有按模型拒绝的设置，多模型网关（`commandcode`、`openrouter`、`kilo`、`github-copilot`、`cursor`、`opencode-*`）与其他模型并列提供的 Gemini id 仍可选中，不得写入。
-3. **无状态 `task` 执行器与受机制约束的少量顾问角色**：主代理编写子代理 prompt 时会将自身假设带入子代理，因此常规任务不使用预设人设或固定工作流节点（禁用 `scout`、`security-reviewer` 等内置角色），统一由 omp-subagent-ng 的 swarm 编排者（主代理经 `subagent_swarm` 把工作交给它；插件设置 `delegation` 为 `direct` 时才由主代理自己）编排无状态的通用 `task` 执行器（按模型、工具与可信度分为 `task:high/mid/low/readonly/free`，从不按推理强度区分）。非 `task` 角色仅在需要严格隔离职责边界时设立（使顾问既不受主代理转述偏差主导，也不替代主代理决策），并通过 omp-subagent-ng 的 [`user-prompt-inject`](https://github.com/oh-my-omp/omp-subagent-ng#readme) 注入根会话用户消息、`discuss:*` 限制只读工具、`mentor:default` 移除全部工具在运行期约束边界，因此顾问角色只定义 `discuss:steady`、`discuss:divergent` 与 `mentor:default`；`reviewer` 是唯一的审查角色。
+在本机配置模型。更新器不写入 `modelRoles`（包括 `default`）、`modelTags`、`cycleOrder`、`task.agentModelOverrides` 或 `retry.fallbackChains`。要取消旧版留下的绑定，请在本机删除；更新器不会代删。
 
-## 子代理定义与模型绑定
+**无状态 `task` 执行器与受机制约束的少量顾问角色**：主代理编写子代理 prompt 时会将自身假设带入子代理，因此常规任务不使用预设人设或固定工作流节点（禁用 `scout`、`security-reviewer` 等内置角色），统一由 omp-subagent-ng 的 swarm 编排者（主代理经 `subagent_swarm` 把工作交给它；插件设置 `delegation` 为 `direct` 时才由主代理自己）编排无状态的通用 `task` 执行器（按工具与可信度分为 `task:high/mid/low/readonly/free`，从不按推理强度区分）。非 `task` 角色仅在需要严格隔离职责边界时设立（使顾问既不受主代理转述偏差主导，也不替代主代理决策），并通过 omp-subagent-ng 的 [`user-prompt-inject`](https://github.com/oh-my-omp/omp-subagent-ng#readme) 注入根会话用户消息、`discuss:*` 限制只读工具、`mentor:default` 移除全部工具在运行期约束边界，因此顾问角色只定义 `discuss:steady`、`discuss:divergent` 与 `mentor:default`；`reviewer` 是唯一的审查角色。
 
-子代理的职责、工具限制和 `spawns` 列表写在 omp-subagent-ng 的 `agents/<name>.md` 中，这些定义的 `description` 不写模型；具体模型链写在 `agent/config.yml` 的 `task.agentModelOverrides` 下（修改模型绑定若改变了档位或成本量级，需同步更新下表）。`config.yml` 设置了 `task.structured: true`：定义声明了 `output`、或调用方传了 schema 的子代理必须通过 `yield` 交付结果，omp-subagent-ng 的 `task-completion-judge` 拦截的也是这次调用。`task:readonly` 不声明，最后一条消息原样就是结果；除它和 `reviewer` 外，每个定义都声明同一个 `output` schema `{ report: string }`，父会话收到的结果在 `report` 里；`reviewer` 保留内置的裁决 schema（`overall_correctness`、`explanation`、`confidence`、可选 `findings`）；调用方传的 `outputSchema` 仍会在该次调用中覆盖它；[tool-topics](extensions.zh-CN.md#tool-topics) 渲染的 `task` 说明要求调用方传一个：用带类型的结构（裁决枚举、逐项检查的布尔值、`{ file, line, claim, verified }` 记录）配合 `schemaMode: "strict"`，而不是散文 `report`。
+## 子代理定义
 
-| 子代理 | 模型 | `config.yml` 绑定的模型链 | 允许派生 (`spawns`) / 工具 (`tools`) | 职责与限制 |
-|---|---|---|---|---|
-| `task:high` | Claude Opus 5.5，约每 1M token $0.45 | `anthropic/claude-opus-5-5:high` | `spawns: task:mid, task:low, task:free, task:high, discuss:steady, discuss:divergent, mentor:default` | 未经用户在当前对话明确允许不得调用。唯一可承担架构/核心设计并继续向下派生 worker 的档位，负责其子批次的接口契约、验收与集成。 |
-| `task:mid` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:high` | `spawns: mentor:default` | 架构与核心设计之外的升级档位：用于需要跨文件行为综合、隐蔽根因调试或真实运行端到端验证（PTY、沙箱、浏览器、真实 `omp` 会话、独立验收）的片段，并裁决 `task:low` 与 `task:free` worker 之间的分歧。 |
-| `task:low` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:high` | `spawns: mentor:default` | 架构与核心设计之外、边界清楚的单一职责工作的默认叶子档位：机械修改、按已定事实更新文档、类型转换/lint/类型迁移、查找与例行检查；也用于独立验证 `task:free` 的结果。绑定保持 `:high` 思考强度，档位选择的是模型，而不是更低的推理强度。`task.agentSoftRequestBudget` 给它每次运行 120 个请求。 |
-| `task:readonly` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:high` | 有 `bash`，用来查看；没有 `edit`、`write`、`delete` | 纯只读的检查与审计：阅读、搜索代码，运行只查看的命令，并报告发现；不改文件。 |
-| `task:free` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:low` | `spawns: mentor:default` | 仅用于找线索、候选位置和出错无妨的试探；任何实质结论必须由父会话或 `task:low+` 独立验证，多个 `task:free` 结果一致不代表已验证。 |
-| `discuss:divergent` | — | `anthropic/claude-opus-5-5:medium` | `tools: read, grep, glob` | 只读发散讨论者：审视问题提法与给定约束，在存在实质不同的做法（删功能、改状态归属、一次解决同类问题）时给出带 `path:line` 依据和取舍代价的替代方案。 |
-| `discuss:steady` | — | `commandcode/deepseek/deepseek-v4.1-flash:high` | `tools: read, grep, glob` | 只读保守讨论者：对照实际代码与 `path:line` 检查方案的隐含假设、未覆盖状态、迁移影响面以及更简单的做法。 |
-| `mentor:default` | — | `commandcode/deepseek/deepseek-v4.1-flash:high` | `tools: []`（仅 `yield`） | 无工具顾问：长调查开始前协助收敛计划与决定性检查点，交付前核对改动、已跑验证与未验证项；回复内容必须放在 `yield` 参数内。 |
-| `reviewer` | — | `@slow` | `tools: read, find, grep, glob, bash, lsp, web_search, ast_grep`；`spawns: scout`（已禁用，派生会在 preflight 被拒） | OMP 内置 `reviewer` 的副本，作为定制审查角色的基础：只读审查补丁，以 `yield` 交付 `overall_correctness`、`explanation`、`confidence` 与增量 `findings`（P0–P3，锚定补丁）。 |
+子代理的职责、工具限制和 `spawns` 列表写在 omp-subagent-ng 的 `agents/<name>.md` 中，这些定义的 `description` 不写模型。`config.yml` 设置了 `task.structured: true`：定义声明了 `output`、或调用方传了 schema 的子代理必须通过 `yield` 交付结果，omp-subagent-ng 的 `task-completion-judge` 拦截的也是这次调用。`task:readonly` 不声明，最后一条消息原样就是结果；除它和 `reviewer` 外，每个定义都声明同一个 `output` schema `{ report: string }`，父会话收到的结果在 `report` 里；`reviewer` 保留内置的裁决 schema（`overall_correctness`、`explanation`、`confidence`、可选 `findings`）；调用方传的 `outputSchema` 仍会在该次调用中覆盖它；[tool-topics](extensions.zh-CN.md#tool-topics) 渲染的 `task` 说明要求调用方传一个：用带类型的结构（裁决枚举、逐项检查的布尔值、`{ file, line, claim, verified }` 记录）配合 `schemaMode: "strict"`，而不是散文 `report`。
+
+| 子代理 | 允许派生 (`spawns`) / 工具 (`tools`) | 职责与限制 |
+|---|---|---|
+| `task:high` | `spawns: task:mid, task:low, task:free, task:high, discuss:steady, discuss:divergent, mentor:default` | 未经用户在当前对话明确允许不得调用。唯一可承担架构/核心设计并继续向下派生 worker 的档位，负责其子批次的接口契约、验收与集成。 |
+| `task:mid` | `spawns: mentor:default` | 架构与核心设计之外的升级档位：用于需要跨文件行为综合、隐蔽根因调试或真实运行端到端验证（PTY、沙箱、浏览器、真实 `omp` 会话、独立验收）的片段，并裁决 `task:low` 与 `task:free` worker 之间的分歧。 |
+| `task:low` | `spawns: mentor:default` | 架构与核心设计之外、边界清楚的单一职责工作的默认叶子档位：机械修改、按已定事实更新文档、类型转换/lint/类型迁移、查找与例行检查；也用于独立验证 `task:free` 的结果。`task.agentSoftRequestBudget` 给它每次运行 120 个请求。 |
+| `task:readonly` | 有 `bash`，用来查看；没有 `edit`、`write`、`delete` | 纯只读的检查与审计：阅读、搜索代码，运行只查看的命令，并报告发现；不改文件。 |
+| `task:free` | `spawns: mentor:default` | 仅用于找线索、候选位置和出错无妨的试探；任何实质结论必须由父会话或 `task:low+` 独立验证，多个 `task:free` 结果一致不代表已验证。 |
+| `discuss:divergent` | `tools: read, grep, glob` | 只读发散讨论者：审视问题提法与给定约束，在存在实质不同的做法（删功能、改状态归属、一次解决同类问题）时给出带 `path:line` 依据和取舍代价的替代方案。 |
+| `discuss:steady` | `tools: read, grep, glob` | 只读保守讨论者：对照实际代码与 `path:line` 检查方案的隐含假设、未覆盖状态、迁移影响面以及更简单的做法。 |
+| `mentor:default` | `tools: []`（仅 `yield`） | 无工具顾问：长调查开始前协助收敛计划与决定性检查点，交付前核对改动、已跑验证与未验证项；回复内容必须放在 `yield` 参数内。 |
+| `reviewer` | `tools: read, find, grep, glob, bash, lsp, web_search, ast_grep`；`spawns: scout`（已禁用，派生会在 preflight 被拒） | OMP 内置 `reviewer` 的副本，作为定制审查角色的基础：只读审查补丁，以 `yield` 交付 `overall_correctness`、`explanation`、`confidence` 与增量 `findings`（P0–P3，锚定补丁）。 |
 
 ## 顾问上下文
 

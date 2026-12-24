@@ -2,26 +2,9 @@ extensions:
   - ~/.omp/agent/extensions-last/system-prompt-replace/index.ts
 # agents-md and claude-md render AGENTS.md / CLAUDE.md into the system prompt
 # under their absolute paths; the repo-rules extension delivers them instead.
-# google stays disabled under the model ban in docs/agents.md; this also hides
-# Google's Gemma models, which nothing here uses. Never add google-vertex or
-# antigravity-cli: they also serve Claude and GPT models.
 disabledProviders:
   - agents-md
   - claude-md
-  - google
-modelTags:
-  task-completion-judge:
-    name: Task completion judge
-  task-split-check:
-    name: Task split check
-  lang-nag:
-    name: Language nag judge
-  tool-policy-nag:
-    name: Tool policy intent judge
-  turn-judge:
-    name: Turn judge
-  watchdog-agent:
-    name: Watchdog option judge
 composer:
   shape: band
 github:
@@ -40,16 +23,6 @@ task:
     - scout
     - sonic
     - security-reviewer
-  agentModelOverrides:
-    discuss:divergent: anthropic/claude-opus-5-5:medium
-    discuss:steady: commandcode/deepseek/deepseek-v4.1-flash:high
-    mentor:default: commandcode/deepseek/deepseek-v4.1-flash:high
-    task:high: anthropic/claude-opus-5-5:high
-    task:mid: commandcode/deepseek/deepseek-v4.1-flash:high
-    task:low: commandcode/deepseek/deepseek-v4.1-flash:high
-    task:readonly: commandcode/deepseek/deepseek-v4.1-flash:high
-    reviewer: "@slow"
-    task:free: commandcode/deepseek/deepseek-v4.1-flash:low
   agentSoftRequestBudget:
     task:low: 120
     task:readonly: 80
@@ -106,8 +79,6 @@ bashInterceptor:
         ^\s*(?:(?:echo|printf)\s+|cat\s*<<|cat(?=\s+(?:\d+|&)?>)\s+)(?:(?:\\[\s\S]|\$\((?:[^()"'`]|"[^"]*"|'[^']*'|`[^`]*`|\([^()]*\))*\)|\$\{[^{}]*\}|`[^`]*`|\$(?!\((?:[^()"'`]|"[^"]*"|'[^']*'|`[^`]*`|\([^()]*\))*\)|\{[^{}]*\})|`(?![^`]*`)|[^"'>;&|\n\\$`]|(?<=[<>])&|(?<![<>])&(?=>)|(?<=(?:^|\s)[02-9])>{1,2}\|?|"[^"]*"|'[^']*')|(?<!\||>|(?:^|\s)[02-9])>{1,2}\|?\s*(?:"/dev/(?:null|tty|stdout|stderr)"|'/dev/(?:null|tty|stdout|stderr)'|/dev/(?:null|tty|stdout|stderr))(?=[\s;&|]|$))*(?<!\||>|(?:^|\s)[02-9])>{1,2}\|?\s*(?!(?:"/dev/(?:null|tty|stdout|stderr)"|'/dev/(?:null|tty|stdout|stderr)'|/dev/(?:null|tty|stdout|stderr))(?:[\s;&|]|$))[$\w./~"'-]
       tool: write
       message: Use the `write` tool instead of echo/cat redirection. It handles encoding and provides confirmation. `write` replaces the whole file; to append to an existing file, use `edit` to insert after its last line.
-cycleOrder:
-  - slow
 extendedContext: true
 compaction:
   methodOrder:
@@ -120,34 +91,6 @@ compaction:
   asyncEnabled: false
 lsp:
   enabled: false
-retry:
-  fallbackChains:
-    web:
-      - web/perplexity
-      - anthropic/claude-haiku-4-5
-      - xai/grok-4.5
-      - web/zai
-      - web/exa
-      - web/tinyfish
-      - web/jina
-      - web/kagi
-      - web/tavily
-      - web/firecrawl
-      - web/brave
-      - web/kimi
-      - web/parallel
-      - web/synthetic
-      - web/searxng
-      - web/startpage
-      - web/duckduckgo
-      - web/ecosia
-      - web/google
-      - web/mojeek
-      - web/public
-      - openai-codex/gpt-5.6
-      - openai-codex/gpt-5.5
-      - xai-oauth/grok-4.5
-      - web/ollama
 inlineToolDescriptors: "on"
 tools:
   commandDocs: inline
