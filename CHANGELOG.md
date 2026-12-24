@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.9] - 2026-12-25
+
 ### Changed
 
 - When a tool is added or removed while the conversation is still cached, the tool list sent before stays and the model is told about the change, so the cached conversation is no longer sent anew
