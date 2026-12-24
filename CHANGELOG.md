@@ -6,6 +6,7 @@
 
 - `help://` is now served by OMP alone: `tool-topics` adds its topics to the session's own tools, so `help://<tool>` lists OMP's topics first and then the added ones, and an unknown topic gets OMP's error with every topic of the tool
 - The tool help names background jobs by the id the call returned instead of a fixed `bg_N` form, and leaves the use of `term://` terminals to `help://bash/terminal` of omp-actual-terminal ([#660](https://github.com/oh-my-omp/omp-config/issues/660))
+- The compaction prompt no longer names background jobs by a fixed `bg_N` form
 
 ### Removed
 

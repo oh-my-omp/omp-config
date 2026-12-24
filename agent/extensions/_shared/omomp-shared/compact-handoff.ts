@@ -12,7 +12,7 @@ import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/ses
 import { createDeltaStream, type DeltaStream, SHARED_CARRIER_TYPE } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 6;
+export const COMPACT_HANDOFF_REVISION = 7;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
 
 export type CompactHostContext = Pick<ExtensionContext, "cwd" | "sessionManager" | "model" | "agent">;
@@ -105,7 +105,7 @@ export interface PreparedCompactHandoff {
 export const CORE_HARNESS_PROVIDED_CLAIMS: readonly string[] = [
 	"`omp` Core System Prompt, `<project-context>` (`<workstation>`, root `AGENTS.md`/`CLAUDE.md`, live git branch and uncommitted status), tool schemas, and `<skills>` — sent out-of-band on every turn; NEVER restate coding/tool-discipline rules or summarize uncommitted working-tree git state.",
 	`\`omp\` Core \`<files>\` — deterministically rendered by \`@oh-my-pi/snapcompact\` from the pruned top-${OMP_SNAPCOMPACT_FILE_LIMIT} repo-scoped \`preparation.fileOps\`; NEVER write prose file inventories.`,
-	"`omp` Core `<eval-state-context>`, approved `<plan>` (`plan-mode-reference.md`), and live runtime handles (`bg_N` background job IDs, OS PIDs, `proc://`, `agent://`, `history://` running/idle statuses) — owned by the host runtime; NEVER dump eval kernel variables, copy approved plan bodies, or list ephemeral job IDs, PIDs, or running/idle statuses from the prefix as active.",
+	"`omp` Core `<eval-state-context>`, approved `<plan>` (`plan-mode-reference.md`), and live runtime handles (background job IDs, OS PIDs, `proc://`, `agent://`, `history://` running/idle statuses) — owned by the host runtime; NEVER dump eval kernel variables, copy approved plan bodies, or list ephemeral job IDs, PIDs, or running/idle statuses from the prefix as active.",
 	"`omp` Core Kept Tail (`firstKeptEntryId..leaf`) — this request stops at the compaction cut, and newer turns after the cut are replayed verbatim directly after the summary; summarize ONLY facts established in the messages above, and NEVER guess current working-tree state or issue next-step commands.",
 ];
 
@@ -151,7 +151,7 @@ Every \`<additional-context>\` line that starts with \`harness-provided\` names 
 ## Landed Milestones & Executed Verifications
 - Landed milestones: STRICTLY 1 line per merged PR or landed commit (\`<issue/PR> @ <sha> — <residual caveat if any>\`); drop function-by-function inventories once merged.
 - Executed verification & gate ledger: past-tense record of checks, e2e runs, \`ghc ev\` records, and review gates executed in this range (exact command run, artifact/record ID, and observed outcome), strictly distinguishing recorded \`ghc ev\` artifacts on disk from \`ghc gate\` review \`PASS\`/\`FAIL\` verdicts.
-- NEVER record uncommitted working-tree/branch dirty state, live \`bg_N\`/PID/todo/subagent running status, or next-step action instructions.
+- NEVER record uncommitted working-tree/branch dirty state, live background job ID/PID/todo/subagent running status, or next-step action instructions.
 </output-schema>`;
 
 function contextLine(kind: "harness-provided" | "noise-guard", source: string, text: string): string {
