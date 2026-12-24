@@ -18,7 +18,7 @@
 | `task:high` | Claude Opus 5.5，约每 1M token $0.45 | `anthropic/claude-opus-5-5:high` | `spawns: task:mid, task:low, task:free, task:high, discuss:steady, discuss:divergent, mentor:default` | 未经用户在当前对话明确允许不得调用。唯一可承担架构/核心设计并继续向下派生 worker 的档位，负责其子批次的接口契约、验收与集成。 |
 | `task:mid` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:high` | `spawns: mentor:default` | 架构与核心设计之外的升级档位：用于需要跨文件行为综合、隐蔽根因调试或真实运行端到端验证（PTY、沙箱、浏览器、真实 `omp` 会话、独立验收）的片段，并裁决 `task:low` 与 `task:free` worker 之间的分歧。 |
 | `task:low` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:high` | `spawns: mentor:default` | 架构与核心设计之外、边界清楚的单一职责工作的默认叶子档位：机械修改、按已定事实更新文档、类型转换/lint/类型迁移、查找与例行检查；也用于独立验证 `task:free` 的结果。绑定保持 `:high` 思考强度，档位选择的是模型，而不是更低的推理强度。`task.agentSoftRequestBudget` 给它每次运行 120 个请求。 |
-| `task:readonly` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:high` | 只读 `tools`：没有 `bash`、`edit`、`write`、`delete` | 纯只读的检查与审计：阅读、搜索代码并报告发现；不能运行命令，也不能改文件。 |
+| `task:readonly` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:high` | 有 `bash`，用来查看；没有 `edit`、`write`、`delete` | 纯只读的检查与审计：阅读、搜索代码，运行只查看的命令，并报告发现；不改文件。 |
 | `task:free` | DeepSeek V4.1 Flash | `commandcode/deepseek/deepseek-v4.1-flash:low` | `spawns: mentor:default` | 仅用于找线索、候选位置和出错无妨的试探；任何实质结论必须由父会话或 `task:low+` 独立验证，多个 `task:free` 结果一致不代表已验证。 |
 | `discuss:divergent` | — | `anthropic/claude-opus-5-5:medium` | `tools: read, grep, glob` | 只读发散讨论者：审视问题提法与给定约束，在存在实质不同的做法（删功能、改状态归属、一次解决同类问题）时给出带 `path:line` 依据和取舍代价的替代方案。 |
 | `discuss:steady` | — | `commandcode/deepseek/deepseek-v4.1-flash:high` | `tools: read, grep, glob` | 只读保守讨论者：对照实际代码与 `path:line` 检查方案的隐含假设、未覆盖状态、迁移影响面以及更简单的做法。 |
