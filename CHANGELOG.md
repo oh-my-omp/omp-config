@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the shared copies of `compact-handoff.ts`, `context-delta.ts` to oh-my-omp/shared@958c8f6.
+
 ## [2.3.8] - 2026-12-24
 
 ### Fixed
