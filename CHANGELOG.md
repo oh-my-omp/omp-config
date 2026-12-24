@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The system prompt now follows OMP 19.8.14's bundled template word for word, except for the few parts this configuration's plugins need: reading `help://` topics, choosing `ast_grep`/`ast_edit` for syntax-shaped work, delegating through `subagent_swarm`, and keeping a todo for every change. Sessions learn the `:::` blocks and clickable references OMP's UI draws, verify with the cheapest check that covers a change instead of a mandatory smoke run, and print mode no longer gets LaTeX and color guidance
+
+### Fixed
+
+- The rule that file edits go through `edit` instead of python is back in the system prompt; it had silently disappeared when OMP removed the `encourageEdits` setting
+
 ## [2.3.3] - 2026-12-23
 
 ### Fixed

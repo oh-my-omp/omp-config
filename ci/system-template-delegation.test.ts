@@ -22,21 +22,24 @@ async function delegationSection(toolNames: readonly string[]): Promise<string |
 	const text = systemPrompt[0] ?? "";
 	const start = text.indexOf("# Delegation\n");
 	if (start < 0) return undefined;
-	return text.slice(start, text.indexOf("§ Workflow", start));
+	return text.slice(start, text.indexOf("⁂ Workflow", start));
 }
 
 describe("SYSTEM_TEMPLATE.md # Delegation by the session's delegation tool", () => {
 	test("a swarm main session holding subagent_swarm without task keeps the delegation policy", async () => {
 		const section = await delegationSection(["read", "subagent_swarm", "swarm_message"]);
 		expect(section).toBeDefined();
-		expect(section).toContain("Delegation preferred when parallel ownership or independent judgment");
-		expect(section).toContain("settle scope, interfaces, acceptance criteria, and integration ownership");
+		expect(section).toContain("SHOULD fan substantial work to `subagent_swarm`");
+		expect(section).toContain("Fan genuine slices through `subagent_swarm`");
+		expect(section).not.toContain("tasks[]");
+		expect(section).not.toContain("`task`");
 		expect(section).not.toContain(IRC);
 	});
 
 	test("a session holding task keeps the policy and the peer messaging line", async () => {
 		const section = await delegationSection(["read", "task"]);
-		expect(section).toContain("Delegation preferred when parallel ownership or independent judgment");
+		expect(section).toContain("SHOULD fan substantial work to `task`");
+		expect(section).not.toContain("subagent_swarm");
 		expect(section).toContain(IRC);
 	});
 
