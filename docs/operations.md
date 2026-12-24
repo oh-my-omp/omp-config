@@ -169,9 +169,9 @@ Code rules checked by `bun run check` (`biome check . && tsc --noEmit -p tsconfi
 
 ### Tool Topics
 
-`help://<tool>/<topic>` unifies all tool documentation on OMP's native `help://` scheme: [tool-topics](extensions.md#tool-topics) loads its `TOPIC-*.md` files, wraps the built-in `help` handler on `InternalUrlRouter.instance()`, and merges them with native `docTopics()` (such as `help://read/urls`, `help://read/sources`, `help://eval/*`) and plugin topics registered via `registerToolTopics(owner, docs)`.
+`help://<tool>/<topic>` unifies all tool documentation on OMP's native `help://` scheme: OMP reads every topic from the tool's own `docTopics()`. [tool-topics](extensions.md#tool-topics) adds its `TOPIC-*.md` files to the tools of the session with `addSessionToolTopics(session, owner, docs)`, after the topics a tool already has (such as `help://read/urls`, `help://read/sources`, `help://eval/*`).
 
-A tool registered by an extension of this repository or by a plugin registers its topics via `registerToolTopics(owner, docs)` and `docTopics: toDocTopics(docs)` from `_shared/omomp-shared/internal-url.ts`. All built-in and plugin topics coexist under `help://` / `help://<tool>` / `help://<tool>/<topic>`, and `inject` rules (`param`/`pattern`, `onError`, `resultPattern`) are picked up by `tool-topics`'s `tool_result` injection engine.
+A tool registered by an extension of this repository or by a plugin registers its topics via `registerToolTopics(owner, docs)` and `docTopics: toDocTopics(docs)` from `_shared/omomp-shared/internal-url.ts`. `docTopics` is what `help://<tool>` and `help://<tool>/<topic>` serve; `registerToolTopics` puts the topics into the shared topic hub, from which their `inject` rules (`param`/`pattern`, `onError`, `resultPattern`) are picked up by `tool-topics`'s `tool_result` injection engine.
 
 ### Progressive Topic Injection API
 

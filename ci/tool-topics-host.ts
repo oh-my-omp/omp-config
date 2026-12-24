@@ -11,7 +11,7 @@ import {
 	type TurnStartEvent,
 	z,
 } from "@oh-my-pi/pi-coding-agent";
-import { InternalUrlRouter, type ResolveContext } from "@oh-my-pi/pi-coding-agent/internal-urls";
+import { InternalUrlRouter } from "@oh-my-pi/pi-coding-agent/internal-urls";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
 import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent/session/session-entries";
@@ -35,8 +35,6 @@ type NativeTool = Pick<AgentTool, "docTopics">;
 type DocTopics = Readonly<Record<string, string>>;
 
 export type NativeTools = Readonly<Record<string, DocTopics>>;
-
-export type ToolSessionRef = NonNullable<ResolveContext["session"]>;
 
 export interface LoggedWarning {
 	readonly message: string;
@@ -63,6 +61,7 @@ export interface ToolTopicsHost {
 	completeTurn(result: ToolResultEventResult | undefined): Promise<void>;
 	fire(call: ToolCall): Promise<string[]>;
 	runTurn(call: ToolCall): Promise<string[]>;
+	sessionStart(): Promise<void>;
 	beforeAgentStart(systemPrompt: readonly string[]): Promise<readonly string[] | undefined>;
 }
 
@@ -179,6 +178,9 @@ export function createToolTopicsHost(options: ToolTopicsHostOptions = {}): ToolT
 			await completeTurn(result);
 			return injectedTopics(result);
 		},
+		async sessionStart() {
+			await emit(handlers, "session_start", { type: "session_start" }, ctx);
+		},
 		async beforeAgentStart(systemPrompt) {
 			const event: BeforeAgentStartEvent = { type: "before_agent_start", reason: "prompt", prompt: "", systemPrompt: [...systemPrompt] };
 			const [result] = await emit(handlers, "before_agent_start", event, ctx);
@@ -194,16 +196,16 @@ export function loadToolTopics(options?: ToolTopicsHostOptions): ToolTopicsHost 
 }
 
 function lookupNativeTool(tools: NativeTools): (name: string) => NativeTool | undefined {
+	const built = new Map<string, NativeTool>();
 	return (name) => {
 		const topics = Object.hasOwn(tools, name) ? tools[name] : undefined;
-		return topics === undefined ? undefined : { docTopics: () => topics };
+		if (topics === undefined) return undefined;
+		const existing = built.get(name);
+		if (existing !== undefined) return existing;
+		const tool: NativeTool = { docTopics: () => topics };
+		built.set(name, tool);
+		return tool;
 	};
-}
-
-export function toolSession(tools: NativeTools): ToolSessionRef {
-	const members = { getToolByName: lookupNativeTool(tools) };
-	// SAFETY: the help:// handler and tool-topics read only getToolByName from a tool session
-	return members as unknown as ToolSessionRef;
 }
 
 export async function withRegisteredSession<T>(

@@ -3,9 +3,9 @@ import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
 import { reportNotice } from "../_shared/report.ts";
 import { loadCatalog, type ToolDocs } from "./catalog.ts";
-import { installToolTopicInjection } from "./injection.ts";
+import { findToolSession, installToolTopicInjection } from "./injection.ts";
 import { indexPrompt, type Rewrite, toolLines } from "./prompt.ts";
-import { publishTopics, type Warn } from "./registry.ts";
+import { addTopicsToSession, publishTopics, type Warn } from "./registry.ts";
 
 const reported = new Set<string>();
 
@@ -80,7 +80,7 @@ export default function toolTopics(pi: ExtensionAPI): void {
 		const catalog = loadCatalog(import.meta.dir);
 		for (const problem of catalog.problems) pi.logger.warn(`tool-topics: skipped ${problem}`);
 		docsList = [...catalog.tools.values()];
-		publishTopics(docsList, () => pi.getAllTools().map((tool) => tool.name), warn);
+		publishTopics(docsList);
 	} catch (error) {
 		warn("loading failed", error);
 		return;
@@ -97,7 +97,24 @@ export default function toolTopics(pi: ExtensionAPI): void {
 		),
 	);
 
+	const addTopics = (ctx: ExtensionContext): void => {
+		try {
+			const session = findToolSession(ctx);
+			if (session === undefined) return;
+			for (const { tool, topic } of addTopicsToSession(session, docsList).rejectedTopics) {
+				const key = `${tool}\u0000${topic}`;
+				if (reported.has(key)) continue;
+				reported.add(key);
+				pi.logger.warn(`tool-topics: help://${tool}/${topic} already exists; TOPIC-${tool}-${topic}.md is not served`);
+			}
+		} catch (error) {
+			warn("cannot add help topics to the session's tools", error);
+		}
+	};
+	pi.on("session_start", (_event, ctx) => addTopics(ctx));
+
 	pi.on("before_agent_start", (event, ctx) => {
+		addTopics(ctx);
 		if (event.reason === "revive") return;
 		try {
 			const systemPrompt = rewritePrompt(pi, ctx, event.systemPrompt, covered);

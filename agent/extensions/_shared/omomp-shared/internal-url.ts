@@ -1,9 +1,11 @@
 // `registerInternalScheme` stamps the brand on the passed handler object with
 // `Object.defineProperty`, so the handler must be extensible (not frozen).
+import type { AgentSession } from "@oh-my-pi/pi-coding-agent";
 import type { InternalUrlRouter, ProtocolHandler } from "@oh-my-pi/pi-coding-agent/internal-urls";
 
 const OWNER_BRAND = Symbol.for("omomp-shared/internal-url");
 const TOOL_HUB_SYMBOL = Symbol.for("omomp-shared/tool-hub");
+const SESSION_TOPICS_SYMBOL = Symbol.for("omomp-shared/session-tool-topics");
 
 export type SchemeHolder = { readonly kind: "owner"; readonly id: string } | { readonly kind: "unbranded" };
 
@@ -127,6 +129,92 @@ export function resolveToolTopic(tool: string, topic: string): { doc: ToolTopicD
 
 export function getToolTopicInjections(): ToolTopicDoc[] {
 	return collectDocs().filter((doc) => doc.inject !== undefined && doc.inject.length > 0);
+}
+
+export type ToolTopicSession = Pick<AgentSession, "getToolByName">;
+
+type SessionTool = NonNullable<ReturnType<ToolTopicSession["getToolByName"]>>;
+
+export interface SessionToolTopicsResult {
+	readonly missingTools: readonly string[];
+	readonly rejectedTopics: readonly { readonly tool: string; readonly topic: string }[];
+}
+
+interface ToolExtension {
+	readonly base: () => Readonly<Record<string, string>>;
+	readonly byOwner: Map<string, readonly ToolTopicDoc[]>;
+}
+
+interface SessionTopicsState {
+	readonly extensions: WeakMap<SessionTool, ToolExtension>;
+	readonly extended: WeakMap<ToolTopicSession, Map<string, readonly SessionTool[]>>;
+}
+
+function getSessionTopics(): SessionTopicsState {
+	const existing: unknown = Reflect.get(globalThis, SESSION_TOPICS_SYMBOL);
+	if (typeof existing === "object" && existing !== null && Reflect.get(existing, "extensions") instanceof WeakMap) {
+		return existing as SessionTopicsState;
+	}
+	const created: SessionTopicsState = { extensions: new WeakMap(), extended: new WeakMap() };
+	Reflect.set(globalThis, SESSION_TOPICS_SYMBOL, created);
+	return created;
+}
+
+function mergedTopics({ base, byOwner }: ToolExtension): Record<string, string> {
+	const topics: Record<string, string> = Object.defineProperties({}, Object.getOwnPropertyDescriptors(base()));
+	for (const docs of byOwner.values()) {
+		for (const doc of docs) {
+			if (Object.hasOwn(topics, doc.topic)) continue;
+			Object.defineProperty(topics, doc.topic, { get: () => renderDocBody(doc), enumerable: true, configurable: true });
+		}
+	}
+	return topics;
+}
+
+function extensionOf(state: SessionTopicsState, tool: SessionTool): ToolExtension {
+	const existing = state.extensions.get(tool);
+	if (existing !== undefined) return existing;
+	const native = tool.docTopics;
+	const extension: ToolExtension = { base: () => native?.call(tool) ?? {}, byOwner: new Map() };
+	Object.defineProperty(tool, "docTopics", { value: () => mergedTopics(extension), enumerable: true, writable: true, configurable: true });
+	state.extensions.set(tool, extension);
+	return extension;
+}
+
+export function addSessionToolTopics(session: ToolTopicSession, owner: string, docs: readonly ToolTopicDoc[]): SessionToolTopicsResult {
+	const state = getSessionTopics();
+	let owners = state.extended.get(session);
+	if (owners === undefined) {
+		owners = new Map();
+		state.extended.set(session, owners);
+	}
+	for (const tool of owners.get(owner) ?? []) state.extensions.get(tool)?.byOwner.delete(owner);
+
+	const extended: SessionTool[] = [];
+	const missingTools: string[] = [];
+	const rejectedTopics: { tool: string; topic: string }[] = [];
+	for (const [name, toolDocs] of Map.groupBy(docs, (doc) => doc.tool)) {
+		const tool = session.getToolByName(name);
+		if (tool === undefined) {
+			missingTools.push(name);
+			continue;
+		}
+		const extension = extensionOf(state, tool);
+		const taken = new Set(Object.keys(mergedTopics(extension)));
+		const accepted: ToolTopicDoc[] = [];
+		for (const doc of toolDocs) {
+			if (taken.has(doc.topic)) {
+				rejectedTopics.push({ tool: name, topic: doc.topic });
+				continue;
+			}
+			taken.add(doc.topic);
+			accepted.push(cloneDoc(doc));
+		}
+		extension.byOwner.set(owner, accepted);
+		extended.push(tool);
+	}
+	owners.set(owner, extended);
+	return { missingTools, rejectedTopics };
 }
 
 export function toDocTopics(docs: readonly ToolTopicDoc[]): () => Record<string, string> {
