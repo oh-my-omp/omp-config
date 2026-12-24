@@ -7,9 +7,9 @@ import { errorText } from "../_shared/errors.ts";
 import { textOf } from "../_shared/messages.ts";
 import {
 	getToolTopicInjections,
-	listToolTopics,
 	resolveToolTopic,
 	type ToolTopicInjectRule,
+	type ToolTopicSession,
 } from "../_shared/omomp-shared/internal-url.ts";
 
 const OWNER = "omp-config/tool-topic-injection";
@@ -36,7 +36,7 @@ type Regex = (source: string) => RegExp | undefined;
 
 type TopicResolution = { readonly kind: "ok"; readonly content: string } | { readonly kind: "unavailable"; readonly reason: string };
 
-type ToolSessionRef = NonNullable<ResolveContext["session"]>;
+type ToolSessionRef = NonNullable<ResolveContext["session"]> & ToolTopicSession;
 
 function isToolSession(candidate: unknown): candidate is ToolSessionRef {
 	return typeof candidate === "object" && candidate !== null && typeof Reflect.get(candidate, "getToolByName") === "function";
@@ -49,7 +49,7 @@ function readOptionalString(target: object, method: string): string | undefined 
 	return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function findToolSession(ctx: ExtensionContext): ToolSessionRef | undefined {
+export function findToolSession(ctx: ExtensionContext): ToolSessionRef | undefined {
 	const registry = AgentRegistry.global();
 	const sessionId = readOptionalString(ctx.sessionManager, "getSessionId");
 	if (sessionId !== undefined) {
@@ -89,10 +89,8 @@ async function resolveTopic(topic: string, ctx: ExtensionContext): Promise<Topic
 		}
 	}
 	const resolveContext = buildResolveContext(ctx);
-	// Do not fall through to native HelpProtocolHandler without a tool session; it throws when context.session is absent.
 	if (help !== null && resolveContext.session === undefined) {
-		const needsSession = help.tool !== null && (help.topic !== null || listToolTopics(help.tool, { includeHidden: true }).length === 0);
-		if (needsSession) return { kind: "unavailable", reason: `Topic '${topic}' requires a tool session` };
+		return { kind: "unavailable", reason: `Topic '${topic}' requires a tool session` };
 	}
 	try {
 		const resource = await InternalUrlRouter.instance().resolve(topic, resolveContext);
