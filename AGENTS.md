@@ -53,9 +53,11 @@ Behavior is described where it lives; read the matching one before changing it:
   (`SYSTEM_TEMPLATE.md`, `PERSONALITY.md`, `APPEND_SYSTEM*.md`) is changed in
   those files; `system-prompt-replace` rules match only text OMP owns. Only
   `tool-topics` and `system-prompt-replace` rewrite the system prompt OMP
-  builds, as the `systemPrompt` of their `before_agent_start` result; no other
-  extension returns `systemPrompt`, and no hook edits tool definitions or
-  changes the system prompt in `before_provider_request`. A `registerTool`
+  builds, each registered with `registerPromptRewrite` from
+  `_shared/omomp-shared/request-head.ts`, the one module that writes the system
+  prompt and tool list of a running session. No extension returns
+  `systemPrompt`, calls `setSystemPrompt` or `setWireTools`, or changes either
+  in `before_provider_request`. A `registerTool`
   under a built-in tool's name only takes over that whole tool. Every other
   customization reaches the model as the extension's delta stream from
   `_shared/omomp-shared/context-delta.ts`.

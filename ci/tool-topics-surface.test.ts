@@ -51,7 +51,7 @@ function systemPrompt(session: Session): string {
 
 async function renderedPrompt(session: Session): Promise<string> {
 	const host = loadToolTopics({ activeTools: session.active });
-	const rewritten = await host.beforeAgentStart([systemPrompt(session)]);
+	const rewritten = await host.rewrittenPrompt([systemPrompt(session)]);
 	const [block] = rewritten ?? [];
 	if (block === undefined) throw new Error("tool-topics returned no rewritten prompt block");
 	return block;

@@ -1,7 +1,8 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { callerSession } from "../_shared/caller-session.ts";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
-import { promptRebuildSettled, registerBasePromptRewrite } from "../_shared/prompt-rebuild.ts";
+import { registerPromptRewrite } from "../_shared/omomp-shared/request-head.ts";
 import { reportNotice } from "../_shared/report.ts";
 import { loadCatalog, type ToolDocs } from "./catalog.ts";
 import { findToolSession, installToolTopicInjection } from "./injection.ts";
@@ -112,27 +113,17 @@ export default function toolTopics(pi: ExtensionAPI): void {
 			warn("cannot add help topics to the session's tools", error);
 		}
 	};
-	const offerRewrite = (ctx: ExtensionContext): void =>
-		registerBasePromptRewrite(ctx, (base) => rewritePrompt(pi, ctx, base, covered) ?? base);
-	pi.on("session_start", (_event, ctx) => {
-		addTopics(ctx);
-		offerRewrite(ctx);
-	});
-
-	pi.on("before_agent_start", async (event, ctx) => {
-		offerRewrite(ctx);
-		if (event.reason === "revive") {
-			addTopics(ctx);
-			return;
-		}
+	registerPromptRewrite(pi, "omp-config/tool-topics", (ctx, blocks) => {
 		try {
-			await promptRebuildSettled(ctx);
-			addTopics(ctx);
-			const systemPrompt = rewritePrompt(pi, ctx, event.systemPrompt, covered);
-			// CACHE-PREFIX-EXEMPT(system-prompt): rewrites host tool descriptions in the prompt it is handed; system-prompt-replace, loaded last, keeps the sent prompt unchanged
-			return systemPrompt === undefined ? undefined : { systemPrompt };
+			return rewritePrompt(pi, ctx, blocks, covered) ?? blocks;
 		} catch (error) {
 			warn("cannot rewrite tool descriptions", error);
+			return blocks;
 		}
+	});
+	pi.on("session_start", (_event, ctx) => addTopics(ctx));
+	pi.on("before_agent_start", async (event, ctx) => {
+		if (event.reason !== "revive") await callerSession(ctx)?.runToolRegistryMutation(async () => undefined);
+		addTopics(ctx);
 	});
 }

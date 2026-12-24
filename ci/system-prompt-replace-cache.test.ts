@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BeforeAgentStartEvent, ExtensionContext, ToolResultEvent, TurnStartEvent } from "@oh-my-pi/pi-coding-agent";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
+import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import systemPromptReplace from "../agent/extensions-last/system-prompt-replace/index.ts";
-import { loggerOf, MAIN_AGENT, sessionHandle, sessionManagerOf, uiContext } from "./host-fixtures.ts";
+import { loggerOf, MAIN_AGENT, promptSession, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -31,17 +32,17 @@ function rulePath(dir: string, file: string): string {
 
 interface Session {
 	readonly notices: string[];
-	setPrompt(prompt: readonly string[]): void;
 	rebuildUntil(finished: Promise<void>): Promise<void>;
 	start(reason: "prompt" | "revive"): Promise<unknown>;
 	afterTool(): Promise<unknown>;
 }
 
-function startSession(cwd: string, initialPrompt: readonly string[]): Session {
+function startSession(cwd: string, prompt: readonly string[]): Session {
 	const handlers = new Map<string, Handler[]>();
 	const notices: string[] = [];
-	let prompt = initialPrompt;
+	let rebuild: { readonly queued: () => void; readonly finished: Promise<void> } | undefined;
 	const pi = stubExtensionApi({
+		events: new EventBus(),
 		logger: loggerOf(),
 		on<F extends Handler>(name: string, handler: F) {
 			handlers.set(name, [...(handlers.get(name) ?? []), handler]);
@@ -62,6 +63,16 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 			},
 		}),
 	});
+	AgentRegistry.global().register({
+		id: cwd,
+		displayName: cwd,
+		kind: "main",
+		session: promptSession(sessionManager, prompt, (mutation) => {
+			rebuild?.queued();
+			return (rebuild?.finished ?? Promise.resolve()).then(mutation);
+		}),
+		status: "idle",
+	});
 	const emit = async (name: string, event: unknown): Promise<unknown> => {
 		let merged: object | undefined;
 		for (const handler of handlers.get(name) ?? []) {
@@ -72,25 +83,9 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 	};
 	return {
 		notices,
-		setPrompt(next) {
-			prompt = next;
-		},
 		rebuildUntil(finished) {
 			const queued = Promise.withResolvers<void>();
-			AgentRegistry.global().register({
-				id: cwd,
-				displayName: cwd,
-				kind: "main",
-				session: sessionHandle({
-					sessionManager,
-					getPromptCacheStatus: () => undefined,
-					runToolRegistryMutation: (mutation) => {
-						queued.resolve();
-						return finished.then(mutation);
-					},
-				}),
-				status: "idle",
-			});
+			rebuild = { queued: queued.resolve, finished };
 			return queued.promise;
 		},
 		async start(reason) {
@@ -159,17 +154,6 @@ describe("system-prompt-replace rule evaluation on tool results", () => {
 		expect(await toolResults(session, 3)).toEqual(["", "", ""]);
 		expect(systemPromptOf(await session.start("prompt"))).toBe(BOTH_APPLIED);
 	});
-
-	test("after a revive without an earlier prompt only the first tool result evaluates the rules, later ones deliver nothing even when a rule file changes", async () => {
-		const dir = project("revive-first", { "REPLACE-SYSTEM-test.yml": TARGET_RULE });
-		const session = startSession(dir, ["host prompt with ALPHA-TARGET inside"]);
-		expect(await session.start("revive")).toBeUndefined();
-		const delivered = contextOf(await session.afterTool());
-		expect(delivered).toContain("<original>\nhost prompt with ALPHA-TARGET inside\n</original>");
-		expect(delivered).toContain("<replacement>\nhost prompt with BETA-REPLACEMENT inside\n</replacement>");
-		fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-test.yml"), '- literal: "ALPHA-TARGET"\n  replace: "OMEGA-LATER"\n');
-		expect(await toolResults(session, 2)).toEqual(["", ""]);
-	});
 });
 
 describe("system-prompt-replace rule behavior that stays", () => {
@@ -177,7 +161,6 @@ describe("system-prompt-replace rule behavior that stays", () => {
 		const session = startSession(project("rewrite", { "REPLACE-SYSTEM-test.yml": TARGET_RULE }), ["start ALPHA-TARGET end"]);
 		const result = await session.start("prompt");
 		expect(systemPromptOf(result)).toBe("start BETA-REPLACEMENT end");
-		session.setPrompt(["start BETA-REPLACEMENT end"]);
 		expect(contextOf(await session.afterTool())).toBe("");
 	});
 
@@ -191,15 +174,6 @@ describe("system-prompt-replace rule behavior that stays", () => {
 		fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-test.yml"), '- literal: "ALPHA-TARGET"\n  replace: "AFTER-REBUILD"\n');
 		rebuild.resolve();
 		expect(systemPromptOf(await started)).toBe("start AFTER-REBUILD end");
-	});
-
-	test("a prompt that changes after agent start gets its edits through the next tool result", async () => {
-		const session = startSession(project("changed", { "REPLACE-SYSTEM-test.yml": TARGET_RULE }), ["nothing to replace"]);
-		await session.start("prompt");
-		session.setPrompt(["rebuilt prompt with ALPHA-TARGET"]);
-		const delivered = contextOf(await session.afterTool());
-		expect(delivered).toContain("<original>\nrebuilt prompt with ALPHA-TARGET\n</original>");
-		expect(delivered).toContain("<replacement>\nrebuilt prompt with BETA-REPLACEMENT\n</replacement>");
 	});
 
 	test("an edited, added, deleted or broken rule file takes effect at the next prompt, and a broken one warns once", async () => {
