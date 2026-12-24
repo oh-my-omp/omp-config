@@ -101,10 +101,7 @@ function blockedText(why: Blocked): string {
 		case "vibe":
 			return tr("The session is in vibe mode; nothing was queued", "会话处于 vibe 模式，未排队");
 		case "already-queued":
-			return tr(
-				`${requestName(why.request)} is already queued for the end of this turn`,
-				`${requestName(why.request)}已排队，等本轮结束执行`,
-			);
+			return tr(`${requestName(why.request)} is already under way`, `${requestName(why.request)}正在执行`);
 		case "host":
 			return clean(why.reason);
 		case "collab-guest":
@@ -182,7 +179,7 @@ function cardBody(card: WtCard, expanded: boolean): JSXNode[] {
 	switch (card.kind) {
 		case "queued-create":
 			return [
-				status("info", tr("Queued: the new worktree is created when this turn ends", "已排队：本轮结束后新建工作树")),
+				status("info", tr("Switching to a new worktree now", "正在切换到新工作树")),
 				facts([textItem(tr("Branch", "分支"), card.branch ?? tr("default (wt/<time>)", "默认（wt/<时间>）"))]),
 			];
 		case "in-worktree":
@@ -218,13 +215,7 @@ function cardBody(card: WtCard, expanded: boolean): JSXNode[] {
 			];
 		case "queued-remove":
 			return [
-				status(
-					"info",
-					tr(
-						"Queued: when this turn ends the session moves to the main checkout and the worktree is removed",
-						"已排队：本轮结束后会话移到主检出，并移除工作树",
-					),
-				),
+				status("info", tr("Moving to the main checkout and removing the worktree now", "正在移到主检出并移除工作树")),
 				facts([
 					pathItem(tr("Worktree", "工作树"), card.worktree),
 					textItem(tr("Branch (kept)", "分支（保留）"), card.branch),

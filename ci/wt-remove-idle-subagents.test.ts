@@ -153,7 +153,7 @@ describe("wt_remove with subagents", () => {
 
 			const queued = await wt.call({ confirm: confirmOf(check) });
 			expect(queued.isError).toBeUndefined();
-			expect(textOf(queued)).toStartWith(`Queued removal of \`${worktree}\``);
+			expect(textOf(queued)).toStartWith(`Removing \`${worktree}\``);
 
 			await wt.endTurn();
 			const outcome = await wt.outcome;
@@ -189,7 +189,7 @@ describe("wt_remove with subagents", () => {
 			expect(checkText).toContain(`confirm: ${confirmOf(check)}`);
 			expect(checkText).toContain(`To remove, call wt_remove again with confirm="${confirmOf(check)}".`);
 			const queued = await wt.call({ confirm: confirmOf(check) });
-			expect(textOf(queued)).toStartWith("Queued removal of");
+			expect(textOf(queued)).toStartWith("Removing `");
 		},
 		"concurrent",
 	);

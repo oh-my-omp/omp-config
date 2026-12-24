@@ -68,8 +68,8 @@ const CREATE_TOPICS: Readonly<Record<string, string>> = {
 		`# ${CREATE_TOOL} lifecycle`,
 		"",
 		"- The new worktree gets a new branch at the current HEAD and carries the uncommitted changes along; the session's cwd becomes the new worktree.",
-		"- A call only queues `/wt`. It runs once your turn ends and the session is idle: end your turn right after a call that queues, without further tool calls. The outcome (new path and branch, or the error) arrives as the next message.",
-		"- Interrupting that turn cancels the queued request; the cancellation arrives as the next message and nothing changes.",
+		"- The switch happens at the call: other calls of the same batch finish in the old directory, then the turn stops by itself, `/wt` runs, and the outcome (new path and branch, or the error) arrives as the next message, which starts your next turn. Put calls meant for the new worktree in that turn.",
+		"- A user interrupt before `/wt` starts cancels it; the cancellation arrives as the next message and nothing changes.",
 		"- Already in a linked worktree: the first call creates nothing and returns that worktree's path, branch, HEAD, uncommitted entries, the main checkout and a `confirm` value. Keep working there unless you really need another worktree branched from it; then call again with that `confirm` value. The new worktree starts at this HEAD and carries these uncommitted entries; with `worktree.cleanSource` on, this worktree is then reset and cleaned.",
 		"- Only the main session of the interactive TUI can use it; vibe mode and collab guests are refused.",
 	].join("\n"),
@@ -82,8 +82,8 @@ const REMOVE_TOPICS: Readonly<Record<string, string>> = {
 		"- The session moves back to the repository's main checkout and the branch is kept. Use this tool to leave a session worktree; never remove or leave worktrees yourself with `git worktree` or by changing directories.",
 		"- Call it twice. First without `confirm`: a dry run that changes nothing and reports SAFE, UNSAFE or BLOCKED, the staged, unstaged, untracked and ignored entries removal would delete (up to 50 per category, with the total), branch commits not reachable from the main checkout, anything blocking removal (a running subagent or background job), and, unless BLOCKED, a `confirm` value. A finished subagent idling in the worktree does not block: the removal parks it, as its idle timeout would, before the session moves.",
 		`- Read the report and decide. To remove, call again with that \`confirm\` value. It stops matching once ${CONFIRM_INVALIDATION}; then check again.`,
-		"- The confirmed call only queues the removal: end your turn right after it, without further tool calls. Once the session is idle the state is checked again, the session moves to the main checkout with `/move`, removal waits until no in-memory helper session (such as a watchdog observer) still works in the worktree, the state is checked once more, and the worktree is force-removed; any change or blocker stops it. The outcome arrives as the next message.",
-		"- Interrupting that turn cancels the queued removal and nothing changes.",
+		"- The confirmed call removes at once: other calls of the same batch finish, then the turn stops by itself, the state is checked again, the session moves to the main checkout with `/move`, removal waits until no in-memory helper session (such as a watchdog observer) still works in the worktree, the state is checked once more, and the worktree is force-removed; any change or blocker stops it. The outcome arrives as the next message, which starts your next turn.",
+		"- A user interrupt before the removal starts cancels it and nothing changes.",
 	].join("\n"),
 };
 
@@ -117,7 +117,7 @@ type Readiness = { readonly kind: "ready"; readonly mode: InteractiveModeContext
 
 type Removal = { readonly kind: "removed" } | { readonly kind: "failed"; readonly error: string | null; readonly exists: boolean };
 
-type Runtime = { readonly pi: ExtensionAPI; state: State };
+type Runtime = { readonly pi: ExtensionAPI; state: State; removeTurnGate: (() => void) | undefined };
 type ToolResult = AgentToolResult<WtCard>;
 type WithTopics<TTool> = TTool & { docTopics(): Readonly<Record<string, string>>; readonly mergeCallAndResult: true };
 
@@ -134,6 +134,25 @@ function reset(runtime: Runtime, ctx: ExtensionContext): void {
 	if (runtime.state.kind === "armed") ctx.clearTimer(runtime.state.timer);
 	if (runtime.state.kind !== "idle") runtime.state.hold?.release();
 	runtime.state = { kind: "idle" };
+}
+
+function installTurnGate(runtime: Runtime, ctx: ExtensionContext): void {
+	if (runtime.removeTurnGate !== undefined || !isEligible(ctx)) return;
+	const capture = captureInteractiveMode(ctx);
+	if (capture.kind !== "ok") {
+		runtime.pi.logger.warn("wt: turn gate not installed", { reason: captureFailureText(capture) });
+		return;
+	}
+	runtime.removeTurnGate = capture.mode.session.agent.addBeforeModelCall(() =>
+		runtime.state.kind === "queued" || runtime.state.kind === "armed"
+			? { stop: true, reason: `${requestLabel(runtime.state.request.kind)} runs now` }
+			: undefined,
+	);
+}
+
+function dropTurnGate(runtime: Runtime): void {
+	runtime.removeTurnGate?.();
+	runtime.removeTurnGate = undefined;
 }
 
 function report(pi: ExtensionAPI, outcome: WtOutcome, options: { triggerTurn: true } | { deliverAs: "nextTurn" }): void {
@@ -313,7 +332,7 @@ function blockedReason(tool: string, why: Blocked): string {
 		case "vibe":
 			return `${tool}: the session is in vibe mode, so nothing was queued: exit vibe mode first, then call ${tool} again.`;
 		case "already-queued":
-			return `${tool}: ${requestLabel(why.request)} is already queued for the end of this turn; end your turn.`;
+			return `${tool}: ${requestLabel(why.request)} is already under way; its outcome arrives as the next message.`;
 		case "host":
 			return `${tool}: ${why.reason}`;
 		case "collab-guest":
@@ -378,7 +397,7 @@ async function create(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 		hold: suppressTodoReminders(ctx),
 	};
 	return text(
-		`Queued: a new worktree${branch ? ` on branch \`${branch}\`` : ""} is created once this turn ends. End your turn now without further tool calls; the outcome arrives as the next message.`,
+		`Switching to a new worktree${branch ? ` on branch \`${branch}\`` : ""}: this turn stops here and the worktree is created now. Make no further tool calls; the outcome arrives as the next message.`,
 		{ kind: "queued-create", branch: branch ? branch : null },
 	);
 }
@@ -415,7 +434,7 @@ async function remove(runtime: Runtime, ctx: ExtensionContext, rawParams: unknow
 		hold: suppressTodoReminders(ctx),
 	};
 	return text(
-		`Queued removal of \`${worktree}\` (branch \`${branch}\` is kept). End your turn now without further tool calls: once the session is idle it moves to \`${mainDir}\` and the worktree is removed, unless anything in it changed since the check. The outcome arrives as the next message.`,
+		`Removing \`${worktree}\` (branch \`${branch}\` is kept): this turn stops here, the session moves to \`${mainDir}\` and the worktree is removed now, unless anything in it changed since the check. Make no further tool calls; the outcome arrives as the next message.`,
 		{ kind: "queued-remove", worktree, branch, mainDir },
 	);
 }
@@ -459,16 +478,23 @@ async function guardTool(pi: ExtensionAPI, tool: string, run: () => Promise<Tool
 }
 
 export default function wtTool(pi: ExtensionAPI): void {
-	const runtime: Runtime = { pi, state: { kind: "idle" } };
+	const runtime: Runtime = { pi, state: { kind: "idle" }, removeTurnGate: undefined };
 	pi.registerMessageRenderer(MESSAGE_TYPE, renderWtMessage);
 	pi.on("session_start", (_event, ctx) => guardHook(pi, "session_start", () => activate(pi, ctx)));
 	pi.on("session_switch", (_event, ctx) =>
 		guardHook(pi, "session_switch", async () => {
 			reset(runtime, ctx);
+			dropTurnGate(runtime);
 			await activate(pi, ctx);
 		}),
 	);
-	pi.on("session_shutdown", (_event, ctx) => guardHook(pi, "session_shutdown", () => reset(runtime, ctx)));
+	pi.on("session_shutdown", (_event, ctx) =>
+		guardHook(pi, "session_shutdown", () => {
+			reset(runtime, ctx);
+			dropTurnGate(runtime);
+		}),
+	);
+	pi.on("before_agent_start", (_event, ctx) => guardHook(pi, "before_agent_start", () => installTurnGate(runtime, ctx)));
 	pi.on("agent_start", (_event, ctx) => guardHook(pi, "agent_start", () => disarm(runtime, ctx)));
 	pi.on("agent_end", (event, ctx) => guardHook(pi, "agent_end", () => onAgentEnd(runtime, event, ctx)));
 	const createTool = {

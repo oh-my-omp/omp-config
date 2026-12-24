@@ -194,7 +194,7 @@ CI_KEEP_ROOT=1 bun ci/check.ts       # 保留临时根目录以便排查
 |`omomp-changelog-start-and-command`|`omomp-changelog-start` 消息、`/omomp-changelog`|升级过的成员显示摘要式启动消息并推进标记；`/omomp-changelog last` 只显示最近一个发布日|
 |`omomp-changelog-start-expanded`|`omomp-changelog-start` 消息|`startup.changelogMode: expanded` 显示各发布日及其分类与条目|
 |`turn-judge-replayed-prompt`|`turn-judge` 消息|恢复的会话中带两条判断的提示渲染出两个标题及其 markdown；下一个请求带上两条提示|
-|`wt-create`|`wt` 工具卡片、`wt-tool` 消息|`wt` 排队 `/wt`，会话移入运行 home 下的新工作树，创建报告渲染出来|
+|`wt-create`|`wt` 工具卡片、`wt-tool` 消息|`wt` 不再发模型请求即停下本轮，`/wt` 把会话移入运行 home 下的新工作树，创建报告渲染出来|
 |`wt-remove`|`wt_remove` 工具卡片、`wt-tool` 消息|检查卡片（SAFE 及其确认值）、带该值的确认调用、移除报告；工作树目录被删除，分支保留|
 
 - **盲区**：真实模型的回复与角色模型的措辞；联网的 `/omp-config-autoupdate run` 与启动时自动更新；Tern 中默认的 `alt+s` 快捷键；`turn-judge` 的判断本身，套件只重放其提示。
