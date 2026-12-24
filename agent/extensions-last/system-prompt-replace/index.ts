@@ -15,6 +15,7 @@ import {
 	parseSessionConditions,
 	type SessionConditions,
 } from "../../extensions/_shared/prompt-conditions.ts";
+import { promptRebuildSettled } from "../../extensions/_shared/prompt-rebuild.ts";
 import { discoverSpecFiles } from "../../extensions/_shared/spec-files.ts";
 
 const FILE_PATTERN = /^REPLACE-SYSTEM-.+\.ya?ml$/i;
@@ -447,6 +448,7 @@ export default function systemPromptReplace(pi: ExtensionAPI): void {
 		if (event.reason === "revive") return;
 		evaluation = undefined;
 		try {
+			await promptRebuildSettled(ctx);
 			const { blocks, edits } = await applyRules(pi, ctx, event.systemPrompt, parsedFiles);
 			const retraction = deltas.atPrompt(ctx, { kind: "none" });
 			if (edits.length === 0) {

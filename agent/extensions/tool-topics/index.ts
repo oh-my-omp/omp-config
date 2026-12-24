@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
+import { promptRebuildSettled } from "../_shared/prompt-rebuild.ts";
 import { reportNotice } from "../_shared/report.ts";
 import { loadCatalog, type ToolDocs } from "./catalog.ts";
 import { installToolTopicInjection } from "./injection.ts";
@@ -97,9 +98,10 @@ export default function toolTopics(pi: ExtensionAPI): void {
 		),
 	);
 
-	pi.on("before_agent_start", (event, ctx) => {
+	pi.on("before_agent_start", async (event, ctx) => {
 		if (event.reason === "revive") return;
 		try {
+			await promptRebuildSettled(ctx);
 			const systemPrompt = rewritePrompt(pi, ctx, event.systemPrompt, covered);
 			// CACHE-PREFIX-EXEMPT(system-prompt): rewrites host tool descriptions from the active tool set, so the prompt changes only with the tool set
 			return systemPrompt === undefined ? undefined : { systemPrompt };

@@ -1,4 +1,4 @@
-import type { ExtensionAgentIdentity, ExtensionCommandContext, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
+import type { AgentSession, ExtensionAgentIdentity, ExtensionCommandContext, ExtensionUIContext } from "@oh-my-pi/pi-coding-agent";
 import type { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { createNoOpUIContext } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/noop-ui-context";
 import type { AgentSessionHandle, AgentSessionManagerHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
@@ -11,6 +11,7 @@ type SessionMembers = {
 	readonly sessionManager?: Partial<AgentSessionManagerHandle>;
 	readonly settings?: Settings;
 	readonly dispose?: AgentSessionHandle["dispose"];
+	readonly runToolRegistryMutation?: AgentSession["runToolRegistryMutation"];
 };
 
 export const MAIN_AGENT: ExtensionAgentIdentity = { kind: "main", id: "main", name: "main", depth: 0 };

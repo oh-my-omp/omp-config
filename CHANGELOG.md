@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A message sent right after a compaction now waits until OMP has finished rebuilding the system prompt, so it no longer goes out with the old one and breaks the prompt cache once more on the message after it
+
 ## [2.3.4] - 2026-12-24
 
 ### Changed

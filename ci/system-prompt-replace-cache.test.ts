@@ -3,15 +3,17 @@ import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BeforeAgentStartEvent, ExtensionContext, ToolResultEvent, TurnStartEvent } from "@oh-my-pi/pi-coding-agent";
+import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
 import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import systemPromptReplace from "../agent/extensions-last/system-prompt-replace/index.ts";
-import { loggerOf, MAIN_AGENT, sessionManagerOf, uiContext } from "./host-fixtures.ts";
+import { loggerOf, MAIN_AGENT, sessionHandle, sessionManagerOf, uiContext } from "./host-fixtures.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
 const root = fs.mkdtempSync(join(tmpdir(), "spr-cache-"));
 
 afterAll(() => {
+	AgentRegistry.resetGlobalForTests();
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -30,6 +32,7 @@ function rulePath(dir: string, file: string): string {
 interface Session {
 	readonly notices: string[];
 	setPrompt(prompt: readonly string[]): void;
+	rebuildUntil(finished: Promise<void>): Promise<void>;
 	start(reason: "prompt" | "revive"): Promise<unknown>;
 	afterTool(): Promise<unknown>;
 }
@@ -45,11 +48,12 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 		},
 	});
 	systemPromptReplace(pi);
+	const sessionManager = sessionManagerOf(cwd, { getEntries: () => [], getLeafId: () => null });
 	const ctx = stubExtensionContext({
 		cwd,
 		agent: MAIN_AGENT,
 		model: undefined,
-		sessionManager: sessionManagerOf(cwd, { getEntries: () => [], getLeafId: () => null }),
+		sessionManager,
 		getSystemPrompt: () => [...prompt],
 		hasUI: true,
 		ui: uiContext({
@@ -67,6 +71,23 @@ function startSession(cwd: string, initialPrompt: readonly string[]): Session {
 		notices,
 		setPrompt(next) {
 			prompt = next;
+		},
+		rebuildUntil(finished) {
+			const queued = Promise.withResolvers<void>();
+			AgentRegistry.global().register({
+				id: cwd,
+				displayName: cwd,
+				kind: "main",
+				session: sessionHandle({
+					sessionManager,
+					runToolRegistryMutation: (mutation) => {
+						queued.resolve();
+						return finished.then(mutation);
+					},
+				}),
+				status: "idle",
+			});
+			return queued.promise;
 		},
 		async start(reason) {
 			const turnStart: TurnStartEvent = { type: "turn_start", turnIndex: 0, timestamp: 0 };
@@ -154,6 +175,18 @@ describe("system-prompt-replace rule behavior that stays", () => {
 		expect(systemPromptOf(result)).toBe("start BETA-REPLACEMENT end");
 		session.setPrompt(["start BETA-REPLACEMENT end"]);
 		expect(contextOf(await session.afterTool())).toBe("");
+	});
+
+	test("a prompt is rewritten only after the rebuild queued in its session has finished, with the rules as they are then", async () => {
+		const dir = project("rebuild", { "REPLACE-SYSTEM-test.yml": TARGET_RULE });
+		const session = startSession(dir, ["start ALPHA-TARGET end"]);
+		const rebuild = Promise.withResolvers<void>();
+		const queued = session.rebuildUntil(rebuild.promise);
+		const started = session.start("prompt");
+		await Promise.race([queued, started]);
+		fs.writeFileSync(rulePath(dir, "REPLACE-SYSTEM-test.yml"), '- literal: "ALPHA-TARGET"\n  replace: "AFTER-REBUILD"\n');
+		rebuild.resolve();
+		expect(systemPromptOf(await started)).toBe("start AFTER-REBUILD end");
 	});
 
 	test("a prompt that changes after agent start gets its edits through the next tool result", async () => {
