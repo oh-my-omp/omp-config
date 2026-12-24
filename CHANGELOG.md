@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `help://` is now served by OMP alone: `tool-topics` adds its topics to the session's own tools, so `help://<tool>` lists OMP's topics first and then the added ones, and an unknown topic gets OMP's error with every topic of the tool
+
+### Removed
+
+- `help://` without a tool no longer lists every tool's topics, `help://<tool>` lists topic URLs without their titles and conditions, and `help://` no longer supports `grep`, `find` or completion
+
 ## [2.3.4] - 2026-12-24
 
 ### Changed
