@@ -2,8 +2,10 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import {
+	applyPool,
 	copyAgentDb,
 	copyClaude,
+	copyExtensionPackages,
 	copyExtensionRoots,
 	copyOmpDir,
 	copyRepo,
@@ -181,6 +183,8 @@ async function build(names: Names, options: BuildOptions, signal: AbortSignal): 
 	});
 	await step("apt packages", () => installTools(names.container));
 	await step("~/.omp/agent and ~/.omp/plugins", () => copyOmpDir(names.container, HOME));
+	const pool = await step("model pool and gateway fallback", () => applyPool(names.container, HOME));
+	console.log(`  ${pool.trim()}`);
 	await step("model request recorder", () => startRecorder(names.container, HOME));
 	const tables = await step("agent.db", () => copyAgentDb(names.container, HOME));
 	const differ = tables.filter((check) => check.kind === "differ");
@@ -196,6 +200,8 @@ async function build(names: Names, options: BuildOptions, signal: AbortSignal): 
 		copyExtensionRoots(names.container, HOME),
 	);
 	console.log(`  ${extensionRoots.length === 0 ? "nothing to copy" : extensionRoots.join(", ")}`);
+	const extensionPackages = await step("extension files outside ~/.omp", () => copyExtensionPackages(names.container, HOME));
+	console.log(`  ${extensionPackages.length === 0 ? "nothing to copy" : extensionPackages.join(", ")}`);
 	const files = await step(`working tree ${options.repo} -> /repo`, () => copyRepo(names.container, options.repo));
 	console.log(`  ${files} files`);
 	const installed = await step("plugins, latest omp, updater apply from /repo, auto-update off", () =>

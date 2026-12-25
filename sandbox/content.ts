@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { compareImages, snapshot, type TableCheck } from "./agentdb.ts";
 import { must, mustBytes, pipe, run } from "./docker.ts";
 
@@ -112,17 +112,44 @@ export async function copyExtensionRoots(container: string, home: string): Promi
 	return roots.map(({ dir, items }) => `${dir} (${items.join(", ")})`);
 }
 
-function extensionRootDirs(home: string): { readonly dir: string; readonly items: readonly string[] }[] {
+export async function copyExtensionPackages(container: string, home: string): Promise<string[]> {
+	const packages = [
+		...new Set(
+			extensionPaths(home)
+				.filter((path) => existsSync(path) && statSync(path).isFile())
+				.map(dirname),
+		),
+	];
+	for (const dir of packages) {
+		await copyPackage(container, dir, dir);
+		if (existsSync(join(dir, "package.json"))) {
+			await must(["docker", "exec", "-w", dir, container, "bun", "install", "--production", "--omit", "peer"]);
+		}
+	}
+	return packages;
+}
+
+export async function applyPool(container: string, home: string): Promise<string> {
+	const tokenPath = join(home, ".omp", "auth-gateway.token");
+	const token = existsSync(tokenPath) ? readFileSync(tokenPath, "utf8") : "";
+	return must(["docker", "exec", "-i", container, "bun", "/sandbox/pool.ts", join(home, ".omp", "agent", "models.yml")], token);
+}
+
+function extensionPaths(home: string): string[] {
 	const configPath = join(home, ".omp", "agent", "config.yml");
 	if (!existsSync(configPath)) return [];
 	const config: unknown = Bun.YAML.parse(readFileSync(configPath, "utf8"));
 	if (typeof config !== "object" || config === null || !("extensions" in config) || !Array.isArray(config.extensions)) return [];
 	const ompDir = join(home, ".omp");
-	const dirs = config.extensions
+	const paths = config.extensions
 		.filter((entry): entry is string => typeof entry === "string")
 		.map((entry) => (entry.startsWith("~/") ? join(home, entry.slice(2)) : entry))
-		.filter((dir) => isAbsolute(dir) && !isWithin(ompDir, dir));
-	return [...new Set(dirs)]
+		.filter((path) => isAbsolute(path) && !isWithin(ompDir, path));
+	return [...new Set(paths)];
+}
+
+function extensionRootDirs(home: string): { readonly dir: string; readonly items: readonly string[] }[] {
+	return extensionPaths(home)
 		.map((dir) => ({ dir, items: EXTENSION_ROOT_ITEMS.filter((item) => isDirectory(join(dir, item))) }))
 		.filter(({ items }) => items.length > 0);
 }
@@ -155,9 +182,7 @@ export async function copyRepo(container: string, repo: string): Promise<number>
 	return files.length;
 }
 
-async function linkPlugin(container: string, pluginDir: string): Promise<string> {
-	if (!existsSync(pluginDir)) throw new Error(`plugin directory does not exist: ${pluginDir}`);
-	const dest = join("/plugins", basename(pluginDir));
+async function copyPackage(container: string, pluginDir: string, dest: string): Promise<void> {
 	await must(["docker", "exec", container, "mkdir", "-p", dest]);
 	const listed = await run(["git", "-C", pluginDir, "ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
 	if (listed.code === 0) {
@@ -175,6 +200,12 @@ async function linkPlugin(container: string, pluginDir: string): Promise<string>
 			["docker", "exec", "-i", container, "tar", "-xf", "-", "-C", dest],
 		);
 	}
+}
+
+async function linkPlugin(container: string, pluginDir: string): Promise<string> {
+	if (!existsSync(pluginDir)) throw new Error(`plugin directory does not exist: ${pluginDir}`);
+	const dest = join("/plugins", basename(pluginDir));
+	await copyPackage(container, pluginDir, dest);
 	if ((await run(["docker", "exec", container, "test", "-f", join(dest, "package.json")])).code === 0) {
 		await must(["docker", "exec", "-w", dest, container, "bun", "install"]);
 	}

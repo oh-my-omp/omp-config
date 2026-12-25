@@ -39,6 +39,7 @@ bun sandbox/sandbox.ts prune                                                    
 - `~/.omp/plugins`，包含锁文件，不含 `node_modules/`（为 macOS 构建），也不含 `omp-remote-build` 与 `omp-config`：容器内的 `package.json` 与 `omp-plugins.lock.json` 副本删去了它们；即使主机从 GitHub 安装了 `omp-config`，容器里也由下文的 updater 从 `/repo` 的文件 link，主机为它存的设置值保留；容器内 `bun install` 按锁文件为 Linux 装相同版本，若失败则删除容器内的 `bun.lock` 后重试 `bun install`。
 - `~/.claude/skills`、`~/.claude/CLAUDE.md`，存在才复制，符号链接以目标内容复制：以链接形式部署、目标在沙箱不复制的目录里的技能，在容器里照样可读。`~/.claude/rules` 不在这一项里；只有 `~/.claude` 本身是 `extensions` 条目时，它才经下一项进入容器。
 - `~/.omp/agent/config.yml` `extensions` 中写成绝对路径或以 `~/` 开头、指向 `~/.omp` 之外目录的条目，其已有的 `skills/` 与 `rules/` 复制到容器内同一路径，符号链接以目标内容复制。除 `~/.omp/agent/rules`（随上面 `~/.omp/agent` 一并复制）外，OMP 还会发现每个已配置扩展根的 `skills/` 与 `rules/`；扩展根的其余内容不复制。
+- 这类 `extensions` 条目若指向文件，则把该文件所在目录复制到容器内同一路径：与下面的 `--plugin` 一样取未被忽略的 git 文件，有 `package.json` 时再运行 `bun install --production --omit peer`。omp-pool-router 插件就这样进入沙箱。
 - 工作树放到 `/repo`：已跟踪与未跟踪的文件，含未提交改动，不含被忽略的文件，并在容器内初始化为 `main` 分支的 git 仓库并创建 `sandbox` 提交。
 - 每个 `--plugin DIR`：其未被忽略的 git 文件（非 git 目录时排除 `node_modules` 与 `.git` 打包）复制到 `/plugins/<basename>`。
 
@@ -46,9 +47,15 @@ bun sandbox/sandbox.ts prune                                                    
 
 容器里每次启动 `omp` 都先升级。构建的最后一步把 `sandbox/omp.sh` 装成 `/sandbox/bin/omp`，它是容器 `PATH` 上的第一个 `omp`：先运行 `omp update`，再用升级后的 omp 替换自身。因此无论沙箱保持了多久，交互的 `docker exec` 会话、`omp-light` 以及 `matrix` 与 `run` 的会话都从最新发布版启动。升级失败时，脚本打印更新命令的输出并退出 1，不启动 omp；经驱动运行时该场景记为 `harness-error`。运行中的会话保持它启动时的版本，会话内部再启动的 `omp` 不重复升级。
 
+### 模型
+
+会话用 `--model futureppo/high` 选用模型池：omp-pool-router 插件探测池中的模型，把每个请求转给一个能回答的模型。记录代理启动之前，`sandbox/pool.ts` 修改容器内的 `models.yml`，让每个 `poolRouter` 的 `high` 池接纳智力分高于 20 的任何模型；宿主机的门槛，以及包括探测时限在内的其他池设置都不变。
+
+`high` 或 `low` 池没有可用模型时，omp 改用 Claude Haiku 5.5，并在会话里显示这次切换。`sandbox/pool.ts` 为此添加 provider `omp-gateway`，它经 `host.docker.internal` 连接宿主机的 `omp auth-gateway`（宿主机上的 `127.0.0.1:4000`）；`prune-config` 把它追加到这些池的 `retry.fallbackChains`。`--model omp-gateway/anthropic/claude-haiku-5-5` 可直接选用它。宿主机上的 gateway 必须在运行；宿主机没有 `~/.omp/auth-gateway.token` 时，构建出的沙箱不带这个备用模型。
+
 ### 凭据
 
-凭据副本原样使用：`apiKey` 与 `models.yml` 的其余字段和宿主机相同。仅对容器内的副本做以下调整以保证流量全部经过记录代理：`models.yml` 中各 provider 与模型级的 `baseUrl` 指向下面的记录代理；没有记录代理目标的 provider 的 `auth_credentials` 行从容器内的 `agent.db` 删除（删除之后构建会检查剩下的每一行的 provider 都有目标，否则失败）；updater 完成对 `config.yml` 的合并之后，`recorder.ts prune-config` 裁剪容器内的 `config.yml`，从 `modelRoles`、`task.agentModelOverrides` 与 `retry.fallbackChains` 中剔除未覆盖的 provider 与失效的 `@<role>` 引用（保留已覆盖的 provider、仍存在的 `@<role>` 引用与无 provider 前缀的选择器），并删除容器内不存在的 `exec.initFile`。因此沙箱里没有 `baseUrl` 的 provider 没有凭据，它的模型记为未测。某个模型在沙箱里调用不成功时记为未测，沙箱不排查原因。若某个服务商会轮换 refresh token，沙箱内的会话刷新它之后，宿主机那份可能失效；沙箱不防范这一点。
+凭据副本原样使用：除上述池门槛外，宿主机 `models.yml` 中各 provider 的 `apiKey` 与其余字段保持不变。宿主机 gateway 的 token 会写进容器内的 `models.yml`：凭它可以使用 gateway 提供的全部模型，而这些模型背后的登录（包括 Anthropic 的）留在宿主机上。仅对容器内的副本做以下调整以保证流量全部经过记录代理：`models.yml` 中各 provider 与模型级的 `baseUrl` 指向下面的记录代理；没有记录代理目标的 provider 的 `auth_credentials` 行从容器内的 `agent.db` 删除（删除之后构建会检查剩下的每一行的 provider 都有目标，否则失败）；updater 完成对 `config.yml` 的合并之后，`recorder.ts prune-config` 裁剪容器内的 `config.yml`，从 `modelRoles`、`task.agentModelOverrides` 与 `retry.fallbackChains` 中剔除未覆盖的 provider 与失效的 `@<role>` 引用（保留已覆盖的 provider、经它们路由的模型池、仍存在的 `@<role>` 引用与无 provider 前缀的选择器），并删除容器内不存在的 `exec.initFile`。因此沙箱里没有 `baseUrl` 的 provider 没有凭据，它的模型记为未测。某个模型在沙箱里调用不成功时记为未测，沙箱不排查原因。若某个服务商会轮换 refresh token，沙箱内的会话刷新它之后，宿主机那份可能失效；沙箱不防范这一点。
 
 ### 模型请求记录代理
 
@@ -111,4 +118,4 @@ OrbStack 台账是目录 `~/Ext/work/orbstack/`；沙箱运行在其中有自己
 
 - 容器隔离的是宿主机文件，不是远端服务：会话持有真实凭据并可以出网。不要写会作用于不该被改动的远端系统或账号的场景。
 - 一次运行一个沙箱，运行不复用。运行 id 由构建时间的 36 进制表示与随机后缀组成。
-- `sandbox/*.ts` 保持自包含：容器内的 `/sandbox` 是本目录的副本，`driver.ts`、`cache.ts`、`db.ts`、`autoupdate-off.ts` 与 `recorder.ts` 只靠 Bun 在那里运行。
+- `sandbox/*.ts` 保持自包含：容器内的 `/sandbox` 是本目录的副本，`driver.ts`、`cache.ts`、`db.ts`、`autoupdate-off.ts`、`pool.ts` 与 `recorder.ts` 只靠 Bun 在那里运行。
