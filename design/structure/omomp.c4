@@ -41,7 +41,7 @@ model {
       }
 
       swarm = component '编排者委派' {
-        description '把主会话的一项任务交给一个编排者子代理完成，并凭会话里证明任务已满足的定理放行它的交回'
+        description '把主会话的一项任务交给一个编排者子代理完成，并把它交回的结果连同已有的定理一起交给主会话'
         metadata {
           group '委派'
         }
@@ -98,7 +98,7 @@ model {
 
     evalLib = container 'eval 编排库' {
       technology '在 omp eval 内核中执行的 Python 与 JavaScript 库'
-      description '在 eval 单元格里把编排工具调用与普通代码组合起来'
+      description '在 eval 单元格里把编排工具调用、现成或现场编写的验证与普通代码组合起来，并按目标自动补上后验证'
       metadata {
         group '编排'
       }
@@ -461,7 +461,7 @@ model {
   omomp -> afkSolver '提交离席提问'
 
   omp.main -> omomp.subagentMore '派发事件与派生前征询，执行委派工具与用量命令，交来操作员答复'
-  omomp.subagentMore -> omp.main '派生、联络与停止子代理，请求模型判断，写会话条目并读其中的定理，注册工具与命令'
+  omomp.subagentMore -> omp.main '派发并管理子代理，取回它们的结果与定理'
   omomp.subagentMore -> omp.sessionLog '直接读会话转录并放置分叉副本'
   omomp.subagentMore -> omp.configDir '读提示注入规格'
   omomp.subagentMore -> omomp.delegationRecords '读写分叉副本与编排日志'
@@ -473,7 +473,7 @@ model {
 
   omp.main -> omomp.evalLib '收录为 skill 并读出库源码'
   omp.evalKernels -> omomp.evalLib '载入并执行库代码'
-  omomp.evalLib -> omp.evalKernels '经单元格工具桥调用编排工具'
+  omomp.evalLib -> omp.evalKernels '经单元格工具桥调用编排工具与内核工具'
 
   omp.main -> omomp.todo '派发事件，执行待办工具并回调渲染'
   omomp.todo -> omp.main '投递提醒，写计划条目，注册界面并请求验收判断'
@@ -606,9 +606,9 @@ model {
   omp.main.taskExec -> omomp.subagentMore '收录它随包的代理定义'
   omomp.subagentMore -> omp.main.extRunner '经扩展总线读取待办进度'
   omomp.subagentMore -> omp.main.toolGate '注册委派类工具并取出 task 工具'
-  omomp.subagentMore -> omp.main.taskExec '经 task 执行器派生子代理，查代理定义与隔离工作区'
+  omomp.subagentMore -> omp.main.taskExec '经 task 执行器派生子代理并取回结果与定理，查代理定义与隔离工作区'
   omomp.subagentMore -> omp.main.agentRegistry '查代理注册表并停止编排代理'
-  omomp.subagentMore -> omp.main.session '分叉会话副本，读分支与其中的定理，投递拆分请求与超时通知，询问在跑的代理并写进度条目'
+  omomp.subagentMore -> omp.main.session '分叉会话副本，读分支，投递拆分请求与超时通知，询问在跑的代理并写进度条目'
   omomp.subagentMore -> omp.main.loop '为分叉子会话复制提示与模型调用钩子'
   omomp.subagentMore -> omp.main.jobs '等待子代理作业并停止运行'
   omomp.subagentMore -> omp.main.models '解析角色模型链并直接请求派发与完成判断'
@@ -642,10 +642,10 @@ model {
   omp.main.toolGate -> omomp.subagentMore.swarm '执行委派与编排者消息工具'
   omp.main.taskExec -> omomp.subagentMore.swarm '收录编排者的代理定义'
   omomp.subagentMore.swarm -> omp.main.toolGate '注册委派工具并取用派生工具'
-  omomp.subagentMore.swarm -> omp.main.taskExec '派生编排者'
+  omomp.subagentMore.swarm -> omp.main.taskExec '派生编排者并取回它交回的结果与定理'
   omomp.subagentMore.swarm -> omp.main.agentRegistry '查在跑的编排者及其子代理'
   omomp.subagentMore.swarm -> omp.main.jobs '停止编排者并等它的作业结束'
-  omomp.subagentMore.swarm -> omp.main.session '询问在跑的编排者是否冲突，并读编排者会话里的定理'
+  omomp.subagentMore.swarm -> omp.main.session '询问在跑的编排者是否冲突'
   omomp.subagentMore.swarm -> omp.main.models '编排者不能作答时请求冲突判断'
   omomp.subagentMore.swarm -> omp.main.urlRouter '向编排者投递消息'
 

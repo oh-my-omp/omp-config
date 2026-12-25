@@ -1033,7 +1033,7 @@
     {
       "source": "omomp.evalLib",
       "target": "omp.evalKernels",
-      "title": "经单元格工具桥调用编排工具"
+      "title": "经单元格工具桥调用编排工具与内核工具"
     },
     {
       "source": "omomp.ompConfig",
@@ -1448,7 +1448,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omp.main",
-      "title": "派生、联络与停止子代理，请求模型判断，写会话条目并读其中的定理，注册工具与命令"
+      "title": "派发并管理子代理，取回它们的结果与定理"
     },
     {
       "source": "omomp.subagentMore",
@@ -1478,7 +1478,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omp.main.session",
-      "title": "分叉会话副本，读分支与其中的定理，投递拆分请求与超时通知，询问在跑的代理并写进度条目"
+      "title": "分叉会话副本，读分支，投递拆分请求与超时通知，询问在跑的代理并写进度条目"
     },
     {
       "source": "omomp.subagentMore",
@@ -1488,7 +1488,7 @@
     {
       "source": "omomp.subagentMore",
       "target": "omp.main.taskExec",
-      "title": "经 task 执行器派生子代理，查代理定义与隔离工作区"
+      "title": "经 task 执行器派生子代理并取回结果与定理，查代理定义与隔离工作区"
     },
     {
       "source": "omomp.subagentMore",
@@ -1638,12 +1638,12 @@
     {
       "source": "omomp.subagentMore.swarm",
       "target": "omp.main.session",
-      "title": "询问在跑的编排者是否冲突，并读编排者会话里的定理"
+      "title": "询问在跑的编排者是否冲突"
     },
     {
       "source": "omomp.subagentMore.swarm",
       "target": "omp.main.taskExec",
-      "title": "派生编排者"
+      "title": "派生编排者并取回它交回的结果与定理"
     },
     {
       "source": "omomp.subagentMore.swarm",
