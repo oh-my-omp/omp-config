@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-26
+
 ### Added
 
 - Added `modelTags.user-intent` and the `agent/extensions/user-intent/` extension to attach the shared main-session user-intent reconciler (disabled in `config-light.yml`)
@@ -14,6 +16,8 @@
 - Changed the tool-policy-nag pty lane to activate when kill_session is active instead of write_stdin
 - Changed delete-guard trash on Windows to refuse, rather than permanently delete, when the session has no desktop such as over ssh or as a service
 - Changed the sandbox high pool minScore so scores above 20 are admitted
+- The tool help names background jobs by the id the call returned instead of a fixed `bg_N` form, and leaves the use of `term://` terminals to `help://bash/terminal` of omp-actual-terminal ([#660](https://github.com/oh-my-omp/omp-config/issues/660))
+- The compaction prompt no longer names background jobs by a fixed `bg_N` form
 
 ## [2.3.10] - 2026-12-25
 
@@ -52,8 +56,6 @@
 
 - `wt` and a confirmed `wt_remove` now act at the call instead of waiting for the model to finish its turn: the other calls of the same batch finish, the turn stops without another model request, the session moves, and the model continues in the new directory by itself
 - `help://` is now served by OMP alone: `tool-topics` adds its topics to the session's own tools, so `help://<tool>` lists OMP's topics first and then the added ones, and an unknown topic gets OMP's error with every topic of the tool
-- The tool help names background jobs by the id the call returned instead of a fixed `bg_N` form, and leaves the use of `term://` terminals to `help://bash/terminal` of omp-actual-terminal ([#660](https://github.com/oh-my-omp/omp-config/issues/660))
-- The compaction prompt no longer names background jobs by a fixed `bg_N` form
 
 ### Fixed
 
