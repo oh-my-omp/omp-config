@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { DEFAULT_COMPACTION_SETTINGS, type FileOperations } from "@oh-my-pi/pi-agent-core";
-import type {
-	ExtensionAPI,
-	ExtensionContext,
-	SessionBeforeCompactEvent,
-	SessionCompactEvent,
-	SessionCompactingEvent,
-	SessionCompactingResult,
+import {
+	type ExtensionAPI,
+	type ExtensionContext,
+	type SessionBeforeCompactEvent,
+	type SessionCompactEvent,
+	type SessionCompactingEvent,
+	type SessionCompactingResult,
+	SessionManager,
 } from "@oh-my-pi/pi-coding-agent";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { COMPACT_REGISTRY_SYMBOL, isCompacting } from "../agent/extensions/_shared/omomp-shared/compact-handoff.ts";
@@ -175,7 +176,7 @@ describe("omp-config compact-handoff integration", () => {
 		repoRules(host.pi);
 		userIntent(host.pi);
 		expect(host.handlers.get("session.compacting")?.length).toBe(1);
-		const sm = sessionManagerOf("/repo");
+		const sm = SessionManager.inMemory("/repo");
 		sm.appendMessage({
 			role: "user",
 			content: [{ type: "text", text: "Keep user-intent as compaction guidance" }],
