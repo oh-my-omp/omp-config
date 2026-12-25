@@ -46,6 +46,7 @@ types
 
   -- REQ-39: any caller can build a checker from its full definition, prepared in advance or written on the spot; equal checkers have equal definitions.
   IntChecker :: definition : Definition;
+  -- REQ-33 REQ-39: built from a full definition like an internal checker, but kept a separate type.
   ExtChecker :: definition : Definition;
 
   IntPasses :: checker : IntChecker;
@@ -194,7 +195,7 @@ operations
   post (r = <ActFailed> and trail = trail~)
        or (r <> <ActFailed> and r not in set dom trail~ and trail = trail~ munion {r |-> s});
 
-  -- Evaluates a prompt with a capability parameter; any answer is allowed, and no kernel state is written, so an answer never registers a snapshot or mints a theorem.
+  -- REQ-8 REQ-15 REQ-21: evaluates a prompt with a capability parameter; any answer is allowed, and no kernel state is written, so an answer never registers a snapshot or mints a theorem.
   eval(p : Prompt, caps : Caps) r : Answer
   ext rd trail
   post true;
