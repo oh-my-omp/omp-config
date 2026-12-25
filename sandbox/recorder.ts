@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { isMapping, type Mapping, routedProviders, withPoolFallback } from "./pool.ts";
 
 const TARGETS_FILE = join(import.meta.dir, "recorder-targets.json");
 const READY_FILE = join(import.meta.dir, "recorder.ready");
@@ -8,8 +9,6 @@ const SINK_POINTER = join(import.meta.dir, ".requests-sink");
 const FALLBACK_SINK = "/evidence/interactive.requests.jsonl";
 const FIRST_PORT = 9400;
 
-type Mapping = { readonly [key: string]: unknown };
-const isMapping = (value: unknown): value is Mapping => typeof value === "object" && value !== null && !Array.isArray(value);
 const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value !== "";
 
 export interface Target {
@@ -323,11 +322,13 @@ function main(argv: readonly string[]): void {
 			console.log("recorder: pruned 0 role(s), 0 agent override(s)");
 			return;
 		}
-		const { text, prunedRoles, prunedOverrides } = pruneConfig(
-			readFileSync(arg, "utf8"),
-			readTargets().map((target) => target.provider),
-		);
-		writeFileSync(arg, text);
+		const models: unknown = Bun.YAML.parse(readFileSync(join(dirname(arg), "models.yml"), "utf8"));
+		const { text, prunedRoles, prunedOverrides } = pruneConfig(readFileSync(arg, "utf8"), [
+			...readTargets().map((target) => target.provider),
+			...routedProviders(models),
+		]);
+		const config: unknown = Bun.YAML.parse(text);
+		writeFileSync(arg, isMapping(config) ? `${Bun.YAML.stringify(withPoolFallback(config, models), null, 2).trimEnd()}\n` : text);
 		console.log(`recorder: pruned ${prunedRoles.length} role(s), ${prunedOverrides.length} agent override(s)`);
 		return;
 	}

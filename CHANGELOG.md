@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added omp-gateway fallback to high and low sandbox model pools when a gateway token is present
+- Added copying of extension package directories into the sandbox container with bun install
+
+### Changed
+
+- Changed the sandbox high pool minScore so scores above 20 are admitted
+
 ## [2.3.10] - 2026-12-25
 
 ### Changed
