@@ -1,7 +1,7 @@
 -- @title: Proof Kernel
 -- Sole issuer of internal trajectory theorems and external reconciliation observations.
 -- Precision stops at trail-anchored snapshots, rule-issued theorems, and goal discharge; automatic post-verification, scheduling, cross-cell stepping, and crash recovery stay outside the kernel.
-module omomp_proofKernel
+module omomp_orchestration_proofKernel
 exports
   types
     Snapshot; Definition; Claim; Oracle; Evidence; IntThmId; ExtThmId; GoalThmId; ScopeId; Prompt; Answer; Caps;
@@ -333,4 +333,4 @@ operations
               and goalTheorems = goalTheorems~
               and goals = goals~;
 
-end omomp_proofKernel
+end omomp_orchestration_proofKernel

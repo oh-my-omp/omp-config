@@ -2,7 +2,7 @@
 module Vdm {
   type Opt[a] = | Nil | Some(a)
 }
-module omomp_proofKernel {
+module omomp_orchestration_proofKernel {
   import Vdm as Vdm
   type Snapshot = str
   type Definition = str
@@ -64,8 +64,8 @@ module omomp_proofKernel {
     | closeGoal({ sc: ScopeId, d: Discharge, result: CloseGoal_Result })
 }
 module contract {
-  import omomp_proofKernel as omomp_proofKernel
+  import omomp_orchestration_proofKernel as omomp_orchestration_proofKernel
   type Call =
     | NoCall
-    | omomp_proofKernel(omomp_proofKernel::Call)
+    | omomp_orchestration_proofKernel(omomp_orchestration_proofKernel::Call)
 }
