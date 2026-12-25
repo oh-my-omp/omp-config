@@ -1,85 +1,117 @@
--- 证明内核：唯一签发定理的一方。它持有的一切都在 tool-call 轨迹之内：快照是 harness 捕获或推进产生的会话条目，定理只说某个快照上规约成立。
--- 精度停在“快照只由捕获与推进产生，定理只由推理规则产生，每条前提都在已经发生的轨迹上核对”：调度、目标跨 cell 推进与崩溃恢复不在此写。
+-- @title: Proof Kernel
+-- Sole issuer of internal trajectory theorems and external reconciliation observations.
+-- Precision stops at trail-anchored snapshots, rule-issued theorems, and goal discharge; scheduling, cross-cell stepping, and crash recovery stay in code.
 module omomp_proofKernel
 exports
   types
-    Snapshot; Checker; Claim; Oracle; ThmId; ScopeId; Prompt; Answer; Caps;
-    struct Passes; struct Fails; struct Meets; struct Regressed; struct Atom; struct Spec; struct Prop; struct Goal
+    Snapshot; IntChecker; ExtChecker; Claim; Oracle; IntThmId; ExtThmId; ScopeId; Prompt; Answer; Caps;
+    struct IntPasses; struct Meets; struct IntAtom; struct IntSpec; struct IntProp;
+    struct ExtPasses; struct ExtFails; struct ExtRegressed; struct ExtAtom; struct ExtProp;
+    struct Goal; struct Discharge
   operations
     capture : () ==> Snapshot;
-    concl : ThmId ==> Prop;
-    oracles : ThmId ==> set of Oracle;
     act : Prompt * Snapshot ==> Snapshot | <ActFailed>;
     eval : Prompt * Caps ==> Answer;
+    intConcl : IntThmId ==> IntProp;
+    intOracles : IntThmId ==> set of Oracle;
+    extConcl : ExtThmId ==> ExtProp;
+    checkInt : IntChecker * Snapshot ==> IntThmId | <CheckFailed>;
+    judge : Snapshot * Claim ==> IntThmId | <Unjudged>;
+    conjInt : IntThmId * IntThmId ==> IntThmId;
+    checkExt : ExtChecker * Snapshot ==> ExtThmId | <CheckFailed>;
+    refuteExt : ExtChecker * Snapshot ==> ExtThmId | <CheckPassed>;
+    regressedExt : Snapshot * ExtThmId * ExtThmId ==> ExtThmId;
     openGoal : Goal ==> ScopeId;
-    check : Checker * Snapshot ==> ThmId | <CheckFailed>;
-    refute : Checker * Snapshot ==> ThmId | <CheckPassed>;
-    judge : Prop ==> ThmId | <Unjudged>;
-    conj : ThmId * ThmId ==> ThmId;
-    regressed : Snapshot * ThmId * ThmId ==> ThmId;
-    closeGoal : ScopeId * ThmId ==> <Closed> | <NotDischarged>
+    closeGoal : ScopeId * Discharge ==> <Closed> | <NotDischarged>
 
 definitions
 
 types
-  -- 快照是会话里的一条条目，即 tool-call 轨迹上的一个位置。
   Snapshot = token;
-  -- 检查就是轨迹里写下的那次调用。
-  Checker = token;
+  IntChecker = token;
+  ExtChecker = token;
   Claim = token;
   Oracle = token;
-  ThmId = token;
+  IntThmId = token;
+  ExtThmId = token;
   ScopeId = token;
   Prompt = token;
   Answer = token;
   Caps = token;
 
-  Passes :: checker : Checker;
-  Fails :: checker : Checker;
+  IntPasses :: checker : IntChecker;
   Meets :: claim : Claim;
-  -- REQ-14 REQ-22 REQ-23 REQ-26：这条检查在晚于 since 的一个快照上失败，之后在更晚的快照上通过；只看已经发生的轨迹，不要求预先声明会写什么。
-  Regressed ::
-    checker : Checker
+
+  -- REQ-11 REQ-33: internal specification atoms cover deterministic trajectory checks and judge claims.
+  IntAtom = IntPasses | Meets;
+
+  -- REQ-11 REQ-33: internal specification is a non-empty conjunction of internal atoms.
+  IntSpec = set1 of IntAtom;
+
+  -- REQ-11 REQ-13 REQ-33: internal proposition binds a trajectory snapshot to an internal spec.
+  IntProp ::
+    subject : Snapshot
+    spec : IntSpec;
+
+  -- REQ-11 REQ-18 REQ-24 REQ-33 REQ-34: internal theorem carries its conclusion and oracles; oracles are non-empty iff the spec contains a judge claim.
+  IntThm ::
+    concl : IntProp
+    oracles : set of Oracle
+  inv t == (exists a in set t.concl.spec & is_Meets(a)) <=> t.oracles <> {};
+
+  ExtPasses :: checker : ExtChecker;
+  ExtFails :: checker : ExtChecker;
+
+  -- REQ-14 REQ-22 REQ-23 REQ-26 REQ-33: external checker failed on a snapshot after since and passed on a later snapshot.
+  ExtRegressed ::
+    checker : ExtChecker
     since : Snapshot;
 
-  -- REQ-11 REQ-14：规约原子是检查通过、检查失败、文字主张与先红后绿四种。
-  Atom = Passes | Fails | Meets | Regressed;
+  -- REQ-11 REQ-14 REQ-33: external reconciliation atoms cover external pass, fail, and red-then-green outcomes.
+  ExtAtom = ExtPasses | ExtFails | ExtRegressed;
 
-  -- REQ-11：规约是原子的合取，Spec :/\ Spec 即两边原子集合的并。
-  Spec = set1 of Atom;
+  -- REQ-11 REQ-13 REQ-33: external observation binds an external atom to the frontier snapshot after which it was observed.
+  ExtProp ::
+    after : Snapshot
+    atom : ExtAtom;
 
-  -- REQ-11 REQ-13：命题说一个快照满足一条规约，证明的是轨迹上的范围，不是现实世界。
-  Prop ::
-    subject : Snapshot
-    spec : Spec;
-
-  -- REQ-11 REQ-18 REQ-24：定理只有结论与它依赖的裁判两项；含文字主张的结论一定依赖裁判。
-  Thm ::
-    concl : Prop
-    oracles : set of Oracle
-  inv t == (exists a in set t.concl.spec & is_Meets(a)) => t.oracles <> {};
-
-  -- REQ-9 REQ-11 REQ-22：目标是从一个快照出发，找到满足规约的快照；规约里的先红后绿都从目标起点算。
+  -- REQ-9 REQ-11 REQ-22 REQ-33: goal separates internal and external requirements from a starting snapshot; all external regressions start at start.
   Goal ::
     start : Snapshot
-    spec : Spec
-  inv g == forall a in set g.spec & is_Regressed(a) => a.since = g.start
+    internal : set of IntAtom
+    external : set of ExtAtom
+  inv g ==
+    (g.internal <> {} or g.external <> {})
+    and (forall a in set g.external & is_ExtRegressed(a) => a.since = g.start);
 
--- REQ-11 REQ-13 REQ-25：内核持有的事实：每个快照由哪个快照推进而来（捕获时新登记的快照没有出发点）、已签发的定理与打开的目标；快照只由捕获与推进进入，定理与目标都落在这些快照上，不指向轨迹以外的任何东西。
+  -- REQ-9 REQ-33: goal discharge supplies a target snapshot, an optional internal theorem, and independent external observation handles.
+  Discharge ::
+    subject : Snapshot
+    intThm : [IntThmId]
+    extThms : set of ExtThmId
+
+-- REQ-11 REQ-13 REQ-22 REQ-23 REQ-25 REQ-26 REQ-33: kernel facts stay anchored strictly on an acyclic trail of captured or advanced snapshots, with separate internal and external theorem stores.
 state Kernel of
-  trail : map Snapshot to [Snapshot] -- 快照与它的出发点
-  theorems : map ThmId to Thm -- 已签发的定理
-  goals : map ScopeId to Goal -- 打开的目标
-inv mk_Kernel(tr, th, gl) ==
-  (forall s in set dom tr & tr(s) <> nil => tr(s) in set dom tr)
-  and (forall t in set rng th & t.concl.subject in set dom tr and sincesIn(t.concl.spec) subset dom tr)
+  trail : map Snapshot to [Snapshot]
+  intTheorems : map IntThmId to IntThm
+  extTheorems : map ExtThmId to ExtProp
+  goals : map ScopeId to Goal
+inv mk_Kernel(tr, it, et, gl) ==
+  (forall s in set dom tr & tr(s) <> nil => tr(s) in set dom tr and not descends(tr, s, tr(s)))
+  and (forall t in set rng it & t.concl.subject in set dom tr)
+  and (forall e in set rng et &
+         e.after in set dom tr
+         and (is_ExtRegressed(e.atom) =>
+                e.atom.since in set dom tr
+                and e.after <> e.atom.since
+                and descends(tr, e.atom.since, e.after)))
   and (forall g in set rng gl & g.start in set dom tr)
-init s == s = mk_Kernel({|->}, {|->}, {|->})
+init s == s = mk_Kernel({|->}, {|->}, {|->}, {|->})
 end
 
 functions
 
-  -- 快照 dst 是否由 src 经零次或多次推进得到。
+  -- Returns true iff dst is reached from src by zero or more trail advances.
   descends : map Snapshot to [Snapshot] * Snapshot * Snapshot -> bool
   descends(tr, src, dst) ==
     if dst = src then true
@@ -87,128 +119,158 @@ functions
     else false
   measure card dom tr;
 
-  -- 规约里先红后绿原子的起点。
-  sincesIn : Spec -> set of Snapshot
-  sincesIn(sp) ==
-    {a.since | a in set sp & is_Regressed(a)};
-
-  -- REQ-11 REQ-13 REQ-27：两条主语快照相同的定理合取，规约取两边原子的并，依赖两边的全部裁判。
-  conjThm : Thm * Thm -> Thm
-  conjThm(a, b) ==
-    mk_Thm(mk_Prop(a.concl.subject, a.concl.spec union b.concl.spec), a.oracles union b.oracles)
+  -- REQ-11 REQ-13 REQ-25 REQ-27 REQ-33: conjoins two internal theorems sharing the same subject snapshot.
+  conjIntThm : IntThm * IntThm -> IntThm
+  conjIntThm(a, b) ==
+    mk_IntThm(mk_IntProp(a.concl.subject, a.concl.spec union b.concl.spec), a.oracles union b.oracles)
   pre a.concl.subject = b.concl.subject;
 
-  -- REQ-9 REQ-11：定理了结目标，当且仅当它的规约覆盖目标的规约，且它的主语快照由目标起点推进而来。
-  discharges : map Snapshot to [Snapshot] * Goal * Thm -> bool
-  discharges(tr, g, t) ==
-    g.spec subset t.concl.spec and descends(tr, g.start, t.concl.subject)
+  -- REQ-9 REQ-11 REQ-33: checks whether optional internal theorem handle covers required internal atoms at subj.
+  dischargesInt : map IntThmId to IntThm * Snapshot * set of IntAtom * [IntThmId] -> bool
+  dischargesInt(it, subj, req, tid) ==
+    req = {}
+    or (tid <> nil
+        and tid in set dom it
+        and it(tid).concl.subject = subj
+        and req subset it(tid).concl.spec);
+
+  -- REQ-9 REQ-11 REQ-24 REQ-27 REQ-33: checks whether each required external atom is witnessed independently at subj without external merge.
+  dischargesExt : map ExtThmId to ExtProp * Snapshot * set of ExtAtom * set of ExtThmId -> bool
+  dischargesExt(et, subj, req, eids) ==
+    eids subset dom et
+    and (forall ea in set req &
+           exists eid in set eids &
+             et(eid).after = subj and et(eid).atom = ea)
 
 operations
 
-  -- REQ-11 REQ-19 REQ-25：把调用方会话当前的条目捕获为快照；同一条目再捕获得到同一个快照。
+  -- REQ-11 REQ-19 REQ-25: captures caller session entry as a trail snapshot; idempotent on an already-captured entry.
   capture() r : Snapshot
   ext wr trail
   post (r in set dom trail~ and trail = trail~)
        or (r not in set dom trail~ and trail = trail~ munion {r |-> nil});
 
-  -- REQ-8 REQ-11 REQ-21：去这么做：从一个快照推进，得到一个新快照或失败；新快照记下出发点。
+  -- REQ-8 REQ-11 REQ-21: advances from a registered snapshot to a new child snapshot or fails.
   act(p : Prompt, s : Snapshot) r : Snapshot | <ActFailed>
   ext wr trail
   pre s in set dom trail
   post (r = <ActFailed> and trail = trail~)
        or (r <> <ActFailed> and r not in set dom trail~ and trail = trail~ munion {r |-> s});
 
-  -- REQ-8 REQ-15 REQ-21：给我结果：一个求值原语带能力参数，返回的答案不是快照也不是定理，不改内核的任何事实。
-  eval(p : Prompt, caps : Caps) r : Answer
-  ext rd trail, theorems, goals
-  post true;
+  -- Evaluates a prompt with a capability parameter; returns an answer distinct from snapshots and theorems without constraining kernel state.
+  eval : Prompt * Caps ==> Answer
+  eval(p, caps) == is not yet specified;
 
-  -- REQ-11：这条定理证明了什么。
-  concl(t : ThmId) r : Prop
-  ext rd theorems
-  pre t in set dom theorems
-  post r = theorems(t).concl;
+  -- REQ-11 REQ-33: reads the conclusion of an issued internal theorem.
+  intConcl(t : IntThmId) r : IntProp
+  ext rd intTheorems
+  pre t in set dom intTheorems
+  post r = intTheorems(t).concl;
 
-  -- REQ-11：这条定理依赖了哪些裁判。
-  oracles(t : ThmId) r : set of Oracle
-  ext rd theorems
-  pre t in set dom theorems
-  post r = theorems(t).oracles;
+  -- REQ-11 REQ-33: reads the oracle set of an issued internal theorem.
+  intOracles(t : IntThmId) r : set of Oracle
+  ext rd intTheorems
+  pre t in set dom intTheorems
+  post r = intTheorems(t).oracles;
 
-  -- REQ-9：打开目标。
+  -- REQ-11 REQ-33: reads the conclusion of an issued external reconciliation theorem.
+  extConcl(t : ExtThmId) r : ExtProp
+  ext rd extTheorems
+  pre t in set dom extTheorems
+  post r = extTheorems(t);
+
+  -- REQ-9: opens a goal anchored on a registered snapshot.
   openGoal(g : Goal) r : ScopeId
   ext rd trail
       wr goals
   pre g.start in set dom trail
   post r not in set dom goals~ and goals = goals~ munion {r |-> g};
 
-  -- REQ-11 REQ-17 REQ-21：check 在快照上执行检查，通过才签发“该快照上这条检查通过”，结论只带这次调用，不带 PATH，也不依赖裁判。
-  check(c : Checker, s : Snapshot) r : ThmId | <CheckFailed>
+  -- REQ-11 REQ-21 REQ-33: runs a deterministic internal trajectory check on any registered snapshot without oracles.
+  checkInt(c : IntChecker, s : Snapshot) r : IntThmId | <CheckFailed>
   ext rd trail
-      wr theorems
+      wr intTheorems
   pre s in set dom trail
-  post (r = <CheckFailed> and theorems = theorems~)
+  post (r = <CheckFailed> and intTheorems = intTheorems~)
        or (r <> <CheckFailed>
-           and r not in set dom theorems~
-           and theorems = theorems~ munion {r |-> mk_Thm(mk_Prop(s, {mk_Passes(c)}), {})});
+           and r not in set dom intTheorems~
+           and intTheorems = intTheorems~ munion {r |-> mk_IntThm(mk_IntProp(s, {mk_IntPasses(c)}), {})});
 
-  -- REQ-14：refute 在快照上执行检查，失败才签发“该快照上这条检查失败”，不依赖裁判。
-  refute(c : Checker, s : Snapshot) r : ThmId | <CheckPassed>
+  -- REQ-11 REQ-21 REQ-34: runs a kernel oracle judge that only mints a Meets claim on a registered snapshot.
+  judge(s : Snapshot, cl : Claim) r : IntThmId | <Unjudged>
   ext rd trail
-      wr theorems
+      wr intTheorems
   pre s in set dom trail
-  post (r = <CheckPassed> and theorems = theorems~)
-       or (r <> <CheckPassed>
-           and r not in set dom theorems~
-           and theorems = theorems~ munion {r |-> mk_Thm(mk_Prop(s, {mk_Fails(c)}), {})});
-
-  -- REQ-11 REQ-21：judge 由内核自己执行的裁判认定命题，签发的定理记下这次裁判。
-  judge(p : Prop) r : ThmId | <Unjudged>
-  ext rd trail
-      wr theorems
-  pre p.subject in set dom trail and sincesIn(p.spec) subset dom trail
-  post (r = <Unjudged> and theorems = theorems~)
+  post (r = <Unjudged> and intTheorems = intTheorems~)
        or (r <> <Unjudged>
-           and r not in set dom theorems~
-           and dom theorems = dom theorems~ union {r}
-           and {r} <-: theorems = theorems~
-           and exists o in set theorems(r).oracles & theorems(r) = mk_Thm(p, {o}));
+           and r not in set dom intTheorems~
+           and dom intTheorems = dom intTheorems~ union {r}
+           and {r} <-: intTheorems = intTheorems~
+           and exists o in set intTheorems(r).oracles & intTheorems(r) = mk_IntThm(mk_IntProp(s, {mk_Meets(cl)}), {o}));
 
-  -- REQ-11 REQ-13 REQ-27：合取两条已签发、主语快照相同的定理。
-  conj(a : ThmId, b : ThmId) r : ThmId
-  ext wr theorems
-  pre a in set dom theorems
-      and b in set dom theorems
-      and pre_conjThm(theorems(a), theorems(b))
-  post r not in set dom theorems~
-       and theorems = theorems~ munion {r |-> conjThm(theorems~(a), theorems~(b))};
+  -- REQ-11 REQ-13 REQ-25 REQ-27 REQ-33: conjoins two internal theorems sharing the same subject snapshot.
+  conjInt(a : IntThmId, b : IntThmId) r : IntThmId
+  ext wr intTheorems
+  pre a in set dom intTheorems
+      and b in set dom intTheorems
+      and pre_conjIntThm(intTheorems(a), intTheorems(b))
+  post r not in set dom intTheorems~
+       and intTheorems = intTheorems~ munion {r |-> conjIntThm(intTheorems~(a), intTheorems~(b))};
 
-  -- REQ-14 REQ-22 REQ-23：红是晚于 since 的快照上同一条检查失败的定理，绿是更晚的快照上它通过的定理，签发“绿的快照满足从 since 起先红后绿”。
-  regressed(since : Snapshot, red : ThmId, green : ThmId) r : ThmId
+  -- REQ-11 REQ-13 REQ-21 REQ-24 REQ-33: runs an external reconciliation check on an un-superseded frontier snapshot without oracles.
+  checkExt(c : ExtChecker, s : Snapshot) r : ExtThmId | <CheckFailed>
   ext rd trail
-      wr theorems
-  pre red in set dom theorems
-      and green in set dom theorems
-      and exists a in set theorems(red).concl.spec &
-            is_Fails(a)
-            and theorems(red) = mk_Thm(mk_Prop(theorems(red).concl.subject, {a}), {})
-            and theorems(green) = mk_Thm(mk_Prop(theorems(green).concl.subject, {mk_Passes(a.checker)}), {})
-      and theorems(red).concl.subject <> since
-      and theorems(red).concl.subject <> theorems(green).concl.subject
-      and descends(trail, since, theorems(red).concl.subject)
-      and descends(trail, theorems(red).concl.subject, theorems(green).concl.subject)
-  post r not in set dom theorems~
-       and exists a in set theorems~(green).concl.spec &
-             is_Passes(a)
-             and theorems = theorems~ munion
-               {r |-> mk_Thm(mk_Prop(theorems~(green).concl.subject, {mk_Regressed(a.checker, since)}), {})};
+      wr extTheorems
+  pre s in set dom trail and s not in set rng trail
+  post (r = <CheckFailed> and extTheorems = extTheorems~)
+       or (r <> <CheckFailed>
+           and r not in set dom extTheorems~
+           and extTheorems = extTheorems~ munion {r |-> mk_ExtProp(s, mk_ExtPasses(c))});
 
-  -- REQ-9 REQ-11：用一条已签发的定理了结打开的目标；了结不了时目标保持打开。
-  closeGoal(sc : ScopeId, t : ThmId) r : <Closed> | <NotDischarged>
-  ext rd trail, theorems
+  -- REQ-14 REQ-22 REQ-23 REQ-26 REQ-33: runs an external reconciliation check on an un-superseded frontier snapshot and records failure for regression derivation.
+  refuteExt(c : ExtChecker, s : Snapshot) r : ExtThmId | <CheckPassed>
+  ext rd trail
+      wr extTheorems
+  pre s in set dom trail and s not in set rng trail
+  post (r = <CheckPassed> and extTheorems = extTheorems~)
+       or (r <> <CheckPassed>
+           and r not in set dom extTheorems~
+           and extTheorems = extTheorems~ munion {r |-> mk_ExtProp(s, mk_ExtFails(c))});
+
+  -- REQ-14 REQ-22 REQ-23 REQ-26 REQ-33: derives external red-then-green from an earlier external failure and a later external pass of the same checker.
+  regressedExt(since : Snapshot, red : ExtThmId, green : ExtThmId) r : ExtThmId
+  ext rd trail
+      wr extTheorems
+  pre since in set dom trail
+      and red in set dom extTheorems
+      and green in set dom extTheorems
+      and is_ExtFails(extTheorems(red).atom)
+      and extTheorems(green).atom = mk_ExtPasses(extTheorems(red).atom.checker)
+      and extTheorems(red).after <> since
+      and extTheorems(red).after <> extTheorems(green).after
+      and descends(trail, since, extTheorems(red).after)
+      and descends(trail, extTheorems(red).after, extTheorems(green).after)
+  post r not in set dom extTheorems~
+       and is_ExtPasses(extTheorems~(green).atom)
+       and extTheorems = extTheorems~ munion
+         {r |-> mk_ExtProp(extTheorems~(green).after, mk_ExtRegressed(extTheorems~(green).atom.checker, since))};
+
+  -- REQ-9 REQ-11 REQ-24 REQ-27 REQ-33: discharges an open goal by verifying internal theorem and independent external observations at the target snapshot.
+  closeGoal(sc : ScopeId, d : Discharge) r : <Closed> | <NotDischarged>
+  ext rd trail, intTheorems, extTheorems
       wr goals
-  pre sc in set dom goals and t in set dom theorems
-  post (discharges(trail, goals~(sc), theorems(t)) and r = <Closed> and goals = {sc} <-: goals~)
-       or (not discharges(trail, goals~(sc), theorems(t)) and r = <NotDischarged> and goals = goals~)
+  pre sc in set dom goals
+      and (d.intThm <> nil => d.intThm in set dom intTheorems)
+      and d.extThms subset dom extTheorems
+  post (descends(trail, goals~(sc).start, d.subject)
+        and dischargesInt(intTheorems, d.subject, goals~(sc).internal, d.intThm)
+        and dischargesExt(extTheorems, d.subject, goals~(sc).external, d.extThms)
+        and r = <Closed>
+        and goals = {sc} <-: goals~)
+       or (not (descends(trail, goals~(sc).start, d.subject)
+                and dischargesInt(intTheorems, d.subject, goals~(sc).internal, d.intThm)
+                and dischargesExt(extTheorems, d.subject, goals~(sc).external, d.extThms))
+           and r = <NotDischarged>
+           and goals = goals~);
 
 end omomp_proofKernel
