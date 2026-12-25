@@ -5,8 +5,14 @@ import { cfgTtsr } from "@oh-my-pi/pi-coding-agent/export/ttsr-settings";
 import { resolveLocalRoot } from "@oh-my-pi/pi-coding-agent/internal-urls/local-root";
 import { createContextDelivery } from "../_shared/context-delivery.ts";
 import { errorText } from "../_shared/errors.ts";
-import { defineStatefulHarnessHandoff, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
-import { createDeltaStream, type Delta } from "../_shared/omomp-shared/context-delta.ts";
+import {
+	type CompactHostContext,
+	defineStatefulHarnessHandoff,
+	deliverAfterCompaction,
+	getSharedCompactCoordinator,
+	registerCompactHandoff,
+} from "../_shared/omomp-shared/compact-handoff.ts";
+import { createDeltaStream, type Delta, hasEffectiveBlock } from "../_shared/omomp-shared/context-delta.ts";
 import { sessionSettings } from "../_shared/settings.ts";
 import {
 	type ContextFileScope,
@@ -220,8 +226,14 @@ export default function repoRules(pi: ExtensionAPI): void {
 	let scope: ContextFileScope | null = null;
 	let contextFiles: ContextFileSnapshot | undefined;
 	let view: PromptView | undefined;
+	let latest: { readonly cwd: string; readonly delta: Delta } | undefined;
 	const claimDeliveries = createContextDelivery(pi);
 	const deltas = createDeltaStream(SOURCE);
+	const dueAfterCompaction = (ctx: CompactHostContext): string[] => {
+		if (latest === undefined || latest.cwd !== path.resolve(ctx.cwd) || hasEffectiveBlock(ctx, SOURCE)) return [];
+		const due = deltas.atPrompt(ctx, latest.delta);
+		return due === undefined ? [] : [due.message.content];
+	};
 	registerCompactHandoff(
 		pi,
 		defineStatefulHarnessHandoff({
@@ -232,6 +244,7 @@ export default function repoRules(pi: ExtensionAPI): void {
 			renderPostCompactInjection: () => ({ source: SOURCE, delivery: "plugin-managed" }),
 		}),
 	);
+	deliverAfterCompaction(pi, SOURCE, dueAfterCompaction, pi.events);
 	pi.on("turn_start", () => {
 		deltas.turnStarted();
 		view = undefined;
@@ -276,7 +289,10 @@ export default function repoRules(pi: ExtensionAPI): void {
 		if (event.reason === "revive") return;
 		try {
 			const [rules, files] = await Promise.all([rulesFor(ctx), contextFilesFor(ctx)]);
-			return deltas.atPrompt(ctx, rulesDelta(rules, files, activeScoped(rules, ctx), promptFor(event.systemPrompt)));
+			latest = { cwd: path.resolve(ctx.cwd), delta: rulesDelta(rules, files, activeScoped(rules, ctx), promptFor(event.systemPrompt)) };
+			const delivery = deltas.atPrompt(ctx, latest.delta);
+			if (delivery !== undefined) getSharedCompactCoordinator().notePrompted(ctx, SOURCE);
+			return delivery;
 		} catch (error) {
 			pi.logger.warn("repo-rules: cannot deliver rules", { error: errorText(error) });
 		}
@@ -295,7 +311,8 @@ export default function repoRules(pi: ExtensionAPI): void {
 		}
 		const parts: string[] = [];
 		try {
-			const delta = deltas.afterTools(ctx, rulesDelta(rules, files, scoped, promptFor(ctx.getSystemPrompt())));
+			latest = { cwd: path.resolve(ctx.cwd), delta: rulesDelta(rules, files, scoped, promptFor(ctx.getSystemPrompt())) };
+			const delta = deltas.afterTools(ctx, latest.delta);
 			if (delta !== undefined) parts.push(delta.additionalContext);
 		} catch (error) {
 			pi.logger.warn("repo-rules: cannot deliver rules", { error: errorText(error) });
