@@ -92,10 +92,11 @@ function windowsPowershell(): string | null {
 	return existsSync(exe) ? exe : null;
 }
 
-// Never drop the UNC / non-fixed drive refusal: there `SendToRecycleBin` deletes permanently.
+// Never drop the UNC / non-fixed drive refusal or the non-interactive session refusal: there `SendToRecycleBin` deletes permanently.
 const RECYCLE_SCRIPT = [
 	"$ErrorActionPreference = 'Stop'",
 	"Add-Type -AssemblyName Microsoft.VisualBasic",
+	"if (-not [Environment]::UserInteractive) { throw 'this session has no desktop (for example ssh or a service), where Windows deletes for good instead of using the Recycle Bin, so nothing was deleted; run omp in a desktop session to use the Recycle Bin; mode permanent deletes for good: use it only if the user explicitly asks for unrecoverable deletion' }",
 	"$target = $env:OMP_DELETE_TARGET",
 	"$root = [System.IO.Path]::GetPathRoot($target)",
 	"if ($root.StartsWith('\\\\') -or ([System.IO.DriveInfo]::new($root).DriveType -ne [System.IO.DriveType]::Fixed)) { throw 'this drive has no Recycle Bin, so nothing was deleted; mode permanent deletes for good: use it only if the user explicitly asks for unrecoverable deletion' }",
