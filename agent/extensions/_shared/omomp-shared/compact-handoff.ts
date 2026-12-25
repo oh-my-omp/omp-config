@@ -15,7 +15,7 @@ import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/ses
 import { createDeltaStream, type DeltaStream, hasEffectiveBlock, SHARED_CARRIER_TYPE } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 10;
+export const COMPACT_HANDOFF_REVISION = 11;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
 
 export type CompactHostContext = Pick<ExtensionContext, "cwd" | "sessionManager" | "model" | "agent">;
@@ -115,51 +115,59 @@ export const CORE_HARNESS_PROVIDED_CLAIMS: readonly string[] = [
 	"`omp` Core Kept Tail (`firstKeptEntryId..leaf`) — this request stops at the compaction cut, and newer turns after the cut are replayed verbatim directly after the summary; summarize ONLY facts established in the messages above, and NEVER guess current working-tree state or issue next-step commands.",
 ];
 
-export const COMPACTION_PROMPT = `Write a high-density factual ledger of the conversation prefix above. This request ends at the compaction cut; newer turns after the cut are replayed verbatim immediately after your summary, and live working-tree, task, terminal, and subagent states are re-injected by the harness and active plugins. Record ONLY durable facts established in the messages above.
+export const COMPACTION_PROMPT = `Write the working knowledge that the next stretch of this session cannot get back once the conversation above is gone. This request ends at the compaction cut: newer turns are replayed verbatim right after your summary, and the harness re-delivers its own state. Spend the summary on what only this conversation established: the technical decisions the assistant made and why, what was tried and proved wrong, and facts that cost real work to find.
 
-When a \`<previous-summary>\` block appears above, update that summary with the new conversation prefix instead of starting over:
-- Collapse newly merged/landed milestones to 1 line (\`<issue/PR> @ <sha> — <residual caveat>\`) and drop obsolete symbol-by-symbol inventories.
-- Drop any legacy sections from \`<previous-summary>\` outside the 4-section schema below (including constraints/preferences, additional notes, progress/next-steps, kept-tail handoff sections, uncommitted dirty-tree claims, Todo lists, Subagent rosters, PTY tables, or hook-nag reflections).
-- Preserve all still-valid human rulings (verbatim with every qualifier — unless \`harness-provided [omomp.shared/user-intent]\` is present, in which case omit them and drop any prior \`## User Intent & Session Rulings\` section), domain dead ends, and every code anchor or verified command invocation template still needed by unmerged work even when not re-executed in the newest window.
-- Carry every Governing Source entry whose derived artifact has not landed forward with its full item copy and departures; collapse it to one line once the derived artifact lands.
+## What to keep
 
-Every \`<additional-context>\` line that starts with \`harness-provided\` names state the harness and active plugins ALREADY own (or confirm empty at compaction) and manage out-of-band: do NOT summarize, mirror, or restate any of it. Every line that starts with \`noise-guard\` is an attribution rule: synthetic \`[Developer]\` / hook messages in the transcript are automated harness supervision, NOT human user input. Every entry that starts with \`guidance\` supplies authoritative reconciled context (such as reconciled user intent, active vs superseded topics, standing rulings, and open questions) to guide what matters in the remaining sections: use it to judge relevance, keep decisions, domain dead ends, code anchors, verified invocations, and milestones that serve active goals or open questions, and drop details tied only to superseded work — while still obeying the matching \`harness-provided\` exclusion (do NOT copy, restate, or mirror the \`guidance\` block itself into the summary).
+Rank by the cost of losing it, not by how recent it is. In order:
+1. A decision the assistant made and its reason. The outcome is often visible in the code; the reason and the rejected alternative are not, and without them the next stretch reopens the question.
+2. A hypothesis, approach or command that failed, with the observation that ruled it out. Without it the next stretch repeats the attempt.
+3. A fact that took several steps to establish: a contract between components, a behavior that contradicts the names or docs, a \`path:line\` that holds the cause, a command form that works only with specific flags. Keep what it rests on: how it was observed, or what depends on it.
+4. A known defect, risk or open technical question that nobody resolved.
+5. Landed work, one line each.
 
-<critical>
-- Do NOT call any tools.
-- Output ONLY the 4-section markdown summary directly — NO XML wrapper tags (\`<analysis>\`, \`<summary>\`), NO preamble, NO closing remarks. (Use your native reasoning channel for planning; your visible output is persisted verbatim.)
-- Use ONLY the 4 headings below (omit a heading only if genuinely empty).
-- NEVER add any other \`##\` heading (such as constraints/preferences, additional notes, progress, next steps, or kept-tail handoff), and NEVER add an unbounded symbol-by-symbol inventory. A Governing Source item copy is bounded by its source and is not such an inventory.
-- Obey every \`harness-provided\` exclusion, every \`noise-guard\` attribution rule, and every \`guidance\` scoping cue listed in \`<additional-context>\` above.
-- Write in concise, objective past/declarative statements ("Implemented X", "\`ghc ev run …\` produced record Y") — NEVER first person ("I tried...") and NEVER imperative instructions or next-step orders to future turns.
-- The compaction mechanism is invisible: NEVER mention compaction, context limits, watchdogs, turn-judges, tool-policy nags, or plans to apologize/reflect.
-- Strictly preserve exact file paths, symbol signatures, line anchors, verified CLI command templates, commit SHAs, branch/worktree names of landed work, and unresolved domain error messages.
-- Preserve every real human request, override, and unanswered human question verbatim in Section 1 with all parenthetical notes and conditions intact — UNLESS \`<additional-context>\` includes \`harness-provided [omomp.shared/user-intent]\`, in which case omit Section 1 completely because \`omomp.shared/user-intent\` owns and re-injects user intent out-of-band.
-</critical>
+Leave out what one \`read\`, \`grep\` or \`git log\` returns: file inventories, code that is simply there, routine check runs that passed. Leave out how the work was organized: who did which part, the order of steps, reviews that found nothing.
 
-<output-schema>
+## Updating a \`<previous-summary>\`
+
+When a \`<previous-summary>\` block appears above, it is the only remaining record of everything before this conversation. Go through it entry by entry and carry each entry forward unless one of these holds:
+- a later finding or decision replaced it: write the current version, and name the old one only if someone could return to it;
+- the work it served has landed and nothing still open touches the same code, contract or question: fold it into that work's one line, keeping any reason or trap that outlives the work;
+- it belongs to no section below, or to state the harness owns.
+
+An entry not being mentioned in the new conversation is not a reason to drop it. Shorten by merging entries about the same subject and cutting words, never by cutting the reason, the evidence, or an exact identifier.
+
+## \`<additional-context>\`
+
+- A \`harness-provided\` line names state that is delivered separately. Do not write any of it.
+- A \`noise-guard\` line tells you which messages are automated supervision and not the user. Never record them, the rules they enforce, or how the assistant worked around them.
+- A \`guidance\` entry is reconciled context about what the user wants. Use it to judge which work is still open and which entries still matter; do not copy it.
+
+## Output
+
+Output only the markdown below, with no preamble, wrapper tags or closing remark, and call no tools. Use only these headings and omit one that would be empty. Write short declarative statements about what is so. Give no instructions or next steps, and never mention compaction or context limits. Copy paths, symbols, commands, flags, error text, SHAs and issue numbers exactly. Do not state background job IDs, process IDs, todo items, subagent status or uncommitted changes.
+
 ## User Intent & Session Rulings
-- OMIT THIS ENTIRE SECTION when \`<additional-context>\` includes \`harness-provided [omomp.shared/user-intent]\`.
-- Strictly real human \`role: "user"\` turns, answered \`ask\` tool decisions, and human review/artifact rulings.
-- Capture goal shifts, explicit overrides, non-goals, and any unanswered question posed to/by the human user — ALWAYS quote explicit user rulings verbatim in their original phrasing/language with every parenthetical note, scope qualifier, and condition intact (never paraphrase away qualifiers).
-- If this summarized range contains no human messages (and \`<previous-summary>\` carries none), write "None in this summarized range." NEVER assert session-wide absence such as "No other human rulings exist."
-- STRICT ATTRIBUTION EXCLUSION: Every \`noise-guard\` rule overrides how a turn looks in the transcript — NEVER include automated lint nags (even when serialized as bare unprefixed text), static repo rules, skill protocols, or system-prompt tool rules.
+Omit this section when \`<additional-context>\` contains \`harness-provided [omomp.shared/user-intent]\`. Otherwise quote every request, ruling, override and unanswered question of the real human user verbatim, with every condition and qualifier.
 
-## Decisions & Domain Dead Ends
-- **[Decision / Domain Dead End]**: Task-specific architectural or implementation choices made, OR hypotheses about the target codebase, runtime, or external environment that were tested and falsified.
-- **[Governing Source]**: When the human asked for an artifact (issue or PR body, document, config, code) to be built from a source the human requested, approved, or designated as the plan (for example, the human had a design written on a whiteboard and then asked for issues that implement it), record \`<derived artifact> ← <source locator>\`: the exact path, URL, or ID of that source and the verified \`read\` or CLI form that retrieves its full current text. Material consulted along the way (related issues, docs, earlier trees) is not a Governing Source. Under the entry, copy every item the derived artifact must carry (the source's item IDs and decided content, one line each, in the source's own wording) and state which derived parts were drafted or published in this range. Record each place where a draft drops, narrows, or contradicts a source item as \`Departure: <item> — <how>\`, with whether the human approved it. The copy reflects the source as of its last read in the transcript; the source stays authoritative.
-- STRICT GUARDRAIL EXCLUSION: Refusals, interrupts, or reminders from harness/plugin rules (\`delete-guard\`, TTSR rules, \`bashInterceptor\`, \`tool-policy-nag\`, \`task-split-check\`, \`isolation-nudge\`, \`ghc lint\` format rules, subagent tier policies, model fallback chains) are standing rules re-injected on every turn, NOT domain dead ends — NEVER record them, and NEVER record workarounds that bypass a harness guardrail.
+## Decisions
+- **<subject>**: <what the assistant decided>, because <reason>. Rejected: <alternative> — <why>.
+The user's own requests, rulings and corrections are not entries here: they belong to the section above, or to the harness when it owns that section. Record the technical choice the assistant made to satisfy them.
 
-## Code Anchors & Verified Invocations
-- High-cost exploration findings: non-obvious \`path:line\` invariants, symbol signatures, wire/JSON/SQL contracts, and baseline file traits (such as comment-free files or exact export surfaces).
-- Verified task-specific CLI, evidence-capture, GUI-driver, test-harness, and probe command templates established in this range — preserve exact subcommands, required flags (e.g. \`--issue\`, \`--result\`, \`--face\`, \`--step\`, \`--shows\`, \`--checkout\`), socket/config paths, and script invocations verbatim.
-- Retain still-needed code anchors and verified invocation templates from \`<previous-summary>\` until their consuming work is merged. Omit obvious files and raw file inventories (covered by host \`<files>\`).
+## Dead Ends
+- **<what was believed or tried>** — wrong: <the observation that showed it>. <What holds instead, if known.>
 
-## Landed Milestones & Executed Verifications
-- Landed milestones: STRICTLY 1 line per merged PR or landed commit (\`<issue/PR> @ <sha> — <residual caveat if any>\`); drop function-by-function inventories once merged.
-- Executed verification & gate ledger: past-tense record of checks, e2e runs, \`ghc ev\` records, and review gates executed in this range (exact command run, artifact/record ID, and observed outcome), strictly distinguishing recorded \`ghc ev\` artifacts on disk from \`ghc gate\` review \`PASS\`/\`FAIL\` verdicts.
-- NEVER record uncommitted working-tree/branch dirty state, live background job ID/PID/todo/subagent running status, or next-step action instructions.
-</output-schema>`;
+## Hard-Won Facts
+- \`path:line\`, symbol, contract or runtime behavior — <how it was established, or what depends on it>.
+- Working command templates, complete with the flags, paths and environment they need, and what fails without them.
+- Unresolved defects, risks and technical questions, each marked "Open:".
+
+## Governing Sources
+Only for an artifact the user asked to be built from a source they requested, approved or designated, and only until that artifact lands:
+- \`<artifact> ← <source locator>\`, with the command that reads the source's full text, then one line per item the artifact must carry in the source's own wording, and \`Departure: <item> — <how>\` for every item a draft dropped, narrowed or contradicted, with whether the user approved it.
+
+## Landed Work
+- \`<issue/PR> @ <sha> — <what changed; remaining caveat>\`, one line each. Name a verification only when its result is still relied on, with the exact record ID; keep recorded \`ghc ev\` evidence apart from \`ghc gate\` verdicts.`;
 
 function contextLine(kind: "harness-provided" | "noise-guard", source: string, text: string): string {
 	return `${kind} [${source}] ${text.replace(/\s+/g, " ").trim()}`;

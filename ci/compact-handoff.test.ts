@@ -10,7 +10,7 @@ import {
 	SessionManager,
 } from "@oh-my-pi/pi-coding-agent";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
-import { COMPACT_REGISTRY_SYMBOL, isCompacting } from "../agent/extensions/_shared/omomp-shared/compact-handoff.ts";
+import { COMPACT_REGISTRY_SYMBOL, COMPACTION_PROMPT, isCompacting } from "../agent/extensions/_shared/omomp-shared/compact-handoff.ts";
 import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
 import { USER_INTENT_SOURCE, USER_INTENT_SYMBOL } from "../agent/extensions/_shared/omomp-shared/user-intent.ts";
 import langNag from "../agent/extensions/lang-nag/index.ts";
@@ -135,13 +135,7 @@ describe("omp-config compact-handoff integration", () => {
 		expect(results.length).toBe(1);
 
 		const result = results[0];
-		expect(result?.prompt).toContain("## User Intent & Session Rulings");
-		expect(result?.prompt).toContain("## Decisions & Domain Dead Ends");
-		expect(result?.prompt).toContain("## Code Anchors & Verified Invocations");
-		expect(result?.prompt).toContain("## Landed Milestones & Executed Verifications");
-		expect(result?.prompt).not.toContain("## Handoff to Kept Tail");
-		expect(result?.prompt).not.toContain("Active uncommitted worktree/branch state");
-		expect(result?.prompt).not.toContain('"Fix X", "Verify Y"');
+		expect(result?.prompt).toBe(COMPACTION_PROMPT);
 		const extraContext = (result?.context ?? []).join("\n");
 		expect(extraContext).toContain("harness-provided [omp-core]");
 		expect(extraContext).toContain("this request stops at the compaction cut");
