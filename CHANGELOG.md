@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the shared copy of `request-head.ts` to oh-my-omp/shared@d7db8bb.
+
 ## [2.3.9] - 2026-12-25
 
 ### Changed
