@@ -5,16 +5,19 @@ module Vdm {
 module omomp_proofKernel {
   import Vdm as Vdm
   type Snapshot = str
-  type IntChecker = str
-  type ExtChecker = str
+  type Definition = str
   type Claim = str
   type Oracle = str
+  type Evidence = str
   type IntThmId = str
   type ExtThmId = str
+  type GoalThmId = str
   type ScopeId = str
   type Prompt = str
   type Answer = str
   type Caps = str
+  type IntChecker = { definition: Definition }
+  type ExtChecker = { definition: Definition }
   type IntPasses = { checker: IntChecker }
   type Meets = { claim: Claim }
   type IntAtom = | IntAtom_IntPasses(IntPasses) | IntAtom_Meets(Meets)
@@ -27,15 +30,21 @@ module omomp_proofKernel {
   type ExtProp = { after: Snapshot, atom: ExtAtom }
   type Goal = { start: Snapshot, internal: Set[IntAtom], external: Set[ExtAtom] }
   type Discharge = { subject: Snapshot, intThm: Vdm::Opt[IntThmId], extThms: Set[ExtThmId] }
+  type GoalThm = { goal: Goal, discharge: Discharge }
+  type CheckFailed = { evidence: Evidence }
+  type CheckPassed = { evidence: Evidence }
+  type Unjudged = { evidence: Evidence }
+  type NotDischarged = { internal: Set[IntAtom], external: Set[ExtAtom] }
   type IntThm = { concl: IntProp, oracles: Set[Oracle] }
-  type Kernel = { trail: Snapshot -> Vdm::Opt[Snapshot], intTheorems: IntThmId -> IntThm, extTheorems: ExtThmId -> ExtProp, goals: ScopeId -> Goal }
-  pure val initial: Kernel = { trail: Map(), intTheorems: Map(), extTheorems: Map(), goals: Map() }
+  type ExtThm = { concl: ExtProp, evidence: Set[Evidence] }
+  type Kernel = { trail: Snapshot -> Vdm::Opt[Snapshot], intTheorems: IntThmId -> IntThm, extTheorems: ExtThmId -> ExtThm, goals: ScopeId -> Goal, goalTheorems: GoalThmId -> GoalThm }
+  pure val initial: Kernel = { trail: Map(), intTheorems: Map(), extTheorems: Map(), goals: Map(), goalTheorems: Map() }
   type Act_Result = | Act_Result_ActFailed | Act_Result_Snapshot(Snapshot)
-  type CheckInt_Result = | CheckInt_Result_CheckFailed | CheckInt_Result_IntThmId(IntThmId)
-  type Judge_Result = | Judge_Result_Unjudged | Judge_Result_IntThmId(IntThmId)
-  type CheckExt_Result = | CheckExt_Result_CheckFailed | CheckExt_Result_ExtThmId(ExtThmId)
-  type RefuteExt_Result = | RefuteExt_Result_CheckPassed | RefuteExt_Result_ExtThmId(ExtThmId)
-  type CloseGoal_Result = | CloseGoal_Result_Closed | CloseGoal_Result_NotDischarged
+  type CheckInt_Result = | CheckInt_Result_CheckFailed(CheckFailed) | CheckInt_Result_IntThmId(IntThmId)
+  type Judge_Result = | Judge_Result_IntThmId(IntThmId) | Judge_Result_Unjudged(Unjudged)
+  type CheckExt_Result = | CheckExt_Result_CheckFailed(CheckFailed) | CheckExt_Result_ExtThmId(ExtThmId)
+  type RefuteExt_Result = | RefuteExt_Result_CheckPassed(CheckPassed) | RefuteExt_Result_ExtThmId(ExtThmId)
+  type CloseGoal_Result = | CloseGoal_Result_GoalThmId(GoalThmId) | CloseGoal_Result_NotDischarged(NotDischarged)
   type Call =
     | capture({ result: Snapshot })
     | act({ p: Prompt, s: Snapshot, result: Act_Result })
@@ -43,6 +52,8 @@ module omomp_proofKernel {
     | intConcl({ t: IntThmId, result: IntProp })
     | intOracles({ t: IntThmId, result: Set[Oracle] })
     | extConcl({ t: ExtThmId, result: ExtProp })
+    | extEvidence({ t: ExtThmId, result: Set[Evidence] })
+    | goalConcl({ t: GoalThmId, result: GoalThm })
     | openGoal({ g: Goal, result: ScopeId })
     | checkInt({ c: IntChecker, s: Snapshot, result: CheckInt_Result })
     | judge({ s: Snapshot, cl: Claim, result: Judge_Result })
