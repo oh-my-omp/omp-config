@@ -13,10 +13,10 @@ import { resolveRoleChain } from "@oh-my-pi/pi-coding-agent/config/model-resolve
 import { MODEL_ROLE_IDS, roleCandidatePool } from "@oh-my-pi/pi-coding-agent/config/model-roles";
 import { kindOf } from "@oh-my-pi/pi-coding-agent/judgment";
 import { journalCompletion } from "@oh-my-pi/pi-coding-agent/session/model-usage-journal";
-import { defineStatefulHarnessHandoff, registerCompactHandoff, sessionOf } from "./compact-handoff.ts";
+import { defineStatefulHarnessHandoff, getSharedCompactCoordinator, registerCompactHandoff, sessionOf } from "./compact-handoff.ts";
 
 export const USER_INTENT_SYMBOL = Symbol.for("omomp.shared.userIntent");
-export const USER_INTENT_REVISION = 1;
+export const USER_INTENT_REVISION = 2;
 export const USER_INTENT_ENTRY = "omomp.shared/user-intent";
 export const USER_INTENT_SOURCE = "omomp.shared/user-intent";
 export const USER_INTENT_ROLE = "user-intent";
@@ -1095,24 +1095,43 @@ export class SharedUserIntentCoordinator {
 		if (this.store.attachedHosts.has(key)) return;
 		this.store.attachedHosts.add(key);
 
+		type CompactUserIntentState =
+			| { readonly kind: "empty" }
+			| { readonly kind: "content"; readonly guidance: string; readonly postCompact: string | null };
+
 		registerCompactHandoff(
 			pi,
-			defineStatefulHarnessHandoff<{ readonly kind: "empty" } | { readonly kind: "content"; readonly rendered: string }>({
+			defineStatefulHarnessHandoff<CompactUserIntentState>({
 				pluginId: USER_INTENT_SOURCE,
 				captureState(compactCtx) {
 					if (compactCtx.extensionCtx?.agent.kind !== "main") return null;
 					const branch = compactCtx.extensionCtx.sessionManager.getBranch();
+					const guidance = renderUserIntentReference(readUserIntentView(branch));
+					if (guidance === null) return { kind: "empty" };
 					const cutoff = compactionCutoffEntryId(branch);
-					const view = readUserIntentView(branch, cutoff !== undefined ? { untilEntryId: cutoff } : undefined);
-					const rendered = renderUserIntentReference(view);
-					return rendered === null ? { kind: "empty" } : { kind: "content", rendered };
+					const postCompact = renderUserIntentReference(
+						readUserIntentView(branch, cutoff !== undefined ? { untilEntryId: cutoff } : undefined),
+					);
+					return { kind: "content", guidance, postCompact };
 				},
 				renderCompactPromptClaim(state) {
 					switch (state.kind) {
 						case "empty":
 							return "User intent & session rulings are owned out-of-band by `omomp.shared/user-intent` (currently empty); omit `## User Intent & Session Rulings`.";
 						case "content":
-							return "User intent & session rulings are owned out-of-band by `omomp.shared/user-intent` and re-injected post-compaction with any un-reconciled pre-cut tail; omit `## User Intent & Session Rulings` from the compaction summary.";
+							return "User intent & session rulings are owned out-of-band by `omomp.shared/user-intent` and re-injected post-compaction with any un-reconciled pre-cut tail; use `guidance [omomp.shared/user-intent]` below to judge relevance and retention across the remaining sections, and omit `## User Intent & Session Rulings` from the compaction summary.";
+						default: {
+							const unreachable: never = state;
+							return unreachable;
+						}
+					}
+				},
+				renderCompactGuidance(state) {
+					switch (state.kind) {
+						case "empty":
+							return null;
+						case "content":
+							return state.guidance;
 						default: {
 							const unreachable: never = state;
 							return unreachable;
@@ -1124,7 +1143,9 @@ export class SharedUserIntentCoordinator {
 						case "empty":
 							return { source: USER_INTENT_SOURCE, delivery: "plugin-managed" };
 						case "content":
-							return { source: USER_INTENT_SOURCE, delivery: "delta-stream", content: state.rendered };
+							return state.postCompact === null
+								? { source: USER_INTENT_SOURCE, delivery: "plugin-managed" }
+								: { source: USER_INTENT_SOURCE, delivery: "delta-stream", content: state.postCompact };
 						default: {
 							const unreachable: never = state;
 							return unreachable;
@@ -1143,7 +1164,10 @@ export class SharedUserIntentCoordinator {
 		pi.on("session_before_compact", async (event, ctx) => {
 			if (ctx.agent.kind !== "main") return undefined;
 			const timeoutMs = this.store.config.compactTimeoutMs ?? DEFAULT_COMPACT_TIMEOUT_MS;
-			await this.scheduleReconcile(pi, ctx, { force: true, timeoutMs, signal: event.signal });
+			const outcome = await this.scheduleReconcile(pi, ctx, { force: true, timeoutMs, signal: event.signal });
+			if (outcome.kind === "committed") {
+				getSharedCompactCoordinator().invalidatePrepared(ctx.sessionManager);
+			}
 			return undefined;
 		});
 

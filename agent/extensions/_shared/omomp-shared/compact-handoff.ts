@@ -15,7 +15,7 @@ import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/ses
 import { createDeltaStream, type DeltaStream, hasEffectiveBlock, SHARED_CARRIER_TYPE } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 9;
+export const COMPACT_HANDOFF_REVISION = 10;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
 
 export type CompactHostContext = Pick<ExtensionContext, "cwd" | "sessionManager" | "model" | "agent">;
@@ -52,6 +52,7 @@ export interface StatefulHarnessHandoff<TState> {
 	readonly inactiveClaim?: string;
 	captureState(ctx: CompactPluginContext): TState | null;
 	renderCompactPromptClaim(state: TState): string;
+	renderCompactGuidance?(state: TState): string | null;
 	renderPostCompactInjection(state: TState): PostCompactInjectionSpec;
 }
 
@@ -90,6 +91,7 @@ export interface FileOpsPruneReport {
 export interface CapturedHandoffRecord {
 	readonly pluginId: string;
 	readonly claim: string;
+	readonly guidance?: string;
 	readonly injection: PostCompactInjectionSpec;
 }
 
@@ -121,14 +123,14 @@ When a \`<previous-summary>\` block appears above, update that summary with the 
 - Preserve all still-valid human rulings (verbatim with every qualifier — unless \`harness-provided [omomp.shared/user-intent]\` is present, in which case omit them and drop any prior \`## User Intent & Session Rulings\` section), domain dead ends, and every code anchor or verified command invocation template still needed by unmerged work even when not re-executed in the newest window.
 - Carry every Governing Source entry whose derived artifact has not landed forward with its full item copy and departures; collapse it to one line once the derived artifact lands.
 
-Every \`<additional-context>\` line that starts with \`harness-provided\` names state the harness and active plugins ALREADY own (or confirm empty at compaction) and manage out-of-band: do NOT summarize, mirror, or restate any of it. Every line that starts with \`noise-guard\` is an attribution rule: synthetic \`[Developer]\` / hook messages in the transcript are automated harness supervision, NOT human user input.
+Every \`<additional-context>\` line that starts with \`harness-provided\` names state the harness and active plugins ALREADY own (or confirm empty at compaction) and manage out-of-band: do NOT summarize, mirror, or restate any of it. Every line that starts with \`noise-guard\` is an attribution rule: synthetic \`[Developer]\` / hook messages in the transcript are automated harness supervision, NOT human user input. Every entry that starts with \`guidance\` supplies authoritative reconciled context (such as reconciled user intent, active vs superseded topics, standing rulings, and open questions) to guide what matters in the remaining sections: use it to judge relevance, keep decisions, domain dead ends, code anchors, verified invocations, and milestones that serve active goals or open questions, and drop details tied only to superseded work — while still obeying the matching \`harness-provided\` exclusion (do NOT copy, restate, or mirror the \`guidance\` block itself into the summary).
 
 <critical>
 - Do NOT call any tools.
 - Output ONLY the 4-section markdown summary directly — NO XML wrapper tags (\`<analysis>\`, \`<summary>\`), NO preamble, NO closing remarks. (Use your native reasoning channel for planning; your visible output is persisted verbatim.)
 - Use ONLY the 4 headings below (omit a heading only if genuinely empty).
 - NEVER add any other \`##\` heading (such as constraints/preferences, additional notes, progress, next steps, or kept-tail handoff), and NEVER add an unbounded symbol-by-symbol inventory. A Governing Source item copy is bounded by its source and is not such an inventory.
-- Obey every \`harness-provided\` exclusion and every \`noise-guard\` attribution rule listed in \`<additional-context>\` above.
+- Obey every \`harness-provided\` exclusion, every \`noise-guard\` attribution rule, and every \`guidance\` scoping cue listed in \`<additional-context>\` above.
 - Write in concise, objective past/declarative statements ("Implemented X", "\`ghc ev run …\` produced record Y") — NEVER first person ("I tried...") and NEVER imperative instructions or next-step orders to future turns.
 - The compaction mechanism is invisible: NEVER mention compaction, context limits, watchdogs, turn-judges, tool-policy nags, or plans to apologize/reflect.
 - Strictly preserve exact file paths, symbol signatures, line anchors, verified CLI command templates, commit SHAs, branch/worktree names of landed work, and unresolved domain error messages.
@@ -161,6 +163,10 @@ Every \`<additional-context>\` line that starts with \`harness-provided\` names 
 
 function contextLine(kind: "harness-provided" | "noise-guard", source: string, text: string): string {
 	return `${kind} [${source}] ${text.replace(/\s+/g, " ").trim()}`;
+}
+
+function guidanceBlock(source: string, text: string): string {
+	return `guidance [${source}]\n${text.trim()}`;
 }
 
 const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
@@ -377,9 +383,11 @@ function eraseContribution<TState>(contribution: CompactContribution<TState>): E
 			evaluate(ctx) {
 				const state = contribution.captureState(ctx);
 				if (state === null) return null;
+				const rawGuidance = contribution.renderCompactGuidance?.(state)?.trim() ?? "";
 				return {
 					pluginId: contribution.pluginId,
 					claim: contribution.renderCompactPromptClaim(state).trim(),
+					...(rawGuidance.length > 0 ? { guidance: rawGuidance } : {}),
 					injection: contribution.renderPostCompactInjection(state),
 				};
 			},
@@ -401,6 +409,7 @@ type BarrierKind = "auto" | "manual";
 
 type PreparedSnapshotState =
 	| { readonly kind: "empty" }
+	| { readonly kind: "invalidated"; readonly fileOpsPruneReport: FileOpsPruneReport }
 	| { readonly kind: "ready"; readonly prepared: PreparedCompactHandoff }
 	| { readonly kind: "served"; readonly prepared: PreparedCompactHandoff };
 
@@ -503,6 +512,7 @@ export class SharedCompactCoordinator {
 		const ps = this.#readPreparedState(st);
 		switch (ps.kind) {
 			case "empty":
+			case "invalidated":
 				return undefined;
 			case "ready":
 			case "served":
@@ -510,6 +520,26 @@ export class SharedCompactCoordinator {
 			default: {
 				const _exhaustive: never = ps;
 				return _exhaustive;
+			}
+		}
+	}
+
+	invalidatePrepared(sessionManager: object): void {
+		const st = this.store.sessionStates.get(sessionManager);
+		if (!st) return;
+		const ps = this.#readPreparedState(st);
+		switch (ps.kind) {
+			case "ready":
+			case "served":
+				st.preparedState = { kind: "invalidated", fileOpsPruneReport: ps.prepared.fileOpsPruneReport };
+				st.prepared = undefined;
+				return;
+			case "empty":
+			case "invalidated":
+				return;
+			default: {
+				const _exhaustive: never = ps;
+				void _exhaustive;
 			}
 		}
 	}
@@ -657,7 +687,22 @@ export class SharedCompactCoordinator {
 			fileOpsPruneReport = prunePreparationFileOpsInPlace(event.preparation.fileOps, prefixMessages, ctx.cwd);
 			st.fileOpsPruneCount += 1;
 		} else {
-			fileOpsPruneReport = prev.kind === "empty" ? EMPTY_PRUNE_REPORT : prev.prepared.fileOpsPruneReport;
+			switch (prev.kind) {
+				case "empty":
+					fileOpsPruneReport = EMPTY_PRUNE_REPORT;
+					break;
+				case "invalidated":
+					fileOpsPruneReport = prev.fileOpsPruneReport;
+					break;
+				case "ready":
+				case "served":
+					fileOpsPruneReport = prev.prepared.fileOpsPruneReport;
+					break;
+				default: {
+					const _exhaustive: never = prev;
+					return _exhaustive;
+				}
+			}
 		}
 
 		const prepared = this.prepareSnapshot(
@@ -683,8 +728,10 @@ export class SharedCompactCoordinator {
 			case "ready":
 				st.preparedState = { kind: "served", prepared: ps.prepared };
 				return ps.prepared.compactingResult;
+			case "invalidated":
 			case "empty":
 			case "served": {
+				const pruneReport = ps.kind === "invalidated" ? ps.fileOpsPruneReport : EMPTY_PRUNE_REPORT;
 				const prepared = this.prepareSnapshot(
 					{
 						cwd: ctx.cwd,
@@ -693,7 +740,7 @@ export class SharedCompactCoordinator {
 						extensionCtx: ctx,
 						runtimeFlags: this.store.runtimeFlagsBySession.get(ctx.sessionManager),
 					},
-					EMPTY_PRUNE_REPORT,
+					pruneReport,
 				);
 				st.prepared = prepared;
 				st.preparedState = { kind: "served", prepared };
@@ -826,11 +873,15 @@ export class SharedCompactCoordinator {
 			}
 		}
 
+		const guidanceItems = activeHandoffs.flatMap((handoff) =>
+			handoff.guidance !== undefined && handoff.guidance.trim().length > 0 ? [guidanceBlock(handoff.pluginId, handoff.guidance)] : [],
+		);
 		const context = [
 			...CORE_HARNESS_PROVIDED_CLAIMS.map((claim) => contextLine("harness-provided", "omp-core", claim)),
 			...activeHandoffs.map((handoff) => contextLine("harness-provided", handoff.pluginId, handoff.claim)),
 			...inactiveClaims.map((item) => contextLine("harness-provided", item.pluginId, item.claim)),
 			...noiseGuards.map((guard) => contextLine("noise-guard", guard.pluginId, guard.directive)),
+			...guidanceItems,
 		];
 
 		return {
