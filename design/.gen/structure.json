@@ -920,12 +920,12 @@
     {
       "source": "antigravity",
       "target": "omomp",
-      "title": "推送会话更新并回调桥接工具"
+      "title": "推送会话更新并回调工具"
     },
     {
       "source": "antigravity",
       "target": "omomp.modelAccess",
-      "title": "推送会话更新并回调桥接工具"
+      "title": "推送会话更新并回调工具"
     },
     {
       "source": "antigravity",
@@ -950,12 +950,12 @@
     {
       "source": "omomp",
       "target": "github",
-      "title": "拉取配置发布与会话查询引擎"
+      "title": "拉取配置与程序发布"
     },
     {
       "source": "omomp",
       "target": "llm",
-      "title": "拉取模型池的模型列表"
+      "title": "拉取可用模型列表"
     },
     {
       "source": "omomp",
@@ -2920,7 +2920,7 @@
     {
       "source": "tern",
       "target": "omomp",
-      "title": "运行配套插件与窗格里的终端运行器"
+      "title": "运行配套插件与窗格里的终端命令"
     },
     {
       "source": "tern.cli",

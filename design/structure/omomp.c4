@@ -376,7 +376,7 @@ model {
 
   github = system 'GitHub' {
     #external
-    description '托管配置发布与会话查询引擎的发布二进制'
+    description '托管 omomp 的配置与程序发布'
   }
 
   tern = system 'Tern' {
@@ -434,13 +434,13 @@ model {
   omp -> omomp '载入插件，派发宿主事件并调用插件工具'
   omomp -> omp '注册工具与钩子，驱动会话、子代理、模型与插件安装'
   omp -> llm '流式请求模型回复'
-  omomp -> llm '拉取模型池的模型列表'
-  omomp -> github '拉取配置发布与会话查询引擎'
+  omomp -> llm '拉取可用模型列表'
+  omomp -> github '拉取配置与程序发布'
   omomp -> tern '安装配套插件并操作窗格'
-  tern -> omomp '运行配套插件与窗格里的终端运行器'
+  tern -> omomp '运行配套插件与窗格里的终端命令'
   omomp -> checkout '读写工作区，运行命令、检查与 git'
   omomp -> antigravity '开 agy 会话并写入其配置'
-  antigravity -> omomp '推送会话更新并回调桥接工具'
+  antigravity -> omomp '推送会话更新并回调工具'
   omomp -> remoteDocker '同步工作树并运行构建容器'
   omomp -> openbao '读取远端构建凭据'
   omomp -> afkSolver '提交离席提问'
@@ -480,7 +480,7 @@ model {
   omomp.modelAccess -> llm '拉取各池的模型列表'
   omomp.modelAccess -> omomp.agyState '读写会话映射与模型缓存'
   omomp.modelAccess -> antigravity '开 agy 会话并写入其配置'
-  antigravity -> omomp.modelAccess '推送会话更新并回调桥接工具'
+  antigravity -> omomp.modelAccess '推送会话更新并回调工具'
 
   omp.main -> omomp.ompConfig '派发会话事件并执行宿主管理工具'
   omomp.ompConfig -> omp.main '改写提示并拦截工具调用'
