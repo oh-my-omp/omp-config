@@ -209,6 +209,7 @@ export async function installOmp(
 	const autoupdate = (await must(["docker", "exec", container, "bun", "/sandbox/autoupdate-off.ts"])).trim();
 	const linked: string[] = [];
 	for (const pluginDir of plugins) linked.push(await linkPlugin(container, pluginDir));
+	await must(["docker", "exec", container, "install", "-D", "-m", "755", "/sandbox/omp.sh", "/sandbox/bin/omp"]);
 	return { version: (await must(["docker", "exec", container, "omp", "--version"])).trim(), autoupdate, linked };
 }
 
