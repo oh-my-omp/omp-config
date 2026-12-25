@@ -44,6 +44,8 @@ bun sandbox/sandbox.ts prune                                                    
 
 之后容器安装最新的 `@oh-my-pi/pi-coding-agent`，运行 `/repo` 里的 updater（`omp-config-update.ts apply --source /repo`，它会 link `omp-config` 插件并把复制来的 omomp 值迁移进插件设置），把启动自动更新写进这些设置关掉（`sandbox/autoupdate-off.ts` 通过 `omp plugin config set` 把 `omp-config-autoupdate.enabled` 设为 `false` 并打印读回的值），并安装与链接所有 `--plugin` 目录。容器 agent 目录中的扩展、子代理、提示模板与 light 模式文件因此来自工作树，而不是宿主机上次应用的版本，并且在沙箱里每次启动 omp 后都保持如此：否则复制进来的宿主机开关会在首次启动时用 GitHub `release` 覆盖它们。宿主机自己的设置不受影响。
 
+容器里每次启动 `omp` 都先升级。构建的最后一步把 `sandbox/omp.sh` 装成 `/sandbox/bin/omp`，它是容器 `PATH` 上的第一个 `omp`：先运行 `omp update`，再用升级后的 omp 替换自身。因此无论沙箱保持了多久，交互的 `docker exec` 会话、`omp-light` 以及 `matrix` 与 `run` 的会话都从最新发布版启动。升级失败时，脚本打印更新命令的输出并退出 1，不启动 omp；经驱动运行时该场景记为 `harness-error`。运行中的会话保持它启动时的版本，会话内部再启动的 `omp` 不重复升级。
+
 ### 凭据
 
 凭据副本原样使用：`apiKey` 与 `models.yml` 的其余字段和宿主机相同。仅对容器内的副本做以下调整以保证流量全部经过记录代理：`models.yml` 中各 provider 与模型级的 `baseUrl` 指向下面的记录代理；没有记录代理目标的 provider 的 `auth_credentials` 行从容器内的 `agent.db` 删除（删除之后构建会检查剩下的每一行的 provider 都有目标，否则失败）；updater 完成对 `config.yml` 的合并之后，`recorder.ts prune-config` 裁剪容器内的 `config.yml`，从 `modelRoles`、`task.agentModelOverrides` 与 `retry.fallbackChains` 中剔除未覆盖的 provider 与失效的 `@<role>` 引用（保留已覆盖的 provider、仍存在的 `@<role>` 引用与无 provider 前缀的选择器），并删除容器内不存在的 `exec.initFile`。因此沙箱里没有 `baseUrl` 的 provider 没有凭据，它的模型记为未测。某个模型在沙箱里调用不成功时记为未测，沙箱不排查原因。若某个服务商会轮换 refresh token，沙箱内的会话刷新它之后，宿主机那份可能失效；沙箱不防范这一点。
