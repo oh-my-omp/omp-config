@@ -51,7 +51,7 @@
 | 环境变量 `OMOMP_MODE` | 未设置（视为 `full`） | `light`；[`append-system-model`](prompts-and-context.zh-CN.md#append-system-model) 片段用 `mode` / `exclude.mode` 按它选择，因此仓库自带的决策支持片段（`mode: full`）不注入 |
 | `task.eager` | `preferred` | `default` |
 | `bashInterceptor.enabled` | `true`（`config.yml` 的规则把 `cat`/`grep`/`find`/`sed -i`/`echo >` 等转向专用工具） | `false`：`bash` 直接执行这些命令，不拦截 |
-| `disabledExtensions` | 无 | 禁用以下扩展：插件 `omp-subagent-ng` 的入口 `fork-task`、`isolation-nudge`、`task-completion-judge`、`task-split-check` 与 `user-prompt-inject`，以及本地的 `tool-policy-nag`、`turn-judge` 与 `watchdog-agent` |
+| `disabledExtensions` | 无 | 禁用以下扩展：插件 `omp-subagent-ng` 的入口 `fork-task`、`isolation-nudge`、`task-completion-judge`、`task-split-check` 与 `user-prompt-inject`，以及本地的 `tool-policy-nag`、`turn-judge`、`user-intent` 与 `watchdog-agent` |
 | `config.yml` 的 `extensions` 路径列表 | 加载 `extensions-last/system-prompt-replace` | `config-light.yml` 用自己的列表覆盖 `extensions`，同样最后加载 `extensions-last/system-prompt-replace`（其 `REPLACE-SYSTEM-*.yml` 规则用 `mode` / `exclude.mode` 区分模式，仓库自带规则写 `mode: full`）；`omp-light.ts` 读取本机 `config.yml`，把不含 `/extensions-last/` 的本机条目（如 `~/.claude`）通过 `-e` 传回 |
 | 其余本地扩展 | 启用 | 保留：`append-system-model`、`ast-top-level`、`child-memory-warning`、`delete-guard`、`harness-restart`、`lang-nag`、`model-compaction`、`omomp-changelog`、`omomp-lang`、`omp-config-autoupdate`、`repo-rules`、`tool-topics`、`wait-guard`、`wt-tool`（轻量模式下 OMP 自有工具的说明同样有表层文本与 `Topics` 索引；插件工具保留自身说明） |
 | 已安装插件 | 全部加载 | 全部加载，除上面 `disabledExtensions` 列出的 `omp-subagent-ng` 扩展入口外；其 `flow`、`swarm` 与 `subagent-usage` 入口保持加载 |

@@ -20,6 +20,8 @@ modelTags:
     name: Tool policy intent judge
   turn-judge:
     name: Turn judge
+  user-intent:
+    name: User intent reconciler
   watchdog-agent:
     name: Watchdog option judge
 composer:

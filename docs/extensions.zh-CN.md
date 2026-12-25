@@ -26,6 +26,7 @@
 | 16 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
 | 17 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
 | 18 | `wait-guard` | [wait-guard](#wait-guard) | 主 + 子 | 是 | `wait-guard.enabled`、`wait-guard.maxSeconds`、`wait-guard.instruction` | 在本机或项目中定制连续 `wait` 最长时间与超时后的强制排查指令 |
+| 19 | `user-intent` | [user-intent](#user-intent) | 主会话 | 否 | `@user-intent` 角色（`modelTags.user-intent` 与本机 `modelRoles.user-intent`） | 在 `/model` 或本机 `modelRoles` 中为干净上下文用户意图 reconcile 绑定模型 |
 
 ---
 
@@ -257,3 +258,13 @@ OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的
 - **命令**：`/omomp-changelog` 把每个成员 changelog 里最近三个发布日合并成一条 Markdown 消息输出，`last` 一天，`last N` N 天，`full` 全部；其他参数只输出用法行。它读取每个成员当前的 changelog，不读也不写标记。
 - **语言**：启动条目与命令的文字在绘制时跟随 [omomp-lang](#omomp-lang)；changelog 条目原样显示。
 - **失败**：不向 OMP 抛异常；启动失败只记 warning、不显示。
+
+### user-intent
+
+源码：`agent/extensions/user-intent/`。
+
+在主会话幂等挂载共享的 `omomp-shared/user-intent.ts` 协调器，使用干净上下文增量整理真实人类用户消息与 `ask` 回答，并将结果持久化为主分支上的 `omomp.shared/user-intent` 条目。
+
+- 通过 `@user-intent` 角色解析模型（在 `agent/config.yml` 的 `modelTags` 中声明，在本机 `modelRoles.user-intent` 中绑定；未绑定时回退至 `default`）。
+- 向 `_shared/omomp-shared/compact-handoff.ts` 注册交接，使主会话压缩不再重复总结 `## User Intent & Session Rulings`，并在压缩后仅补注快照与未被 kept tail 覆盖的尾部。
+- 在 `agent/config-light.yml` 中以 `extension-module:user-intent` 关闭。

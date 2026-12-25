@@ -7,6 +7,7 @@ disabledExtensions:
   - extension-module:task-split-check
   - extension-module:tool-policy-nag
   - extension-module:turn-judge
+  - extension-module:user-intent
   - extension-module:user-prompt-inject
   - extension-module:watchdog-agent
 task:
