@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The prompt and tool list sent before are now kept even when another plugin changes the session's tools right before a request, so a `fork_task` child next to omp-todo-ng reuses its parent's cache again
+
 ## [2.3.9] - 2026-12-25
 
 ### Changed
