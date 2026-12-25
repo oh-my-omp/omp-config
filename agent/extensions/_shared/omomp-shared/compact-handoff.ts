@@ -15,7 +15,7 @@ import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/ses
 import { createDeltaStream, type DeltaStream, hasEffectiveBlock, SHARED_CARRIER_TYPE } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 8;
+export const COMPACT_HANDOFF_REVISION = 9;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
 
 export type CompactHostContext = Pick<ExtensionContext, "cwd" | "sessionManager" | "model" | "agent">;
@@ -118,7 +118,7 @@ export const COMPACTION_PROMPT = `Write a high-density factual ledger of the con
 When a \`<previous-summary>\` block appears above, update that summary with the new conversation prefix instead of starting over:
 - Collapse newly merged/landed milestones to 1 line (\`<issue/PR> @ <sha> — <residual caveat>\`) and drop obsolete symbol-by-symbol inventories.
 - Drop any legacy sections from \`<previous-summary>\` outside the 4-section schema below (including constraints/preferences, additional notes, progress/next-steps, kept-tail handoff sections, uncommitted dirty-tree claims, Todo lists, Subagent rosters, PTY tables, or hook-nag reflections).
-- Preserve all still-valid human rulings (verbatim with every qualifier), domain dead ends, and every code anchor or verified command invocation template still needed by unmerged work even when not re-executed in the newest window.
+- Preserve all still-valid human rulings (verbatim with every qualifier — unless \`harness-provided [omomp.shared/user-intent]\` is present, in which case omit them and drop any prior \`## User Intent & Session Rulings\` section), domain dead ends, and every code anchor or verified command invocation template still needed by unmerged work even when not re-executed in the newest window.
 - Carry every Governing Source entry whose derived artifact has not landed forward with its full item copy and departures; collapse it to one line once the derived artifact lands.
 
 Every \`<additional-context>\` line that starts with \`harness-provided\` names state the harness and active plugins ALREADY own (or confirm empty at compaction) and manage out-of-band: do NOT summarize, mirror, or restate any of it. Every line that starts with \`noise-guard\` is an attribution rule: synthetic \`[Developer]\` / hook messages in the transcript are automated harness supervision, NOT human user input.
@@ -132,11 +132,12 @@ Every \`<additional-context>\` line that starts with \`harness-provided\` names 
 - Write in concise, objective past/declarative statements ("Implemented X", "\`ghc ev run …\` produced record Y") — NEVER first person ("I tried...") and NEVER imperative instructions or next-step orders to future turns.
 - The compaction mechanism is invisible: NEVER mention compaction, context limits, watchdogs, turn-judges, tool-policy nags, or plans to apologize/reflect.
 - Strictly preserve exact file paths, symbol signatures, line anchors, verified CLI command templates, commit SHAs, branch/worktree names of landed work, and unresolved domain error messages.
-- Preserve every real human request, override, and unanswered human question verbatim in Section 1 with all parenthetical notes and conditions intact.
+- Preserve every real human request, override, and unanswered human question verbatim in Section 1 with all parenthetical notes and conditions intact — UNLESS \`<additional-context>\` includes \`harness-provided [omomp.shared/user-intent]\`, in which case omit Section 1 completely because \`omomp.shared/user-intent\` owns and re-injects user intent out-of-band.
 </critical>
 
 <output-schema>
 ## User Intent & Session Rulings
+- OMIT THIS ENTIRE SECTION when \`<additional-context>\` includes \`harness-provided [omomp.shared/user-intent]\`.
 - Strictly real human \`role: "user"\` turns, answered \`ask\` tool decisions, and human review/artifact rulings.
 - Capture goal shifts, explicit overrides, non-goals, and any unanswered question posed to/by the human user — ALWAYS quote explicit user rulings verbatim in their original phrasing/language with every parenthetical note, scope qualifier, and condition intact (never paraphrase away qualifiers).
 - If this summarized range contains no human messages (and \`<previous-summary>\` carries none), write "None in this summarized range." NEVER assert session-wide absence such as "No other human rulings exist."

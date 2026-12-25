@@ -26,6 +26,7 @@ Configuration files expose choices users can adapt to their own work. Shipped ru
 | 16 | `ast-top-level` | [ast-top-level](#ast-top-level) | Process-wide + Main + Sub | Yes | No extension config file | OMP owns the syntax-tool settings; this extension keeps enabled tools directly visible, and disabling it requires a restart |
 | 17 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | Main TUI | Yes | `startup.changelogMode`, `startup.quiet` (OMP settings); marker file | Choose `summary`, `expanded` or `hidden` startup notes; read history with `/omomp-changelog [full\|last [N]]` |
 | 18 | `wait-guard` | [wait-guard](#wait-guard) | Main + Sub | Yes | `wait-guard.enabled`, `wait-guard.maxSeconds`, `wait-guard.instruction` | Cap continuous `wait` time and customize the mandatory fault-inspection directive at machine or project scope |
+| 19 | `user-intent` | [user-intent](#user-intent) | Main | No | `@user-intent` role (`modelTags.user-intent` + machine-local `modelRoles.user-intent`) | Bind `@user-intent` in `/model` or machine-local `modelRoles` to choose the model for clean-context user-intent reconciliation |
 
 ---
 
@@ -257,3 +258,13 @@ Shows one merged What's New for the omomp components installed on this machine a
 - **Command**: `/omomp-changelog` prints the latest three release days of every member's changelog as one Markdown message, `last` one day, `last N` N days, `full` all of them; other arguments print only the usage line. It reads every member's current changelog and neither reads nor writes the marker.
 - **Language**: startup-entry and command text follow [omomp-lang](#omomp-lang) when drawn; changelog entries are shown as written.
 - **Failure**: nothing is thrown into OMP; a failed start logs a warning and shows nothing.
+
+### user-intent
+
+Source: `agent/extensions/user-intent/`.
+
+Attaches the shared `omomp-shared/user-intent.ts` coordinator on the main session so human prompts and answered `ask` forms are reconciled incrementally in a clean context and persisted as `omomp.shared/user-intent` branch entries.
+
+- Resolves its model through the `@user-intent` role (listed in `agent/config.yml` `modelTags`, bound in machine-local `modelRoles.user-intent`; falls back to `default` when unbound).
+- Registers with `_shared/omomp-shared/compact-handoff.ts` so main-session compaction omits duplicating `## User Intent & Session Rulings` and injects the reconciled snapshot plus any un-reconciled pre-cut tail post-compaction.
+- Disabled in `agent/config-light.yml` (`extension-module:user-intent`).

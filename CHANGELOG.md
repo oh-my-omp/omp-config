@@ -4,11 +4,13 @@
 
 ### Added
 
+- Added `modelTags.user-intent` and the `agent/extensions/user-intent/` extension to attach the shared main-session user-intent reconciler (disabled in `config-light.yml`)
 - Added omp-gateway fallback to high and low sandbox model pools when a gateway token is present
 - Added copying of extension package directories into the sandbox container with bun install
 
 ### Changed
 
+- Updated the shared copies of `compact-handoff.ts` and `user-intent.ts` to match `oh-my-omp/shared`
 - Changed the tool-policy-nag pty lane to activate when kill_session is active instead of write_stdin
 - Changed delete-guard trash on Windows to refuse, rather than permanently delete, when the session has no desktop such as over ssh or as a service
 - Changed the sandbox high pool minScore so scores above 20 are admitted

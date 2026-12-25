@@ -11,10 +11,12 @@ import type {
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { COMPACT_REGISTRY_SYMBOL, isCompacting } from "../agent/extensions/_shared/omomp-shared/compact-handoff.ts";
 import { stubExtensionApi, stubExtensionContext } from "../agent/extensions/_shared/omomp-shared/host-stub.ts";
+import { USER_INTENT_SOURCE, USER_INTENT_SYMBOL } from "../agent/extensions/_shared/omomp-shared/user-intent.ts";
 import langNag from "../agent/extensions/lang-nag/index.ts";
 import repoRules from "../agent/extensions/repo-rules/index.ts";
 import toolPolicyNag from "../agent/extensions/tool-policy-nag/index.ts";
 import turnJudge from "../agent/extensions/turn-judge/index.ts";
+import userIntent from "../agent/extensions/user-intent/index.ts";
 import waitGuard from "../agent/extensions/wait-guard/index.ts";
 import { registerWatchdog } from "../agent/extensions/watchdog-agent/runtime.ts";
 import { loggerOf, sessionManagerOf, uiContext } from "./host-fixtures.ts";
@@ -75,6 +77,7 @@ function createMockCtx(cwd: string): ExtensionContext {
 
 function resetRegistry(): void {
 	Reflect.deleteProperty(globalThis, COMPACT_REGISTRY_SYMBOL);
+	Reflect.deleteProperty(globalThis, USER_INTENT_SYMBOL);
 }
 
 describe("omp-config compact-handoff integration", () => {
@@ -165,5 +168,20 @@ describe("omp-config compact-handoff integration", () => {
 		};
 		await host.emit("session_compact", compactEvent, ctx);
 		expect(isCompacting(ctx.sessionManager)).toBe(false);
+	});
+
+	test("user-intent extension attaches on main and registers harness-provided claim in compact-handoff", async () => {
+		const host = createMockHost();
+		repoRules(host.pi);
+		userIntent(host.pi);
+		expect(host.handlers.get("session.compacting")?.length).toBe(1);
+		const ctx = createMockCtx("/repo");
+		const results = await host.emit<SessionCompactingResult>(
+			"session.compacting",
+			{ type: "session.compacting", sessionId: "sess-ui", messages: [] },
+			ctx,
+		);
+		expect(results.length).toBe(1);
+		expect((results[0]?.context ?? []).join("\n")).toContain(`harness-provided [${USER_INTENT_SOURCE}]`);
 	});
 });
