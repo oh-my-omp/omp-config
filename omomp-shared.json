@@ -12,6 +12,7 @@
 		"omp-trace.ts",
 		"request-head.ts",
 		"tool-entry.ts",
-		"ui-e2e.ts"
+		"ui-e2e.ts",
+		"user-intent.ts"
 	]
 }
