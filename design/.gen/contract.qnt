@@ -31,24 +31,27 @@ module omomp_orchestration_proofKernel {
   type Goal = { start: Snapshot, internal: Set[IntAtom], external: Set[ExtAtom] }
   type Discharge = { subject: Snapshot, intThm: Vdm::Opt[IntThmId], extThms: Set[ExtThmId] }
   type GoalThm = { goal: Goal, discharge: Discharge }
+  type Advanced = { snapshot: Snapshot, reply: Answer }
+  type Fault = { evidence: Evidence }
   type CheckFailed = { evidence: Evidence }
   type CheckPassed = { evidence: Evidence }
   type Unjudged = { evidence: Evidence }
   type NotDischarged = { internal: Set[IntAtom], external: Set[ExtAtom] }
   type IntThm = { concl: IntProp, oracles: Set[Oracle] }
   type ExtThm = { concl: ExtProp, evidence: Set[Evidence] }
-  type Kernel = { trail: Snapshot -> Vdm::Opt[Snapshot], intTheorems: IntThmId -> IntThm, extTheorems: ExtThmId -> ExtThm, goals: ScopeId -> Goal, goalTheorems: GoalThmId -> GoalThm }
-  pure val initial: Kernel = { trail: Map(), intTheorems: Map(), extTheorems: Map(), goals: Map(), goalTheorems: Map() }
-  type Act_Result = | Act_Result_ActFailed | Act_Result_Snapshot(Snapshot)
-  type CheckInt_Result = | CheckInt_Result_CheckFailed(CheckFailed) | CheckInt_Result_IntThmId(IntThmId)
-  type Judge_Result = | Judge_Result_IntThmId(IntThmId) | Judge_Result_Unjudged(Unjudged)
-  type CheckExt_Result = | CheckExt_Result_CheckFailed(CheckFailed) | CheckExt_Result_ExtThmId(ExtThmId)
-  type RefuteExt_Result = | RefuteExt_Result_CheckPassed(CheckPassed) | RefuteExt_Result_ExtThmId(ExtThmId)
+  type Kernel = { trail: Snapshot -> Vdm::Opt[Snapshot], latest: Vdm::Opt[Snapshot], intTheorems: IntThmId -> IntThm, extTheorems: ExtThmId -> ExtThm, goals: ScopeId -> Goal, goalTheorems: GoalThmId -> GoalThm }
+  pure val initial: Kernel = { trail: Map(), latest: Vdm::Nil, intTheorems: Map(), extTheorems: Map(), goals: Map(), goalTheorems: Map() }
+  type Act_Result = | Act_Result_Advanced(Advanced) | Act_Result_Fault(Fault)
+  type Eval_Result = | Eval_Result_Answer(Answer) | Eval_Result_Fault(Fault)
+  type CheckInt_Result = | CheckInt_Result_CheckFailed(CheckFailed) | CheckInt_Result_Fault(Fault) | CheckInt_Result_IntThmId(IntThmId)
+  type Judge_Result = | Judge_Result_Fault(Fault) | Judge_Result_IntThmId(IntThmId) | Judge_Result_Unjudged(Unjudged)
+  type CheckExt_Result = | CheckExt_Result_CheckFailed(CheckFailed) | CheckExt_Result_ExtThmId(ExtThmId) | CheckExt_Result_Fault(Fault)
+  type RefuteExt_Result = | RefuteExt_Result_CheckPassed(CheckPassed) | RefuteExt_Result_ExtThmId(ExtThmId) | RefuteExt_Result_Fault(Fault)
   type CloseGoal_Result = | CloseGoal_Result_GoalThmId(GoalThmId) | CloseGoal_Result_NotDischarged(NotDischarged)
   type Call =
     | capture({ result: Snapshot })
     | act({ p: Prompt, s: Snapshot, result: Act_Result })
-    | eval({ p: Prompt, caps: Caps, result: Answer })
+    | eval({ p: Prompt, caps: Caps, result: Eval_Result })
     | intConcl({ t: IntThmId, result: IntProp })
     | intOracles({ t: IntThmId, result: Set[Oracle] })
     | extConcl({ t: ExtThmId, result: ExtProp })
