@@ -85,6 +85,7 @@
         "omomp.sessionsEngine",
         "omomp.subagentMore",
         "omomp.terminalLogs",
+        "omomp.terminalRunner",
         "omomp.terminalTern",
         "omomp.thinkingTranslator",
         "omomp.todo",
@@ -446,6 +447,16 @@
     {
       "fqn": "omomp.terminalLogs",
       "kind": "store",
+      "parent": "omomp",
+      "children": [],
+      "tags": [],
+      "group": "终端与远端",
+      "business": false,
+      "contract": null
+    },
+    {
+      "fqn": "omomp.terminalRunner",
+      "kind": "container",
       "parent": "omomp",
       "children": [],
       "tags": [],
@@ -909,6 +920,11 @@
     },
     {
       "source": "omomp.actualTerminal",
+      "target": "omomp.terminalRunner",
+      "title": "下发命令与输入"
+    },
+    {
+      "source": "omomp.actualTerminal",
       "target": "omp.main",
       "title": "接管命令工具并登记终端作业"
     },
@@ -960,7 +976,7 @@
     {
       "source": "omomp.actualTerminal",
       "target": "tern.cli",
-      "title": "安装终端的 Tern 插件并打开终端窗格"
+      "title": "安装终端的 Tern 插件并开关终端窗格"
     },
     {
       "source": "omomp.actualTerminal",
@@ -1071,6 +1087,11 @@
       "source": "omomp.ask",
       "target": "tern.pluginDir",
       "title": "核对已有链接"
+    },
+    {
+      "source": "omomp.askTern",
+      "target": "tern.daemon",
+      "title": "登记演示面板类型"
     },
     {
       "source": "omomp.askTern",
@@ -1773,9 +1794,19 @@
       "title": "扫描本机会话记录"
     },
     {
+      "source": "omomp.terminalRunner",
+      "target": "checkout",
+      "title": "在工作区起 PTY 运行命令"
+    },
+    {
+      "source": "omomp.terminalRunner",
+      "target": "omomp.actualTerminal",
+      "title": "传回输出与结束状态"
+    },
+    {
       "source": "omomp.terminalTern",
       "target": "tern.window",
-      "title": "向 omp 窗格发送命令"
+      "title": "向 omp 窗格提交打开控制台的输入"
     },
     {
       "source": "omomp.thinkingTranslator",
@@ -2565,7 +2596,7 @@
     {
       "source": "tern",
       "target": "omomp",
-      "title": "载入配套插件并派发窗格事件"
+      "title": "运行配套插件与窗格里的终端运行器"
     },
     {
       "source": "tern.cli",
@@ -2580,7 +2611,12 @@
     {
       "source": "tern.daemon",
       "target": "omomp.askTern",
-      "title": "载入并绘制演示面板"
+      "title": "载入演示面板并读取其内容"
+    },
+    {
+      "source": "tern.daemon",
+      "target": "omomp.terminalRunner",
+      "title": "在窗格里启动它并转交按键"
     },
     {
       "source": "tern.daemon",
@@ -2590,7 +2626,7 @@
     {
       "source": "tern.window",
       "target": "omomp.askTern",
-      "title": "派发窗格事件并套用表单样式"
+      "title": "派发代理状态事件并套用表单样式"
     },
     {
       "source": "tern.window",
@@ -2701,6 +2737,7 @@
         "omomp.sessionsEngine",
         "omomp.subagentMore",
         "omomp.terminalLogs",
+        "omomp.terminalRunner",
         "omomp.terminalTern",
         "omomp.thinkingTranslator",
         "omomp.todo",
@@ -2823,6 +2860,7 @@
         "omomp.actualTerminal",
         "omomp.ask",
         "omomp.askTern",
+        "omomp.terminalRunner",
         "omomp.terminalTern",
         "omomp.todo",
         "omomp.todoTern",

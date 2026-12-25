@@ -279,8 +279,16 @@ model {
       }
     }
 
+    terminalRunner = container '终端运行器' {
+      technology 'Bun 进程，在 Tern 窗格内运行'
+      description '终端改在 Tern 窗格里运行时，在窗格内执行命令，并与终端插件互传输入、输出与结束状态'
+      metadata {
+        group '终端与远端'
+      }
+    }
+
     todoTern = container '待办的 Tern 插件' {
-      technology 'Tern 插件，在 Tern 进程内运行'
+      technology 'Tern 样式，由 Tern 窗口装载'
       description '为 Tern 里 omp 视图的待办面板提供样式'
       metadata {
         group '会话交互'
@@ -288,7 +296,7 @@ model {
     }
 
     askTern = container '提问的 Tern 插件' {
-      technology 'Tern 插件，在 Tern 进程内运行'
+      technology 'Tern 插件，在窗口与守护进程内'
       description '在 Tern 里的提问表单旁播放演示文件，并调整表单样式'
       metadata {
         group '会话交互'
@@ -296,7 +304,7 @@ model {
     }
 
     terminalTern = container '终端的 Tern 插件' {
-      technology 'Tern 插件，在 Tern 进程内运行'
+      technology 'Tern 插件，在 Tern 窗口内运行'
       description '在 Tern 的命令面板里提供打开 omp 终端控制台的命令'
       metadata {
         group '终端与远端'
@@ -445,7 +453,7 @@ model {
 
     daemon = container 'Tern 会话守护进程' {
       technology '每用户单例的 tern 进程'
-      description '运行全部窗格与插件面板，窗口关闭后窗格仍在'
+      description '载入插件的面板部分并运行窗格，窗口关闭后窗格仍在'
     }
 
     window = container 'Tern 窗口' {
@@ -492,7 +500,7 @@ model {
   omomp -> llm '拉取模型池的模型列表'
   omomp -> github '拉取配置发布与会话查询引擎'
   omomp -> tern '安装配套插件并操作窗格'
-  tern -> omomp '载入配套插件并派发窗格事件'
+  tern -> omomp '运行配套插件与窗格里的终端运行器'
   omomp -> checkout '读写工作区，运行命令、检查与 git'
   omomp -> antigravity '开 agy 会话并写入其配置'
   antigravity -> omomp '推送会话更新并回调桥接工具'
@@ -545,8 +553,12 @@ model {
   omomp.actualTerminal -> omp.main '接管命令工具并登记终端作业'
   omomp.actualTerminal -> omomp.terminalLogs '写入并归档终端输出'
   omomp.actualTerminal -> checkout '在工作区起 PTY 运行命令'
-  omomp.actualTerminal -> tern.cli '安装终端的 Tern 插件并打开终端窗格'
+  omomp.actualTerminal -> tern.cli '安装终端的 Tern 插件并开关终端窗格'
   omomp.actualTerminal -> tern.pluginDir '核对已装副本'
+  omomp.actualTerminal -> omomp.terminalRunner '下发命令与输入'
+  omomp.terminalRunner -> omomp.actualTerminal '传回输出与结束状态'
+  omomp.terminalRunner -> checkout '在工作区起 PTY 运行命令'
+  tern.daemon -> omomp.terminalRunner '在窗格里启动它并转交按键'
 
   omp.main -> omomp.remoteBuild '派发会话事件并执行容器工具'
   omomp.remoteBuild -> omp.main '注册容器工具并登记容器作业'
@@ -582,11 +594,12 @@ model {
   omomp.configUpdater -> omp.pluginStore '读插件锁文件'
 
   tern.window -> omomp.todoTern '套用待办面板样式'
-  tern.window -> omomp.askTern '派发窗格事件并套用表单样式'
-  tern.daemon -> omomp.askTern '载入并绘制演示面板'
+  tern.window -> omomp.askTern '派发代理状态事件并套用表单样式'
+  tern.daemon -> omomp.askTern '载入演示面板并读取其内容'
+  omomp.askTern -> tern.daemon '登记演示面板类型'
   omomp.askTern -> tern.window '读提问表单并开关演示面板'
   tern.window -> omomp.terminalTern '运行打开控制台的命令'
-  omomp.terminalTern -> tern.window '向 omp 窗格发送命令'
+  omomp.terminalTern -> tern.window '向 omp 窗格提交打开控制台的输入'
 
   operator -> tern.window '查看面板与终端'
   tern.cli -> tern.pluginDir '写入插件副本与链接'
@@ -923,7 +936,7 @@ views {
   view ternView of tern {
     title 'Tern 容器图'
     description 'Tern 由哪些运行单元与存储组成，omomp 接到其中哪一个'
-    include *, omomp.todo, omomp.ask, omomp.actualTerminal, omomp.todoTern, omomp.askTern, omomp.terminalTern
+    include *, omomp.todo, omomp.ask, omomp.actualTerminal, omomp.terminalRunner, omomp.todoTern, omomp.askTern, omomp.terminalTern
   }
 
   view mainView of omp.main {
