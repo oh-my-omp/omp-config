@@ -16,7 +16,7 @@ model {
   }
 
   omomp = system 'omomp' {
-    description '载入 omp 宿主进程运行的插件集合，补上宿主的编排与会话能力'
+    description '载入 omp 宿主运行的插件集合，补上宿主的编排与会话能力，并带有载入 Tern 的配套插件'
 
     subagentMore = container '子代理编排' {
       #business
@@ -97,7 +97,7 @@ model {
     }
 
     evalLib = container 'eval 编排库' {
-      technology '在 omp eval 内核中执行的 Python 与 JavaScript 库'
+      technology 'Python 与 JavaScript 库'
       description '在 eval 单元格里把编排工具调用、现成或现场编写的验证与普通代码组合起来，并按目标自动补上后验证'
       metadata {
         group '编排'
@@ -106,7 +106,7 @@ model {
 
     delegationRecords = store '委派记录' {
       technology '会话制品目录中的文件'
-      description '分叉副本、编排日志与看板'
+      description '分叉来源与暂存的副本、编排日志与看板'
       metadata {
         group '编排'
       }
@@ -183,7 +183,7 @@ model {
       technology 'omp 插件，在 omp 主进程内运行'
       description '以随开启它的代理结束而销毁的 PTY 终端执行命令，并提供输出监视与终端通知'
       metadata {
-        group '终端'
+        group '终端与远端'
       }
     }
 
@@ -191,7 +191,7 @@ model {
       technology 'omp 插件，在 omp 主进程内运行'
       description '把工作树同步到远端构建主机，并在远端容器里开终端会话'
       metadata {
-        group '终端'
+        group '终端与远端'
       }
     }
 
@@ -199,7 +199,7 @@ model {
       technology '本机文件'
       description '终端会话的原始输出与归档'
       metadata {
-        group '终端'
+        group '终端与远端'
       }
     }
 
@@ -236,7 +236,7 @@ model {
     }
 
     ompConfig = container 'omp-config 扩展' {
-      technology '复制进 omp 配置目录的扩展模块，在 omp 主进程内运行'
+      technology 'omp 扩展，在 omp 主进程内运行'
       description '以宿主扩展改写提示、守卫工具调用、管理工作树、看护回合并触发配置更新'
       metadata {
         group '宿主配置'
@@ -276,6 +276,30 @@ model {
       description '更新器的源检出、更新锁、三方合并基线与各包已读版本'
       metadata {
         group '宿主配置'
+      }
+    }
+
+    todoTern = container '待办的 Tern 插件' {
+      technology 'Tern 插件，在 Tern 进程内运行'
+      description '为 Tern 里 omp 视图的待办面板提供样式'
+      metadata {
+        group '会话交互'
+      }
+    }
+
+    askTern = container '提问的 Tern 插件' {
+      technology 'Tern 插件，在 Tern 进程内运行'
+      description '在 Tern 里的提问表单旁播放演示文件，并调整表单样式'
+      metadata {
+        group '会话交互'
+      }
+    }
+
+    terminalTern = container '终端的 Tern 插件' {
+      technology 'Tern 插件，在 Tern 进程内运行'
+      description '在 Tern 的命令面板里提供打开 omp 终端控制台的命令'
+      metadata {
+        group '终端与远端'
       }
     }
   }
@@ -375,18 +399,13 @@ model {
     }
 
     evalKernels = container 'eval 内核' {
-      technology 'omp 子进程或 Bun Worker（JavaScript）与 python 子进程'
+      technology '子进程或 Bun Worker'
       description '执行 eval 单元格，并把单元格里的工具调用与子代理请求桥接回主进程'
     }
 
     cli = container 'omp 命令行' {
       technology '一次性 omp 进程'
       description '执行插件的安装、升级、链接、停用与配置'
-    }
-
-    daemon = container 'omp 守护进程' {
-      technology '每用户单例的 omp 进程'
-      description '承载跨进程共享的本机代理名册'
     }
 
     configDir = store '配置目录' {
@@ -400,7 +419,7 @@ model {
     }
 
     sessionLog = store '会话记录' {
-      technology '本机 JSONL 文件与会话制品目录'
+      technology '本机文件目录'
       description '会话条目树，以及子代理转录等会话制品'
     }
   }
@@ -418,6 +437,26 @@ model {
   tern = system 'Tern' {
     #external
     description '承载终端窗格、面板与插件的终端前端'
+
+    cli = container 'Tern 命令行' {
+      technology '一次性 tern 进程'
+      description '管理已装的 Tern 插件，并打开与关闭窗格'
+    }
+
+    daemon = container 'Tern 会话守护进程' {
+      technology '每用户单例的 tern 进程'
+      description '运行全部窗格与插件面板，窗口关闭后窗格仍在'
+    }
+
+    window = container 'Tern 窗口' {
+      technology '图形界面进程'
+      description '显示窗格与布局，运行插件的窗口命令并套用插件样式'
+    }
+
+    pluginDir = store 'Tern 插件目录' {
+      technology '本机文件目录'
+      description '已安装的 Tern 插件副本与链接'
+    }
   }
 
   checkout = system 'Git 仓库' {
@@ -452,7 +491,8 @@ model {
   omp -> llm '流式请求模型回复'
   omomp -> llm '拉取模型池的模型列表'
   omomp -> github '拉取配置发布与会话查询引擎'
-  omomp -> tern '安装与管理配套 Tern 插件'
+  omomp -> tern '安装配套插件并操作窗格'
+  tern -> omomp '载入配套插件并派发窗格事件'
   omomp -> checkout '读写工作区，运行命令、检查与 git'
   omomp -> antigravity '开 agy 会话并写入其配置'
   antigravity -> omomp '推送会话更新并回调桥接工具'
@@ -460,101 +500,109 @@ model {
   omomp -> openbao '读取远端构建凭据'
   omomp -> afkSolver '提交离席提问'
 
-  omp.main -> omomp.subagentMore '派发事件与派生前征询，执行委派工具与用量命令，交来操作员答复'
+  omp.main -> omomp.subagentMore '派发会话事件并执行委派工具'
   omomp.subagentMore -> omp.main '派发并管理子代理，取回它们的结果与定理'
-  omomp.subagentMore -> omp.sessionLog '直接读会话转录并放置分叉副本'
+  omomp.subagentMore -> omp.sessionLog '读会话转录并放入分叉出的会话'
   omomp.subagentMore -> omp.configDir '读提示注入规格'
-  omomp.subagentMore -> omomp.delegationRecords '读写分叉副本与编排日志'
+  omomp.subagentMore -> omomp.delegationRecords '读写分叉来源与编排日志'
   omomp.subagentMore -> omomp.usageCache '读写用量校准缓存'
-  omomp.subagentMore -> checkout '用 git 取出并应用继承的改动，运行准备命令'
+  omomp.subagentMore -> checkout '取出并应用继承的改动'
 
-  omp.main -> omomp.proofKernel '执行内核工具'
-  omomp.proofKernel -> omp.main '登记快照，派发推进与求值子代理，执行检查并写定理条目'
+  omp.main -> omomp.proofKernel '执行证明内核的工具'
+  omomp.proofKernel -> omp.main '登记快照与定理，并派发子代理'
 
   omp.main -> omomp.evalLib '收录为 skill 并读出库源码'
   omp.evalKernels -> omomp.evalLib '载入并执行库代码'
-  omomp.evalLib -> omp.evalKernels '经单元格工具桥调用编排工具与内核工具'
+  omomp.evalLib -> omp.evalKernels '经工具桥调用编排与证明内核的工具'
 
-  omp.main -> omomp.todo '派发事件，执行待办工具并回调渲染'
-  omomp.todo -> omp.main '投递提醒，写计划条目，注册界面并请求验收判断'
-  omomp.todo -> checkout '读验收检查清单与工作区状态，运行验收命令并提交改动'
-  omomp.todo -> tern '管理配套 Tern 插件'
+  omp.main -> omomp.todo '派发会话事件并执行待办工具'
+  omomp.todo -> omp.main '写入待办条目并投递提醒'
+  omomp.todo -> checkout '按检查清单验收并提交改动'
+  omomp.todo -> tern.cli '安装待办的 Tern 插件'
+  omomp.todo -> tern.pluginDir '核对已装副本'
 
   omp.main -> omomp.ask '派发事件并执行提问工具'
-  omomp.ask -> omp.main '回调原生提问，开代答子代理，请求判定与仲裁'
+  omomp.ask -> omp.main '借原生提问呈现问题，并开子代理代答'
   omomp.ask -> afkSolver '提交并追踪离席提问'
   omomp.ask -> checkout '读工作区证据核对引证'
-  omomp.ask -> tern '挂接配套 Tern 插件'
+  omomp.ask -> tern.cli '链接提问的 Tern 插件'
+  omomp.ask -> tern.pluginDir '核对已有链接'
 
-  omp.main -> omomp.peers '派发事件并交来对端提问地址的写入'
-  omomp.peers -> omp.main '注册对端协议，读跨实例名册并在主会话跑侧轮次'
+  omp.main -> omomp.peers '派发事件并转交向其他会话的提问'
+  omomp.peers -> omp.main '注册对端协议并在主会话上作答'
 
   omp.main -> omomp.sessions '派发事件并执行会话查询工具'
   omomp.sessions -> omp.main '注册查询工具并读当前会话'
-  omomp.sessions -> omomp.sessionsEngine '每个会话起一个引擎进程并逐行收发查询'
+  omomp.sessions -> omomp.sessionsEngine '启动引擎并转发查询'
   omomp.sessions -> github '下载并校验引擎二进制'
   omomp.sessionsEngine -> omp.sessionLog '直接读会话与子代理转录'
   omomp.sessionsEngine -> omomp.sessionIndex '读写索引分片'
 
   omp.main -> omomp.thinkingTranslator '派发消息事件并回调思考块渲染器'
-  omomp.thinkingTranslator -> omp.main '注册渲染器，读设置并流式请求翻译'
+  omomp.thinkingTranslator -> omp.main '注册思考渲染器并请求翻译'
 
-  omp.main -> omomp.actualTerminal '派发事件，执行它替换的命令工具与终端地址读写'
-  omomp.actualTerminal -> omp.main '替换命令工具，登记终端作业，绑定与停放代理，请求判定'
+  omp.main -> omomp.actualTerminal '派发会话事件并执行终端工具'
+  omomp.actualTerminal -> omp.main '接管命令工具并登记终端作业'
   omomp.actualTerminal -> omomp.terminalLogs '写入并归档终端输出'
   omomp.actualTerminal -> checkout '在工作区起 PTY 运行命令'
-  omomp.actualTerminal -> tern '安装与移除配套 Tern 插件'
+  omomp.actualTerminal -> tern.cli '安装终端的 Tern 插件并打开终端窗格'
+  omomp.actualTerminal -> tern.pluginDir '核对已装副本'
 
-  omp.main -> omomp.remoteBuild '派发事件，执行容器工具与容器终端地址读写'
-  omomp.remoteBuild -> omp.main '注册容器工具与协议，开准备器子代理并登记容器作业'
+  omp.main -> omomp.remoteBuild '派发会话事件并执行容器工具'
+  omomp.remoteBuild -> omp.main '注册容器工具并登记容器作业'
   omomp.remoteBuild -> omomp.actualTerminal '借用终端会话与 PTY 实现容器终端'
   omomp.remoteBuild -> omp.configDir '读远端构建主机配置'
   omomp.remoteBuild -> checkout '写构建配置并用 git 查根与忽略规则'
-  omomp.remoteBuild -> remoteDocker '同步工作树、构建镜像并进入容器'
+  omomp.remoteBuild -> remoteDocker '同步工作树并运行构建容器'
   omomp.remoteBuild -> openbao '读取 Komodo 凭据'
 
   omp.main -> omomp.poolRouter '派发事件并在请求池模型时交它选路'
-  omomp.poolRouter -> omp.main '注册池提供方与路由命令，转发并探测真实模型'
+  omomp.poolRouter -> omp.main '注册模型池并转发模型请求'
   omomp.poolRouter -> omp.configDir '读模型配置里的池定义'
   omomp.poolRouter -> omomp.poolState '记录请求与探测结果'
   omomp.poolRouter -> llm '拉取各池的模型列表'
 
-  omp.main -> omomp.antigravityBridge '派发事件，执行 agy 工具，请求 antigravity 模型时交它'
-  omomp.antigravityBridge -> omp.main '注册 antigravity 提供方与工具，写事件卡片并读写设置'
+  omp.main -> omomp.antigravityBridge '交来 antigravity 模型请求并执行 agy 工具'
+  omomp.antigravityBridge -> omp.main '注册 antigravity 提供方与 agy 工具'
   omomp.antigravityBridge -> omomp.agyState '读写会话映射、模型缓存与隔离家目录'
-  omomp.antigravityBridge -> antigravity '开 agy ACP 会话与一次性 CLI，并写入其配置'
-  antigravity -> omomp.antigravityBridge '推送会话更新与权限请求，回调桥接工具'
+  omomp.antigravityBridge -> antigravity '开 agy 会话并写入其配置'
+  antigravity -> omomp.antigravityBridge '推送会话更新并回调桥接工具'
 
-  omp.main -> omomp.ompConfig '派发事件，执行删除、工作树与重启工具，交来帮助地址读取'
-  omomp.ompConfig -> omp.main '改写提示与帮助协议，拦截工具调用，请求判定并开辅助会话'
+  omp.main -> omomp.ompConfig '派发会话事件并执行宿主管理工具'
+  omomp.ompConfig -> omp.main '改写提示并拦截工具调用'
   omomp.ompConfig -> omp.configDir '读提示片段与替换规则'
-  omomp.ompConfig -> checkout '查替换规则，增删 git 工作树并把删除目标移入回收站'
+  omomp.ompConfig -> checkout '增删 git 工作树并回收删除目标'
   omomp.ompConfig -> omomp.configUpdater '启动更新器进程'
   omomp.ompConfig -> omomp.updateState '读写各包已读版本'
 
   omomp.configUpdater -> github '克隆或拉取配置仓库'
   omomp.configUpdater -> omomp.updateState '维护源检出、更新锁与合并基线'
   omomp.configUpdater -> omp.configDir '三方合并写入扩展、配置与提示文件'
-  omomp.configUpdater -> omp.cli '安装、升级、链接与配置插件'
-  omomp.configUpdater -> omp.pluginStore '读插件锁文件判断解析结果是否变化'
+  omomp.configUpdater -> omp.cli '安装与升级插件'
+  omomp.configUpdater -> omp.pluginStore '读插件锁文件'
+
+  tern.window -> omomp.todoTern '套用待办面板样式'
+  tern.window -> omomp.askTern '派发窗格事件并套用表单样式'
+  tern.daemon -> omomp.askTern '载入并绘制演示面板'
+  omomp.askTern -> tern.window '读提问表单并开关演示面板'
+  tern.window -> omomp.terminalTern '运行打开控制台的命令'
+  omomp.terminalTern -> tern.window '向 omp 窗格发送命令'
+
+  operator -> tern.window '查看面板与终端'
+  tern.cli -> tern.pluginDir '写入插件副本与链接'
+  tern.cli -> tern.daemon '请求重载插件与开关窗格'
+  tern.window -> tern.daemon '显示并操作窗格'
+  tern.window -> tern.pluginDir '读取插件'
+  tern.daemon -> tern.pluginDir '读取插件'
 
   operator -> omp.main '驱动会话'
-  omp.main -> omp.configDir '扫描扩展目录，读写宿主配置与模型配置'
-  omp.main -> omp.pluginStore '读锁文件与插件设置，导入插件包'
-  omp.main -> omp.sessionLog '追加会话条目，写子代理转录'
+  omp.main -> omp.configDir '读写宿主配置并扫描扩展目录'
+  omp.main -> omp.pluginStore '导入插件包并读写插件设置'
+  omp.main -> omp.sessionLog '写入会话条目与子代理转录'
   omp.main -> omp.evalKernels '启动内核执行单元格'
   omp.evalKernels -> omp.main '把单元格里的工具调用与子代理请求桥接回来'
-  omp.main -> omp.daemon '读跨实例代理名册'
   omp.cli -> omp.pluginStore '写入插件包、锁文件与插件设置'
   omp.main -> llm '流式请求模型回复'
-  omp.main -> omomp '载入插件，派发宿主事件并调用插件工具'
-  omomp -> omp.main '注册工具与钩子，驱动会话、子代理与模型'
-  omp.evalKernels -> omomp '载入并执行编排库代码'
-  omomp -> omp.evalKernels '经单元格工具桥调用编排工具'
-  omomp -> omp.configDir '合并写入受管配置，读提示与模型配置'
-  omomp -> omp.sessionLog '直接读会话转录并放置分叉副本'
-  omomp -> omp.pluginStore '读插件锁文件'
-  omomp -> omp.cli '安装与升级插件'
 
   operator -> omp.main.ui '输入提示与命令'
   omp.main.loader -> omp.configDir '扫描扩展目录与主配置的扩展列表'
@@ -593,13 +641,6 @@ model {
   omp.main.evalRunner -> omp.main.taskExec '执行单元格里的子代理请求'
   omp.main.evalRunner -> omp.main.urlRouter '解析单元格载入的 skill 地址'
   omp.main.urlRouter -> omp.main.agentRegistry '按代理地址投递消息'
-  omp.main.urlRouter -> omp.daemon '读跨实例代理名册'
-
-  omp.main.loader -> omomp '从已装插件包导入各插件模块，并把包里的库收录为 skill'
-  omp.main.session -> omomp '分派插件注册的斜杠命令'
-  omp.main.ui -> omomp '回调插件注册的渲染器、命令与快捷键'
-  omomp -> omp.main.ui '注册命令、快捷键与渲染器，弹通知、对话框与面板'
-  omomp -> omp.main.settings '读写各插件的设置，读宿主设置'
 
   omp.main.extRunner -> omomp.subagentMore '交来会话生命周期、回合启动前、上下文、压缩、工具调用与结果、派生前与待办超时事件'
   omp.main.toolGate -> omomp.subagentMore '执行委派类工具'
@@ -683,6 +724,7 @@ model {
   omomp.proofKernel -> omp.main.toolGate '注册内核工具，并在快照上执行检查调用'
   omomp.proofKernel -> omp.main.judgment '请判官认定命题'
 
+  omp.main.loader -> omomp.evalLib '收录为 skill'
   omp.main.urlRouter -> omomp.evalLib '按 skill 地址读出库源码'
 
   omp.main.extRunner -> omomp.todo '交来会话、回合与消息的起止、回合启动前、上下文、压缩与工具调用事件，并转来扩展总线上的待办读取'
@@ -693,6 +735,10 @@ model {
   omomp.todo -> omp.main.loop '给子代理会话挂模型调用前守卫'
   omomp.todo -> omp.main.models '取候选模型并直接请求验收判断'
   omomp.todo -> omp.main.agentRegistry '按代理 id 取会话'
+  omp.main.session -> omomp.todo '分派待办命令'
+  omp.main.ui -> omomp.todo '回调消息渲染器与快捷键'
+  omomp.todo -> omp.main.ui '注册渲染器与命令，并挂待办面板'
+  omomp.todo -> omp.main.settings '读插件设置'
 
   omp.main.extRunner -> omomp.ask '交来会话生命周期、目标更新、模式变化、回合启动前与子会话工具调用事件'
   omp.main.toolGate -> omomp.ask '执行它的同名提问工具'
@@ -703,20 +749,30 @@ model {
   omomp.ask -> omp.main.models '直接请求代答仲裁'
   omomp.ask -> omp.main.taskExec '开只读顾问与单答子代理并跟进'
   omomp.ask -> omp.main.agentRegistry '释放代答子代理'
+  omp.main.session -> omomp.ask '分派离席命令'
+  omp.main.ui -> omomp.ask '回调提问结果渲染'
+  omomp.ask -> omp.main.ui '注册离席命令并弹通知'
+  omomp.ask -> omp.main.settings '读插件设置与任务设置'
 
   omp.main.extRunner -> omomp.peers '交来主会话生命周期与助手消息事件'
   omp.main.urlRouter -> omomp.peers '把对端提问地址的写入交给它'
   omomp.peers -> omp.main.urlRouter '注册对端提问协议并读跨实例名册'
   omomp.peers -> omp.main.session '在被问方主会话上跑一次不入历史的侧轮次'
+  omomp.peers -> omp.main.settings '读插件开关与跨实例设置'
 
   omp.main.extRunner -> omomp.sessions '交来会话生命周期与归档读取结果事件'
   omp.main.toolGate -> omomp.sessions '执行会话查询工具'
   omomp.sessions -> omp.main.toolGate '注册会话查询工具并加入活动工具集'
   omomp.sessions -> omp.main.session '读当前会话 id'
+  omp.main.ui -> omomp.sessions '回调查询工具渲染'
 
   omp.main.extRunner -> omomp.thinkingTranslator '交来会话、代理与助手消息的起止和流式更新事件'
   omomp.thinkingTranslator -> omp.main.models '解析翻译角色模型并流式请求翻译'
   omomp.thinkingTranslator -> omp.main.jobs '用受管定时器做重试退避与通知去抖'
+  omp.main.session -> omomp.thinkingTranslator '分派翻译状态命令'
+  omp.main.ui -> omomp.thinkingTranslator '回调思考块渲染器'
+  omomp.thinkingTranslator -> omp.main.ui '注册渲染器与状态命令，并弹通知'
+  omomp.thinkingTranslator -> omp.main.settings '读设置并订阅变更'
 
   omp.main.extRunner -> omomp.actualTerminal '交来会话、代理与工具执行的起止、压缩与回合启动前事件'
   omp.main.toolGate -> omomp.actualTerminal '执行它替换的命令工具与终端控制工具'
@@ -728,6 +784,10 @@ model {
   omomp.actualTerminal -> omp.main.jobs '把 PTY 登记为宿主作业，切换前后台并取消'
   omomp.actualTerminal -> omp.main.urlRouter '注册终端协议'
   omomp.actualTerminal -> omp.main.judgment '请判官做停止门与屏幕判定'
+  omp.main.session -> omomp.actualTerminal '分派终端列表命令'
+  omp.main.ui -> omomp.actualTerminal '回调终端卡片与通知渲染'
+  omomp.actualTerminal -> omp.main.ui '注册终端命令与渲染器，并弹通知'
+  omomp.actualTerminal -> omp.main.settings '读插件设置与宿主开关'
 
   omp.main.extRunner -> omomp.remoteBuild '交来会话生命周期、回合启动前、用户输入与工具调用事件'
   omp.main.toolGate -> omomp.remoteBuild '执行容器与环境工具'
@@ -738,10 +798,15 @@ model {
   omomp.remoteBuild -> omp.main.agentRegistry '沿代理注册表求根代理'
   omomp.remoteBuild -> omp.main.jobs '把容器命令登记为根代理的作业'
   omomp.remoteBuild -> omp.main.urlRouter '注册容器终端协议'
+  omp.main.ui -> omomp.remoteBuild '回调容器工具渲染'
+  omomp.remoteBuild -> omp.main.ui '弹通知并显示准备进度'
 
   omp.main.extRunner -> omomp.poolRouter '交来会话、代理与回合起止事件'
   omp.main.models -> omomp.poolRouter '请求池模型时交它的流函数选路'
   omomp.poolRouter -> omp.main.models '注册池提供方与自定义流，转发并探测真实模型'
+  omp.main.session -> omomp.poolRouter '分派路由命令'
+  omomp.poolRouter -> omp.main.ui '注册路由命令并弹通知'
+  omomp.poolRouter -> omp.main.settings '读插件设置'
 
   omp.main.extRunner -> omomp.antigravityBridge '交来会话、代理、消息与树切换、回合启动前与压缩事件'
   omp.main.toolGate -> omomp.antigravityBridge '执行 agy 委派、搜索、读取与审批工具'
@@ -749,6 +814,10 @@ model {
   omomp.antigravityBridge -> omp.main.toolGate '注册 agy 工具并读审批策略'
   omomp.antigravityBridge -> omp.main.session '写事件卡片与后台监视条目，发卡片与唤醒消息'
   omomp.antigravityBridge -> omp.main.models '注册 antigravity 提供方'
+  omp.main.session -> omomp.antigravityBridge '分派 agy 命令'
+  omp.main.ui -> omomp.antigravityBridge '回调事件卡片渲染器'
+  omomp.antigravityBridge -> omp.main.ui '注册 agy 命令与卡片渲染器，并弹权限选择框'
+  omomp.antigravityBridge -> omp.main.settings '读写插件设置'
 
   omp.main.extRunner -> omomp.ompConfig '交来会话与回合生命周期、回合启动前、工具调用与结果、用户输入事件'
   omp.main.toolGate -> omomp.ompConfig '执行删除、工作树与重启工具'
@@ -825,9 +894,10 @@ views {
 
   view omompView of omomp {
     title 'omomp 容器图'
-    description 'omomp 由哪些插件、进程与存储组成，它们各自接到 omp 宿主的哪个运行单元或存储'
-    include *, omp.main, omp.evalKernels, omp.cli, omp.configDir, omp.pluginStore, omp.sessionLog
+    description 'omomp 由哪些插件、进程与存储组成，它们各自接到 omp 宿主与 Tern 的哪个运行单元或存储'
+    include *, omp.main, omp.evalKernels, omp.cli, omp.configDir, omp.pluginStore, omp.sessionLog, tern.cli, tern.daemon, tern.window, tern.pluginDir
     exclude omp.** -> omp.**
+    exclude tern.** -> tern.**
   }
 
   view subagentMoreView of omomp.subagentMore {
@@ -848,6 +918,12 @@ views {
     title 'omp 宿主容器图'
     description 'omp 宿主由哪些运行单元与存储组成，omomp 接到其中哪一个'
     include *, omomp.actualTerminal, omomp.antigravityBridge, omomp.ask, omomp.configUpdater, omomp.evalLib, omomp.ompConfig, omomp.peers, omomp.poolRouter, omomp.proofKernel, omomp.remoteBuild, omomp.sessions, omomp.sessionsEngine, omomp.subagentMore, omomp.thinkingTranslator, omomp.todo
+  }
+
+  view ternView of tern {
+    title 'Tern 容器图'
+    description 'Tern 由哪些运行单元与存储组成，omomp 接到其中哪一个'
+    include *, omomp.todo, omomp.ask, omomp.actualTerminal, omomp.todoTern, omomp.askTern, omomp.terminalTern
   }
 
   view mainView of omp.main {
