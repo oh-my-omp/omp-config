@@ -8,7 +8,7 @@ import { type CompactHostContext, deliverAfterCompaction, getSharedCompactCoordi
 import { createDeltaStream, type Delta, type DeltaStream, hasEffectiveBlock } from "./context-delta.ts";
 
 export const REQUEST_HEAD_SYMBOL = Symbol.for("omomp.shared.requestHead");
-export const REQUEST_HEAD_REVISION = 1;
+export const REQUEST_HEAD_REVISION = 2;
 export const REQUEST_HEAD_SOURCE = "omomp.shared/request-head";
 export const SENT_HEAD_ENTRY = "omomp.shared/sent-head";
 
@@ -350,7 +350,7 @@ export class SharedRequestHead {
 		const session = sessionOf(ctx);
 		if (state.detach !== undefined || session === undefined) return;
 		this.#rejectUndeclaredChoices(session);
-		state.detach = session.agent.addBeforeModelCallHook(async () => {
+		const decideHead = async (): Promise<void> => {
 			try {
 				await session.runToolRegistryMutation(async () => undefined);
 				this.#noteLaterRewrite(session.agent, state);
@@ -361,7 +361,16 @@ export class SharedRequestHead {
 				report(error);
 			}
 			state.dispatched = { systemPrompt: [...session.agent.state.systemPrompt], wire: session.agent.wireTools };
+		};
+		let dropLast: (() => void) | undefined;
+		const dropFirst = session.agent.addBeforeModelCallHook(() => {
+			dropLast?.();
+			dropLast = session.agent.addBeforeModelCallHook(decideHead);
 		});
+		state.detach = () => {
+			dropFirst();
+			dropLast?.();
+		};
 	}
 
 	detach(ctx: ExtensionContext): void {
