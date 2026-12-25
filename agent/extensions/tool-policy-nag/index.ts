@@ -213,7 +213,7 @@ function riskCheck(
 function ptyRefusalFor(pi: ExtensionAPI, lanes: Lanes, call: WatchedCall): string | null {
 	if (lanes.pty === null) return null;
 	try {
-		if (!pi.getActiveTools().includes("write_stdin")) return null;
+		if (!pi.getActiveTools().includes("kill_session")) return null;
 		switch (call.kind) {
 			case "shell": {
 				if (call.tool !== "bash" || call.pty) return null;

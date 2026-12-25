@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Changed the tool-policy-nag pty lane to activate when kill_session is active instead of write_stdin
 - Changed delete-guard trash on Windows to refuse, rather than permanently delete, when the session has no desktop such as over ssh or as a service
 - Changed the sandbox high pool minScore so scores above 20 are admitted
 
