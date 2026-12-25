@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { DEFAULT_COMPACTION_SETTINGS, type FileOperations } from "@oh-my-pi/pi-agent-core";
-import type {
-	ExtensionAPI,
-	ExtensionContext,
-	SessionBeforeCompactEvent,
-	SessionCompactEvent,
-	SessionCompactingEvent,
-	SessionCompactingResult,
+import {
+	type ExtensionAPI,
+	type ExtensionContext,
+	type SessionBeforeCompactEvent,
+	type SessionCompactEvent,
+	type SessionCompactingEvent,
+	type SessionCompactingResult,
+	SessionManager,
 } from "@oh-my-pi/pi-coding-agent";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { COMPACT_REGISTRY_SYMBOL, isCompacting } from "../agent/extensions/_shared/omomp-shared/compact-handoff.ts";
@@ -63,11 +64,11 @@ function createMockHost(): MockHost {
 	};
 }
 
-function createMockCtx(cwd: string): ExtensionContext {
+function createMockCtx(cwd: string, sessionManager = sessionManagerOf(cwd)): ExtensionContext {
 	return stubExtensionContext({
 		cwd,
 		agent: { kind: "main", id: "main-1", name: "main", depth: 0 },
-		sessionManager: sessionManagerOf(cwd),
+		sessionManager,
 		hasUI: false,
 		isIdle: () => true,
 		getSystemPrompt: () => [],
@@ -170,18 +171,30 @@ describe("omp-config compact-handoff integration", () => {
 		expect(isCompacting(ctx.sessionManager)).toBe(false);
 	});
 
-	test("user-intent extension attaches on main and registers harness-provided claim in compact-handoff", async () => {
+	test("user-intent extension attaches on main and registers harness-provided claim plus guidance block in compact-handoff", async () => {
 		const host = createMockHost();
 		repoRules(host.pi);
 		userIntent(host.pi);
 		expect(host.handlers.get("session.compacting")?.length).toBe(1);
-		const ctx = createMockCtx("/repo");
+		const sm = SessionManager.inMemory("/repo");
+		sm.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "Keep user-intent as compaction guidance" }],
+			attribution: "user",
+			timestamp: 1,
+		});
+		const ctx = createMockCtx("/repo", sm);
 		const results = await host.emit<SessionCompactingResult>(
 			"session.compacting",
 			{ type: "session.compacting", sessionId: "sess-ui", messages: [] },
 			ctx,
 		);
 		expect(results.length).toBe(1);
-		expect((results[0]?.context ?? []).join("\n")).toContain(`harness-provided [${USER_INTENT_SOURCE}]`);
+		const contextItems = results[0]?.context ?? [];
+		expect(contextItems.join("\n")).toContain(`harness-provided [${USER_INTENT_SOURCE}]`);
+		const guidance = contextItems.find((item) => item.startsWith(`guidance [${USER_INTENT_SOURCE}]\n`));
+		expect(guidance).toBeDefined();
+		expect(guidance).toContain("<user-intent-reference>");
+		expect(guidance).toContain("Keep user-intent as compaction guidance");
 	});
 });
