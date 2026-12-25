@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The summary written at a compaction keeps the assistant's decisions with their reasons and rejected alternatives, approaches proved wrong with the evidence, and facts that took work to find; entries of the previous summary stay until something replaces them or their work has landed
+- Updated the shared copy of `compact-handoff.ts` to oh-my-omp/shared@6a9fb87.
+
 ### Fixed
 
 - The repository's `AGENTS.md`, `CLAUDE.md` and rules reach the model with its first request after a compaction, also when the compaction comes in the middle of a turn, instead of with a later tool result
