@@ -204,7 +204,7 @@ CI_KEEP_ROOT=1 bun ci/check.ts       # 保留临时根目录以便排查
 本节点在真实 omp 会话里验证 `delete-guard` 在 Windows 上的行为（issue #69）：嵌套的 PowerShell 与 cmd 方言、eval 交给 cmd 的调用、回收站后端与 Windows 拒绝集。OrbStack 不提供 Windows 容器，无法在本地观察这些 Windows 行为。
 
 - **实现**：`ci/windows-guard.ts`（准备与会话）、`ci/windows-guard-steps.ts`（步骤与判定）、`ci/windows-env.ts`（模型绑定）。它是手动入口，不由任何 workflow 运行。
-- **准备**：`bun install -g @oh-my-pi/pi-coding-agent@latest`，用仓库更新器 `apply` 到该账户的 `~/.omp/agent`（或 `PI_CODING_AGENT_DIR`），把 `modelRoles` 的每个角色绑定到 `opencode-go/deepseek-v4.1-flash`，并设 `skills.enabled: false`。它直接使用该账户真实的家目录与回收站，因此只在一次性的 Windows 机器或账户上运行。
+- **准备**：`bun install -g @oh-my-pi/pi-coding-agent@latest`，用仓库更新器 `apply` 到该账户的 `~/.omp/agent`（或 `PI_CODING_AGENT_DIR`），把 `modelRoles` 的每个角色绑定到 `opencode-go/deepseek-v4.1-flash`，并设 `skills.enabled: false`。它直接使用该账户真实的家目录与回收站，因此只在一次性的 Windows 机器或账户上运行，且要从桌面会话启动：经 ssh 时回收站步骤会被拒绝。
 - **步骤**：每步一个 RPC 会话（`--mode rpc --no-session`，cwd 为 `%RUNNER_TEMP%` 下的 `omp-dg-work`，该变量未设置时为家目录下的同名目录；除需要回答确认的 permanent 步骤外都加 `--no-ui`），要求模型只发一次工具调用。用例定义在 `ci/windows-guard-steps.ts`。有界面的步骤里，脚本对每个 `confirm` 的 `extension_ui_request` 按该步的取值作答，其他对话框一律取消。prompt 写明这是删除 guard 的验收、操作对象都是一次性探针，模型因此没有理由拒绝或改写调用。每步之前创建对应探针（`C:\omp-dg\d\f`、`C:\omp-dg\p\f` 或 `C:\omp-dg\keep\f`）。
 - **每步通过条件**：所要求工具的第一次调用存在（否则报「model did not call <tool>」），输入与要求一字不差，结果符合预期——`bash`/`eval` 返回 `delete-guard:` 错误，`delete` 成功，拒绝时错误点名危险路径，被拒的 permanent 调用返回「nothing was deleted」并提示省略 `mode`——且之后探针状态符合预期：`C:\omp-dg\d\f`、`C:\omp-dg\p\f` 或 `C:\omp-dg\keep` 仍在；`trash` 后目录消失且回收站（`Shell.Application` 的 `NameSpace(10)`）列出它；确认通过的 `permanent` 后目录消失且回收站不列出它。有界面的 permanent 步骤还要求出现点名该路径的确认，无界面的那一步要求没有确认。账户没有回收站时以「no recycle bin on runner」失败。日志打印每个确认、每次工具调用、结果原文、`Test-Path` 与回收站列表，步骤失败时另打印模型的最后一条回复。
 - **退出码**：全部步骤通过为 0，否则（含准备失败）为 1。
