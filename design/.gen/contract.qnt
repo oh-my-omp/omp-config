@@ -5,43 +5,55 @@ module Vdm {
 module omomp_proofKernel {
   import Vdm as Vdm
   type Snapshot = str
-  type Checker = str
+  type IntChecker = str
+  type ExtChecker = str
   type Claim = str
   type Oracle = str
-  type ThmId = str
+  type IntThmId = str
+  type ExtThmId = str
   type ScopeId = str
   type Prompt = str
   type Answer = str
   type Caps = str
-  type Passes = { checker: Checker }
-  type Fails = { checker: Checker }
+  type IntPasses = { checker: IntChecker }
+  type IntFails = { checker: IntChecker }
   type Meets = { claim: Claim }
-  type Regressed = { checker: Checker, since: Snapshot }
-  type Atom = | Atom_Fails(Fails) | Atom_Meets(Meets) | Atom_Passes(Passes) | Atom_Regressed(Regressed)
-  type Spec = Set[Atom]
-  type Prop = { subject: Snapshot, spec: Spec }
-  type Goal = { start: Snapshot, spec: Spec }
-  type Thm = { concl: Prop, oracles: Set[Oracle] }
-  type Kernel = { trail: Snapshot -> Vdm::Opt[Snapshot], theorems: ThmId -> Thm, goals: ScopeId -> Goal }
-  pure val initial: Kernel = { trail: Map(), theorems: Map(), goals: Map() }
+  type IntAtom = | IntAtom_IntFails(IntFails) | IntAtom_IntPasses(IntPasses) | IntAtom_Meets(Meets)
+  type IntSpec = Set[IntAtom]
+  type IntProp = { subject: Snapshot, spec: IntSpec }
+  type ExtPasses = { checker: ExtChecker }
+  type ExtFails = { checker: ExtChecker }
+  type ExtRegressed = { checker: ExtChecker, since: Snapshot }
+  type ExtAtom = | ExtAtom_ExtFails(ExtFails) | ExtAtom_ExtPasses(ExtPasses) | ExtAtom_ExtRegressed(ExtRegressed)
+  type ExtProp = { after: Snapshot, atom: ExtAtom }
+  type Goal = { start: Snapshot, internal: Set[IntAtom], external: Set[ExtAtom] }
+  type Discharge = { subject: Snapshot, intThm: Vdm::Opt[IntThmId], extThms: Set[ExtThmId] }
+  type IntThm = { concl: IntProp, oracles: Set[Oracle] }
+  type Kernel = { trail: Snapshot -> Vdm::Opt[Snapshot], intTheorems: IntThmId -> IntThm, extTheorems: ExtThmId -> ExtProp, goals: ScopeId -> Goal }
+  pure val initial: Kernel = { trail: Map(), intTheorems: Map(), extTheorems: Map(), goals: Map() }
   type Act_Result = | Act_Result_ActFailed | Act_Result_Snapshot(Snapshot)
-  type Check_Result = | Check_Result_CheckFailed | Check_Result_ThmId(ThmId)
-  type Refute_Result = | Refute_Result_CheckPassed | Refute_Result_ThmId(ThmId)
-  type Judge_Result = | Judge_Result_Unjudged | Judge_Result_ThmId(ThmId)
+  type CheckInt_Result = | CheckInt_Result_CheckFailed | CheckInt_Result_IntThmId(IntThmId)
+  type RefuteInt_Result = | RefuteInt_Result_CheckPassed | RefuteInt_Result_IntThmId(IntThmId)
+  type Judge_Result = | Judge_Result_Unjudged | Judge_Result_IntThmId(IntThmId)
+  type CheckExt_Result = | CheckExt_Result_CheckFailed | CheckExt_Result_ExtThmId(ExtThmId)
+  type RefuteExt_Result = | RefuteExt_Result_CheckPassed | RefuteExt_Result_ExtThmId(ExtThmId)
   type CloseGoal_Result = | CloseGoal_Result_Closed | CloseGoal_Result_NotDischarged
   type Call =
     | capture({ result: Snapshot })
     | act({ p: Prompt, s: Snapshot, result: Act_Result })
     | eval({ p: Prompt, caps: Caps, result: Answer })
-    | concl({ t: ThmId, result: Prop })
-    | oracles({ t: ThmId, result: Set[Oracle] })
+    | intConcl({ t: IntThmId, result: IntProp })
+    | intOracles({ t: IntThmId, result: Set[Oracle] })
+    | extConcl({ t: ExtThmId, result: ExtProp })
     | openGoal({ g: Goal, result: ScopeId })
-    | check({ c: Checker, s: Snapshot, result: Check_Result })
-    | refute({ c: Checker, s: Snapshot, result: Refute_Result })
-    | judge({ p: Prop, result: Judge_Result })
-    | conj({ a: ThmId, b: ThmId, result: ThmId })
-    | regressed({ since: Snapshot, red: ThmId, green: ThmId, result: ThmId })
-    | closeGoal({ sc: ScopeId, t: ThmId, result: CloseGoal_Result })
+    | checkInt({ c: IntChecker, s: Snapshot, result: CheckInt_Result })
+    | refuteInt({ c: IntChecker, s: Snapshot, result: RefuteInt_Result })
+    | judge({ s: Snapshot, cl: Claim, result: Judge_Result })
+    | conjInt({ a: IntThmId, b: IntThmId, result: IntThmId })
+    | checkExt({ c: ExtChecker, s: Snapshot, result: CheckExt_Result })
+    | refuteExt({ c: ExtChecker, s: Snapshot, result: RefuteExt_Result })
+    | regressedExt({ since: Snapshot, red: ExtThmId, green: ExtThmId, result: ExtThmId })
+    | closeGoal({ sc: ScopeId, d: Discharge, result: CloseGoal_Result })
 }
 module contract {
   import omomp_proofKernel as omomp_proofKernel

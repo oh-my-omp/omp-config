@@ -102,3 +102,7 @@
   - "想知道某一段todo发生了什么可以知道索引直接搜索对应范围的session记录，程序帮助agent提前知道索引": code
 - REQ-32 只上报一层
   - all: code
+- REQ-33 内部检查和外部检查类型分开：系统内定理与外部对账定理分属不同类型，各自只在同类内组合，了结目标时分别核对
+  - all: contract
+- REQ-34 judge 仅签发文字主张（Meets）
+  - all: contract
