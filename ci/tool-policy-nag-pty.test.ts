@@ -202,7 +202,8 @@ describe("pty refusal", () => {
 			expect(lines[0]).toContain(`\`${hit.program}\``);
 			expect(lines[0]).toContain(hit.rule);
 			expect(lines[1]).toBe("help://bash/terminal");
-			for (const recipe of ["write_stdin", "monitor", "kill_session", "heredoc", "cmd", "shell 参数"]) expect(shown).not.toContain(recipe);
+			for (const recipe of ["terminal_steps", "monitor", "kill_session", "heredoc", "cmd", "shell 参数"])
+				expect(shown).not.toContain(recipe);
 		}
 	});
 });
@@ -251,8 +252,8 @@ describe("pty lane gating and pty: true pass-through", () => {
 		return { handler, cwd };
 	}
 
-	test("blocks non-pty terminal bash calls and eval calls when write_stdin is active, and allows pty: true", async () => {
-		const { handler, cwd } = loadPtyHook(["bash", "eval", "write_stdin"]);
+	test("blocks non-pty terminal bash calls and eval calls when kill_session is active, and allows pty: true", async () => {
+		const { handler, cwd } = loadPtyHook(["bash", "eval", "kill_session"]);
 		const ctx = subagentContext(cwd);
 		for (const command of ["ssh host", "python3", "tail -f log"]) {
 			const blocked = await handler({ toolName: "bash", toolCallId: "t1", input: { command } }, ctx);
@@ -269,7 +270,7 @@ describe("pty lane gating and pty: true pass-through", () => {
 		expect(evalBlocked?.reason?.split("\n").at(-1)).toBe("help://bash/terminal");
 	});
 
-	test("does not run when write_stdin is absent", async () => {
+	test("does not run when kill_session is absent", async () => {
 		const { handler, cwd } = loadPtyHook(["bash"]);
 		const ctx = subagentContext(cwd);
 		expect(await handler({ toolName: "bash", toolCallId: "t1", input: { command: "ssh host" } }, ctx)).toBeUndefined();

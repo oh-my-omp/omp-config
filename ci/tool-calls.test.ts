@@ -16,8 +16,8 @@ describe("host tool call boundary", () => {
 	});
 
 	test("ignores plugin and write calls regardless of payload", () => {
-		for (const payload of [{ job_id: "bg_1", chars: "cat package.json" }, { command: "cat package.json" }, null]) {
-			expect(watchedCallOf("write_stdin", payload)).toBeNull();
+		for (const payload of [{ job_id: "bg_1", steps: "line rm f" }, { command: "cat package.json" }, null]) {
+			expect(watchedCallOf("terminal_steps", payload)).toBeNull();
 			expect(watchedCallOf("monitor", payload)).toBeNull();
 		}
 		expect(watchedCallOf("write", { path: "foo.txt", content: '{"command":"date"}' })).toBeNull();

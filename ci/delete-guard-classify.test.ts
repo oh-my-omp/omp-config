@@ -332,7 +332,7 @@ describe("tool_call hook", () => {
 	test("judges bash (including pty: true) and eval cells, and ignores writes and plugin tools", async () => {
 		const { handler } = loadHook(["bash", "delete"]);
 		expect(await handler({ toolName: "write", input: { path: "foo.txt", content: "rm f" } })).toBeUndefined();
-		expect(await handler({ toolName: "write_stdin", input: { job_id: "bg_1", chars: "rm f\r" } })).toBeUndefined();
+		expect(await handler({ toolName: "terminal_steps", input: { job_id: "bg_1", steps: "line rm f" } })).toBeUndefined();
 		expect(await handler({ toolName: "bash", input: { command: "ls -la" } })).toBeUndefined();
 		expect((await handler({ toolName: "bash", input: { command: "rm /tmp/omp-dg-probe/f", pty: true } }))?.block).toBe(true);
 		expect((await handler({ toolName: "eval", input: { language: "py", code: "import shutil; shutil.rmtree('d')" } }))?.block).toBe(true);

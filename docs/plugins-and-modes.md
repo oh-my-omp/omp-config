@@ -18,7 +18,7 @@ Independent plugins are installed into `~/.omp/plugins/` via `install-plugins.sh
 | Source in `install-plugins.sh` | Package name in `omp plugin list` | Status | omp-config integration |
 |---|---|---|---|
 | [`https://github.com/oh-my-omp/omp-todo-ng#release`](https://github.com/oh-my-omp/omp-todo-ng) | `omp-todo-ng` | Required (GitHub) | Runs on top of native Todo, which stays on (`agent/config.yml` `todo.enabled: true`); see [todo-ng](#todo-ng). |
-| [`https://github.com/oh-my-omp/omp-actual-terminal#release`](https://github.com/oh-my-omp/omp-actual-terminal) | `omp-actual-terminal` | Required (GitHub) | Native launch is disabled (`agent/config.yml` `launch.enabled: false`); registers `bash` (`pty: true` terminal jobs), `write_stdin`, `monitor`, `term://`, and `help://bash/terminal`. |
+| [`https://github.com/oh-my-omp/omp-actual-terminal#release`](https://github.com/oh-my-omp/omp-actual-terminal) | `omp-actual-terminal` | Required (GitHub) | Native launch is disabled (`agent/config.yml` `launch.enabled: false`); registers `bash` (`pty: true` terminal jobs), `terminal_steps`, `monitor`, `term://`, and `help://bash/terminal`. |
 | [`https://github.com/mouriya-s-lab/pi-bansos`](https://github.com/mouriya-s-lab/pi-bansos) | `pi-bansos` | Required (GitHub fork) | — |
 | [`https://github.com/oh-my-omp/omp-thinking-translator#release`](https://github.com/oh-my-omp/omp-thinking-translator) | `omp-thinking-translator` | Required (GitHub) | Plugin-owned configuration is excluded from updater and sync writes; see [Thinking translation](#thinking-translation). |
 | [`https://github.com/oh-my-omp/omp-ask-ng#release`](https://github.com/oh-my-omp/omp-ask-ng) | `omp-ask-ng` | Required (GitHub) | — |
