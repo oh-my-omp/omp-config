@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The repository's `AGENTS.md`, `CLAUDE.md` and rules reach the model with its first request after a compaction, also when the compaction comes in the middle of a turn, instead of with a later tool result
+
 ## [2.4.0] - 2026-12-26
 
 ### Added
