@@ -5,7 +5,7 @@ module omomp_proofKernel
 exports
   types
     Snapshot; IntChecker; ExtChecker; Claim; Oracle; IntThmId; ExtThmId; ScopeId; Prompt; Answer; Caps;
-    struct IntPasses; struct IntFails; struct Meets; struct IntAtom; struct IntSpec; struct IntProp;
+    struct IntPasses; struct Meets; struct IntAtom; struct IntSpec; struct IntProp;
     struct ExtPasses; struct ExtFails; struct ExtRegressed; struct ExtAtom; struct ExtProp;
     struct Goal; struct Discharge
   operations
@@ -16,7 +16,6 @@ exports
     intOracles : IntThmId ==> set of Oracle;
     extConcl : ExtThmId ==> ExtProp;
     checkInt : IntChecker * Snapshot ==> IntThmId | <CheckFailed>;
-    refuteInt : IntChecker * Snapshot ==> IntThmId | <CheckPassed>;
     judge : Snapshot * Claim ==> IntThmId | <Unjudged>;
     conjInt : IntThmId * IntThmId ==> IntThmId;
     checkExt : ExtChecker * Snapshot ==> ExtThmId | <CheckFailed>;
@@ -41,11 +40,10 @@ types
   Caps = token;
 
   IntPasses :: checker : IntChecker;
-  IntFails :: checker : IntChecker;
   Meets :: claim : Claim;
 
-  -- REQ-11 REQ-33: internal specification atoms cover trajectory checks and judge claims.
-  IntAtom = IntPasses | IntFails | Meets;
+  -- REQ-11 REQ-33: internal specification atoms cover deterministic trajectory checks and judge claims.
+  IntAtom = IntPasses | Meets;
 
   -- REQ-11 REQ-33: internal specification is a non-empty conjunction of internal atoms.
   IntSpec = set1 of IntAtom;
@@ -92,18 +90,21 @@ types
     intThm : [IntThmId]
     extThms : set of ExtThmId
 
--- REQ-11 REQ-13 REQ-25 REQ-33: kernel facts stay anchored strictly on captured or advanced trail snapshots, with separate internal and external theorem stores.
+-- REQ-11 REQ-13 REQ-22 REQ-23 REQ-25 REQ-26 REQ-33: kernel facts stay anchored strictly on an acyclic trail of captured or advanced snapshots, with separate internal and external theorem stores.
 state Kernel of
   trail : map Snapshot to [Snapshot]
   intTheorems : map IntThmId to IntThm
   extTheorems : map ExtThmId to ExtProp
   goals : map ScopeId to Goal
 inv mk_Kernel(tr, it, et, gl) ==
-  (forall s in set dom tr & tr(s) <> nil => tr(s) in set dom tr)
+  (forall s in set dom tr & tr(s) <> nil => tr(s) in set dom tr and not descends(tr, s, tr(s)))
   and (forall t in set rng it & t.concl.subject in set dom tr)
   and (forall e in set rng et &
          e.after in set dom tr
-         and (is_ExtRegressed(e.atom) => e.atom.since in set dom tr))
+         and (is_ExtRegressed(e.atom) =>
+                e.atom.since in set dom tr
+                and e.after <> e.atom.since
+                and descends(tr, e.atom.since, e.after)))
   and (forall g in set rng gl & g.start in set dom tr)
 init s == s = mk_Kernel({|->}, {|->}, {|->}, {|->})
 end
@@ -156,10 +157,9 @@ operations
   post (r = <ActFailed> and trail = trail~)
        or (r <> <ActFailed> and r not in set dom trail~ and trail = trail~ munion {r |-> s});
 
-  -- REQ-8 REQ-15 REQ-21: evaluates a prompt with capability parameter; returns an answer without mutating kernel facts.
-  eval(p : Prompt, caps : Caps) r : Answer
-  ext rd trail, intTheorems, extTheorems, goals
-  post true;
+  -- Evaluates a prompt with a capability parameter; returns an answer distinct from snapshots and theorems without constraining kernel state.
+  eval : Prompt * Caps ==> Answer
+  eval(p, caps) == is not yet specified;
 
   -- REQ-11 REQ-33: reads the conclusion of an issued internal theorem.
   intConcl(t : IntThmId) r : IntProp
@@ -186,7 +186,7 @@ operations
   pre g.start in set dom trail
   post r not in set dom goals~ and goals = goals~ munion {r |-> g};
 
-  -- REQ-11 REQ-17 REQ-21 REQ-33: runs a deterministic internal trajectory check on any registered snapshot without oracles.
+  -- REQ-11 REQ-21 REQ-33: runs a deterministic internal trajectory check on any registered snapshot without oracles.
   checkInt(c : IntChecker, s : Snapshot) r : IntThmId | <CheckFailed>
   ext rd trail
       wr intTheorems
@@ -195,16 +195,6 @@ operations
        or (r <> <CheckFailed>
            and r not in set dom intTheorems~
            and intTheorems = intTheorems~ munion {r |-> mk_IntThm(mk_IntProp(s, {mk_IntPasses(c)}), {})});
-
-  -- REQ-14 REQ-33: runs a deterministic internal trajectory check and records failure on any registered snapshot without oracles.
-  refuteInt(c : IntChecker, s : Snapshot) r : IntThmId | <CheckPassed>
-  ext rd trail
-      wr intTheorems
-  pre s in set dom trail
-  post (r = <CheckPassed> and intTheorems = intTheorems~)
-       or (r <> <CheckPassed>
-           and r not in set dom intTheorems~
-           and intTheorems = intTheorems~ munion {r |-> mk_IntThm(mk_IntProp(s, {mk_IntFails(c)}), {})});
 
   -- REQ-11 REQ-21 REQ-34: runs a kernel oracle judge that only mints a Meets claim on a registered snapshot.
   judge(s : Snapshot, cl : Claim) r : IntThmId | <Unjudged>
@@ -227,7 +217,7 @@ operations
   post r not in set dom intTheorems~
        and intTheorems = intTheorems~ munion {r |-> conjIntThm(intTheorems~(a), intTheorems~(b))};
 
-  -- REQ-11 REQ-13 REQ-17 REQ-21 REQ-24 REQ-33: runs an external reconciliation check on an un-superseded frontier snapshot without oracles.
+  -- REQ-11 REQ-13 REQ-21 REQ-24 REQ-33: runs an external reconciliation check on an un-superseded frontier snapshot without oracles.
   checkExt(c : ExtChecker, s : Snapshot) r : ExtThmId | <CheckFailed>
   ext rd trail
       wr extTheorems
@@ -237,7 +227,7 @@ operations
            and r not in set dom extTheorems~
            and extTheorems = extTheorems~ munion {r |-> mk_ExtProp(s, mk_ExtPasses(c))});
 
-  -- REQ-14 REQ-33: runs an external reconciliation check on an un-superseded frontier snapshot and records failure.
+  -- REQ-14 REQ-22 REQ-23 REQ-26 REQ-33: runs an external reconciliation check on an un-superseded frontier snapshot and records failure for regression derivation.
   refuteExt(c : ExtChecker, s : Snapshot) r : ExtThmId | <CheckPassed>
   ext rd trail
       wr extTheorems

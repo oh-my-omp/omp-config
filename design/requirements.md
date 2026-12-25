@@ -66,11 +66,11 @@
 - REQ-14 Spec 原子：加入 Regressed
   - all: contract
 - REQ-15 求值原语：一个原语加能力参数
-  - all: contract
+  - all: code
 - REQ-16 goal 范围的生命周期：跨 cell 交互推进
   - all: code
 - REQ-17 环境指纹：3，且不强制要求PATH采集，这不应该纳入观察范围，为什么要选一个很容易变化的值来做观察目标？这在没必要的时候是纯粹的噪音
-  - "不强制要求PATH采集，这不应该纳入观察范围": contract
+  - all: code
 - REQ-18 Goal/Thm 复杂度：保持极简加外层包装
   - all: contract
 - REQ-19 Snapshot 锚点：会话条目即快照

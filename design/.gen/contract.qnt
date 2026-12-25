@@ -16,9 +16,8 @@ module omomp_proofKernel {
   type Answer = str
   type Caps = str
   type IntPasses = { checker: IntChecker }
-  type IntFails = { checker: IntChecker }
   type Meets = { claim: Claim }
-  type IntAtom = | IntAtom_IntFails(IntFails) | IntAtom_IntPasses(IntPasses) | IntAtom_Meets(Meets)
+  type IntAtom = | IntAtom_IntPasses(IntPasses) | IntAtom_Meets(Meets)
   type IntSpec = Set[IntAtom]
   type IntProp = { subject: Snapshot, spec: IntSpec }
   type ExtPasses = { checker: ExtChecker }
@@ -33,7 +32,6 @@ module omomp_proofKernel {
   pure val initial: Kernel = { trail: Map(), intTheorems: Map(), extTheorems: Map(), goals: Map() }
   type Act_Result = | Act_Result_ActFailed | Act_Result_Snapshot(Snapshot)
   type CheckInt_Result = | CheckInt_Result_CheckFailed | CheckInt_Result_IntThmId(IntThmId)
-  type RefuteInt_Result = | RefuteInt_Result_CheckPassed | RefuteInt_Result_IntThmId(IntThmId)
   type Judge_Result = | Judge_Result_Unjudged | Judge_Result_IntThmId(IntThmId)
   type CheckExt_Result = | CheckExt_Result_CheckFailed | CheckExt_Result_ExtThmId(ExtThmId)
   type RefuteExt_Result = | RefuteExt_Result_CheckPassed | RefuteExt_Result_ExtThmId(ExtThmId)
@@ -47,7 +45,6 @@ module omomp_proofKernel {
     | extConcl({ t: ExtThmId, result: ExtProp })
     | openGoal({ g: Goal, result: ScopeId })
     | checkInt({ c: IntChecker, s: Snapshot, result: CheckInt_Result })
-    | refuteInt({ c: IntChecker, s: Snapshot, result: RefuteInt_Result })
     | judge({ s: Snapshot, cl: Claim, result: Judge_Result })
     | conjInt({ a: IntThmId, b: IntThmId, result: IntThmId })
     | checkExt({ c: ExtChecker, s: Snapshot, result: CheckExt_Result })
