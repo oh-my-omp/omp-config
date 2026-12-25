@@ -24,7 +24,7 @@
 			{
 				"tool": "eval",
 				"isError": false,
-				"inputPattern": "^(?!.*(tool\\.bash\\([^)]*pty[\"'\\\\]*\\s*:\\s*[tT]rue|tool\\.write_stdin\\())(?=.*(?:\"command\":\"|command\\\\\":\\\\\"|[;&|(`]\\s*|\\\\n\\s*|\\[\\\\\"|\\(\\\\\")\\s*(?:(?:timeout\\s+\\S+|sudo(?:\\s+-\\S+)*|env(?:\\s+\\w+=\\S*)*|nohup|exec|command)\\s+)?ssh(?![\\w.-])(?!\\s+-[GVO]\\b))"
+				"inputPattern": "^(?!.*(tool\\.bash\\([^)]*pty[\"'\\\\]*\\s*:\\s*[tT]rue|tool\\.terminal_steps\\())(?=.*(?:\"command\":\"|command\\\\\":\\\\\"|[;&|(`]\\s*|\\\\n\\s*|\\[\\\\\"|\\(\\\\\")\\s*(?:(?:timeout\\s+\\S+|sudo(?:\\s+-\\S+)*|env(?:\\s+\\w+=\\S*)*|nohup|exec|command)\\s+)?ssh(?![\\w.-])(?!\\s+-[GVO]\\b))"
 			}
 		]
 	},
