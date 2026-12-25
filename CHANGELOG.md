@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-26
+
 ### Changed
 
 - The summary written at a compaction keeps the assistant's decisions with their reasons and rejected alternatives, approaches proved wrong with the evidence, and facts that took work to find; entries of the previous summary stay until something replaces them or their work has landed
