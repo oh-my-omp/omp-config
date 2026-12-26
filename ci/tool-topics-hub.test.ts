@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { InternalUrlRouter, type ResolveContext } from "@oh-my-pi/pi-coding-agent/internal-urls";
 import { AgentRegistry } from "@oh-my-pi/pi-coding-agent/registry/agent-registry";
 import { isLocalAgentSession } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
-import { getToolTopicInjections, registerToolTopics } from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
+import {
+	clearSessionToolTopics,
+	getToolTopicInjections,
+	registerToolTopics,
+	setSessionToolTopicSource,
+	upsertSessionToolTopic,
+} from "../agent/extensions/_shared/omomp-shared/internal-url.ts";
 import type { ToolDocs } from "../agent/extensions/tool-topics/catalog.ts";
 import { installToolTopicInjection } from "../agent/extensions/tool-topics/injection.ts";
 import { publishTopics } from "../agent/extensions/tool-topics/registry.ts";
@@ -247,5 +253,38 @@ describe("tool-topics unified help:// integration and auto-injection", () => {
 				expect(attached.warnings).toEqual([]);
 			},
 		);
+	});
+
+	test("synced internal-url supports dynamic session tool topic upsert, source registration, and clearing", async () => {
+		await inSession({ read: { sources: "# Native read sources" } }, async (_host, help) => {
+			const session = AgentRegistry.global().get(SESSION.id)?.session;
+			if (!session || !isLocalAgentSession(session)) throw new Error("the test session is not registered");
+
+			expect(
+				upsertSessionToolTopic(session, "dynamic-owner", {
+					tool: "read",
+					topic: "live",
+					title: "Live",
+					when: "when reading",
+					body: "# Live body v1",
+				}),
+			).toEqual({ kind: "written" });
+			expect(await help("help://read/live")).toBe("# Live body v1");
+
+			let dynamicBody = "# Dynamic source v1";
+			expect(
+				setSessionToolTopicSource(session, "dynamic-owner", {
+					tool: "read",
+					topics: () => ({ stream: () => dynamicBody }),
+				}),
+			).toEqual({ kind: "registered" });
+			expect(await help("help://read/stream")).toBe("# Dynamic source v1");
+
+			dynamicBody = "# Dynamic source v2";
+			expect(await help("help://read/stream")).toBe("# Dynamic source v2");
+
+			clearSessionToolTopics(session, "dynamic-owner", "read");
+			expect(await help("help://read")).toBe("help://read/sources");
+		});
 	});
 });
