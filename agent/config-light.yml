@@ -3,8 +3,10 @@ extensions:
 disabledExtensions:
   - extension-module:fork-task
   - extension-module:isolation-nudge
+  - extension-module:orchestrator-kb
   - extension-module:task-completion-judge
   - extension-module:task-split-check
+  - extension-module:todo-overtime
   - extension-module:tool-policy-nag
   - extension-module:turn-judge
   - extension-module:user-intent

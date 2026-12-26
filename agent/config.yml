@@ -50,7 +50,6 @@ todo:
   enabled: true
 task:
   eager: preferred
-  maxRuntimeMs: 0
   completionProbe: false
   structured: true
   disabledAgents:
@@ -60,13 +59,9 @@ task:
     - security-reviewer
   agentSoftRequestBudget:
     task:low: 120
-  agentPrewalk:
-    {}
   isolation:
     enabled: true
     merge: branch
-  enableLsp: false
-  enableEffort: false
   maxConcurrency: 64
   maxEffort: high
   maxRecursionDepth: 5

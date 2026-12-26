@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applySnapshot } from "../agent/extensions/omp-config-autoupdate/omp-config-update.ts";
+import { applySnapshot, LOCAL_CONFIG_FIELDS, SEED_CONFIG_FIELDS } from "../agent/extensions/omp-config-autoupdate/omp-config-update.ts";
 
 describe("omp-config-update migrations", () => {
 	test("migrates tools.xdevDocs to tools.commandDocs and cleans up thinking-translator.json and deprecated extension dirs", async () => {
@@ -168,6 +168,32 @@ describe("omp-config-update migrations", () => {
 			};
 			expect(distinct.modelRoles).toEqual({ "task-low": "pool/low" });
 			expect(distinct.task?.agentModelOverrides).toEqual({ "task:readonly": "pool/readonly-only" });
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("treats task.agentModelOverrides as machine-local rather than seeded", async () => {
+		expect(LOCAL_CONFIG_FIELDS).toContain("task.agentModelOverrides");
+		expect(SEED_CONFIG_FIELDS).not.toContain("task.agentModelOverrides");
+
+		const root = mkdtempSync(join(tmpdir(), "omp-config-local-overrides-"));
+		const source = join(root, "source");
+		const agentDir = join(root, "agent");
+		try {
+			mkdirSync(join(source, "agent"), { recursive: true });
+			writeFileSync(join(source, "agent", "config.yml"), "task:\n  eager: preferred\n");
+
+			mkdirSync(agentDir, { recursive: true });
+			writeFileSync(join(agentDir, "config.yml"), "task:\n  eager: preferred\n  agentModelOverrides:\n    custom:agent: pool/custom\n");
+
+			const report = await applySnapshot({ source, agentDir, previousCommit: undefined, check: false, plugins: false });
+			expect(report.errors).toEqual([]);
+			expect(report.conflicts).toEqual([]);
+			const kept = Bun.YAML.parse(readFileSync(join(agentDir, "config.yml"), "utf8")) as {
+				task?: { agentModelOverrides?: Record<string, unknown> };
+			};
+			expect(kept.task?.agentModelOverrides).toEqual({ "custom:agent": "pool/custom" });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

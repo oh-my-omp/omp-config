@@ -87,6 +87,7 @@ export const APPLIED_MARKER = ".omp-config-applied";
 export const LOCAL_CONFIG_FIELDS: readonly string[] = [
 	"providers.webSearchOrder",
 	"modelRoles",
+	"task.agentModelOverrides",
 	"defaultThinkingLevel",
 	"skills",
 	"symbolPreset",
@@ -107,14 +108,7 @@ export const LOCAL_CONFIG_FIELDS: readonly string[] = [
 	"claudeResets",
 ];
 
-export const SEED_CONFIG_FIELDS: readonly string[] = [
-	"browser",
-	"composer",
-	"cycleOrder",
-	"task.maxConcurrency",
-	"task.agentModelOverrides",
-	"retry.fallbackChains",
-];
+export const SEED_CONFIG_FIELDS: readonly string[] = ["browser", "composer", "cycleOrder", "task.maxConcurrency", "retry.fallbackChains"];
 
 export const MACHINE_LIST_FIELDS: readonly string[] = ["extensions", "disabledProviders"];
 

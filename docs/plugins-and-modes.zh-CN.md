@@ -24,7 +24,7 @@
 | [`https://github.com/oh-my-omp/omp-ask-ng#release`](https://github.com/oh-my-omp/omp-ask-ng) | `omp-ask-ng` | 必装（GitHub） | — |
 | [`https://github.com/oh-my-omp/omp-peers#release`](https://github.com/oh-my-omp/omp-peers) | `omp-peers` | 必装（GitHub） | — |
 | [`https://github.com/oh-my-omp/omp-sessions#release`](https://github.com/oh-my-omp/omp-sessions) | `omp-sessions` | 必装（GitHub） | — |
-| [`https://github.com/oh-my-omp/omp-subagent-ng#release`](https://github.com/oh-my-omp/omp-subagent-ng) | `omp-subagent-ng` | 必装（GitHub） | 提供 `fork_task`、`flow`、`subagent_swarm`、子代理名册（`task:*`、`mentor:default`、`discuss:*`、`reviewer`）以及扩展 `task-split-check`、`isolation-nudge`、`task-completion-judge`、`user-prompt-inject`、`subagent-usage`；`agent/config.yml` 绑定名册的模型并设置 `task.maxRecursionDepth: 5`。 |
+| [`https://github.com/oh-my-omp/omp-subagent-ng#release`](https://github.com/oh-my-omp/omp-subagent-ng) | `omp-subagent-ng` | 必装（GitHub） | 提供 `fork_task`、`flow`、`subagent_swarm`、子代理名册（`task:*`、`mentor:default`、`discuss:*`、`reviewer`、`flow:*`、`swarm:orchestrator`、`fork:self`）以及扩展 `task-split-check`、`isolation-nudge`、`task-completion-judge`、`todo-overtime`、`user-prompt-inject`、`subagent-usage`、`role-guard`、`delegation-guard`、`orchestrator-kb`；`agent/config.yml` 在 `modelTags` 登记名册模型角色并设置 `task.maxRecursionDepth: 5`。 |
 | [`# https://github.com/oh-my-omp/omp-remote-build#release`](https://github.com/oh-my-omp/omp-remote-build) | `omp-remote-build` | 可选（默认注释） | — |
 
 ### todo-ng
@@ -51,10 +51,10 @@
 | 环境变量 `OMOMP_MODE` | 未设置（视为 `full`） | `light`；[`append-system-model`](prompts-and-context.zh-CN.md#append-system-model) 片段用 `mode` / `exclude.mode` 按它选择，因此仓库自带的决策支持片段（`mode: full`）不注入 |
 | `task.eager` | `preferred` | `default` |
 | `bashInterceptor.enabled` | `true`（`config.yml` 的规则把 `cat`/`grep`/`find`/`sed -i`/`echo >` 等转向专用工具） | `false`：`bash` 直接执行这些命令，不拦截 |
-| `disabledExtensions` | 无 | 禁用以下扩展：插件 `omp-subagent-ng` 的入口 `fork-task`、`isolation-nudge`、`task-completion-judge`、`task-split-check` 与 `user-prompt-inject`，以及本地的 `tool-policy-nag`、`turn-judge`、`user-intent` 与 `watchdog-agent` |
+| `disabledExtensions` | 无 | 禁用以下扩展：插件 `omp-subagent-ng` 的入口 `fork-task`、`isolation-nudge`、`orchestrator-kb`、`task-completion-judge`、`task-split-check`、`todo-overtime` 与 `user-prompt-inject`，以及本地的 `tool-policy-nag`、`turn-judge`、`user-intent` 与 `watchdog-agent` |
 | `config.yml` 的 `extensions` 路径列表 | 加载 `extensions-last/system-prompt-replace` | `config-light.yml` 用自己的列表覆盖 `extensions`，同样最后加载 `extensions-last/system-prompt-replace`（其 `REPLACE-SYSTEM-*.yml` 规则用 `mode` / `exclude.mode` 区分模式，仓库自带规则写 `mode: full`）；`omp-light.ts` 读取本机 `config.yml`，把不含 `/extensions-last/` 的本机条目（如 `~/.claude`）通过 `-e` 传回 |
 | 其余本地扩展 | 启用 | 保留：`append-system-model`、`ast-top-level`、`child-memory-warning`、`delete-guard`、`harness-restart`、`lang-nag`、`model-compaction`、`omomp-changelog`、`omomp-lang`、`omp-config-autoupdate`、`repo-rules`、`tool-topics`、`wait-guard`、`wt-tool`（轻量模式下 OMP 自有工具的说明同样有表层文本与 `Topics` 索引；插件工具保留自身说明） |
-| 已安装插件 | 全部加载 | 全部加载，除上面 `disabledExtensions` 列出的 `omp-subagent-ng` 扩展入口外；其 `flow`、`swarm` 与 `subagent-usage` 入口保持加载 |
+| 已安装插件 | 全部加载 | 全部加载，除上面 `disabledExtensions` 列出的 `omp-subagent-ng` 扩展入口外；其 `flow`、`swarm`、`subagent-usage`、`role-guard` 与 `delegation-guard` 入口保持加载 |
 | 轻量模式减少的本地工具 | — | 无（`fork_task` 是插件 `omp-subagent-ng` 的工具，其 `fork-task` 扩展入口被 `config-light.yml` 禁用） |
 
 **启动器安装**：`/update-omp` 和启动自动更新会把 `agent/omp-light.ts` 安装到 `PATH` 上 `omp` 所在目录（POSIX/macOS/Linux 为可执行文件 `omp-light`；Windows 为用 `bun build --compile` 从 `omp-light.ts` 编译出的 `omp-light.exe`，所以安装或更新启动器时 `PATH` 上要有 `bun`）。`omp-light` 从 `PI_CODING_AGENT_DIR`（未设置时为 `~/.omp/agent`）读取 `config-light.yml` 和 `APPEND_SYSTEM_LIGHT.md`，任一文件缺失即退出，其余命令行参数原样传给 `omp`。

@@ -4,7 +4,7 @@
 
 本节点设计 omp-config 的配置检查：在一次性环境里安装最新 omp，用仓库自己的更新器应用配置，再跑真实 session，其模型请求由检查自带的脚本化模型服务器应答（加 `--live` 时改由 Kilo 网关的免费模型应答），把 omp 和扩展打印的故障与警告去重后逐个报告出来。代码检查——`bun install`、`bun run typecheck`（`tsc --noEmit`）、`bun run lint`（Biome 格式与 lint）、`bun run test`（`ci/` 下的单元测试，如 `ci/omp-config-update.test.ts`）、shared 门禁 `deps.ts gate` 与共享副本比对——由 `omomp-check` workflow 运行；这些规则在仓库 `AGENTS.md` 的代码规范一节，不属于本节点。该 workflow、其门禁与追踪 Issue 反馈见 [omomp-check workflow](#omomp-check-workflow) 一节。
 
-- **拥有**：检查运行的阶段、诊断的判据与分类、模型服务器、免费模型和影子模型的接入，以及 `omomp-check` workflow 的触发方式。
+- **拥有**：检查运行的阶段、诊断的判据与分类、模型服务器与免费模型的接入，以及 `omomp-check` workflow 的触发方式。
 - **不拥有**：配置项本身的规则（仓库 `README.zh-CN.md` 与 `docs/*.zh-CN.md`，英文版 `README.md` 与 `docs/*.md`）；更新器写什么、删什么（`agent/extensions/omp-config-autoupdate/omp-config-update.ts`）；各扩展的行为（`docs/prompts-and-context.zh-CN.md`、`docs/agents.zh-CN.md` 与 `docs/extensions.zh-CN.md`）。
 - **非目标**：让模型执行任务或调用工具；验证付费 helper 的判定（`task-split-check`、`task-completion-judge`）；TUI 专属行为；在 CI 中运行。
 - **输入**：仓库工作区（被检查对象），npm 上的 `@oh-my-pi/pi-coding-agent`，`install-plugins.sh` 声明的插件，以及仅在 live 模式下使用的 Kilo 网关匿名免费模型。
@@ -19,7 +19,7 @@
 
 1. **omp 不用退出码表达配置故障。** 扩展 import 抛错、`session_start` 或 `before_agent_start` 抛错、system-prompt-replace 规则找不到目标，进程都以 0 退出。故障出现在 stderr（如 `Failed to load extension …`、`system-prompt-replace: … found no target …`），RPC 的 `extension_error` 事件，`$HOME/.omp/logs/omp.<date>.<pid>.log` 中 `warn` / `error` 级记录。
 2. **一部分故障要真实模型请求才出现。** `before_agent_start` 只在 prompt 被准备时运行，而 omp 在此之前检查模型凭据；没有可用模型时，启动类检查走不到这些钩子。
-3. **配置引用检查没有凭据的模型。** `task.agentModelOverrides` 引用 anthropic 与 commandcode 模型。翻译偏好归插件与本机，本检查不分发或读取。扩展模型角色（`@task-completion-judge`、`@task-split-check`）放在本机 `modelRoles`，检查不指定它们，所以这些扩展继续走宿主 `default` 角色链（绑定免费模型），或自行报告“没有模型”。
+3. **模型绑定属于本机配置。** 子代理名册角色与扩展模型角色（`@task-high`、`@task-low`、`@task-completion-judge`、`@task-split-check` 等）都放在本机 `modelRoles`，翻译偏好归插件与本机。检查在 `modelRoles` 中将 OMP 内置角色绑定到免费模型，未单独指定自定义扩展或名册角色，所以这些扩展继续走宿主 `default` 角色链（绑定免费模型），或自行报告“没有模型”。
 4. **Kilo 网关的 `:free` 模型允许匿名调用、不计费**（kilo.ai 文档：每 IP 每小时 200 次）。`nvidia/nemotron-3-ultra-550b-a55b:free` 能处理完整配置的 system prompt（约 2 万 token）。同期实测：`bansos` 免费 Muse 与 Zen big-pickle 返回 429 `FreeUsageLimitError`；`opencode-go` 按官方价目收费；Kilo `cohere/north-mini-code:free` 对完整配置的请求返回 422。
 
 ### 需求
@@ -39,7 +39,6 @@
   - `provider`：仅 live 模式：免费模型服务失败（HTTP 408、429、5xx，或连接、DNS 错误）。本地模式下这类失败一律记为 `config`。
 - **发现**：类别相同、归一化文本相同的全部诊断合成的一条记录。归一化把临时根目录下的 HOME 换成 `~`、其余临时路径换成 `<tmp>`，并去掉模块缓存参数 `?mtime=…`。发现的标识是“类别 + 归一化文本”的 SHA-256 前 12 位十六进制；不同运行、不同机器上，类别和归一化文本都相同时得到同一个标识，故障文字里还有别的变动部分时标识会变。
 - **免费模型**：`models.yml` 中的 provider `ci-free`，`auth: none`，检查的主模型与全部 `modelRoles` 都是它。本地模式下它的 base URL 是检查的模型服务器；live 模式（`--live` 或 `CI_LIVE_MODEL=1`）下是 Kilo 网关。
-- **影子模型**：检查运行在 `models.yml` 中为配置引用的每个 `provider/model` 登记的同名条目（`auth: none`，`api: openai-completions`）。它的请求发往本机回环上检查的模型服务器：本地模式下服务器用脚本化回复应答；live 模式下把请求里的模型名换成免费模型后转发给 Kilo。配置因此不经修改就能在没有付费凭据的机器上解析并调用它引用的模型。
 - **模型服务器**：检查在 `127.0.0.1`（随机端口）上的 HTTP 服务器。它用 omp 自己的 OpenAI chat 编解码（`@oh-my-pi/pi-ai/providers/openai-chat-server`）解析 chat-completions 请求；本地模式下用 omp 的 mock 模型（`@oh-my-pi/pi-ai/providers/mock`）应答流式与非流式请求：判定问题（omp 文本判定格式）取第一个给出的答案（选项标签、等级 `0`，是非题答 `NO`）；检查的 prompt 与其余请求都答 `OK`。`GET /<provider>/v1/models` 列出检查为该 provider 登记的模型；其他路径回 404，只记入列表。报告在“Model server requests”下列出每个请求。
 - **主机噪声**：由主机自身状况或检查自己的模型设置引起、与仓库配置无关的日志 `warn`，在 `ci/check.ts` 的 `HOST_LOG_WARNINGS` 中逐条列出，每条写明它对应的事实。
 
@@ -62,7 +61,7 @@ flowchart LR
 |---|---|---|
 |install|`bun install -g @oh-my-pi/pi-coding-agent@${OMP_VERSION:-latest}`，`omp --version`|失败为 `environment`，检查就此结束|
 |apply|`bun agent/extensions/omp-config-autoupdate/omp-config-update.ts apply --source <仓库> --agent-dir … --json`|stderr 每行；JSON 报告的 `errors`；`pluginsMissing` 每项；没有 JSON 报告。没有报告或存在任何 `errors` 条目时检查就此结束：预检与插件错误会让更新器在写入任何文件之前停止，写入错误则留下未完成的切换，两者都不会留下可供 session 运行的完整配置|
-|models|写 `models.yml`（免费模型 + 影子模型），把 `config.yml` 的 `modelRoles` 设为免费模型，`skills.enabled` 设为 `false`|无|
+|models|写 `models.yml`（免费模型），把 `config.yml` 的 `modelRoles` 设为免费模型，`skills.enabled` 设为 `false`|无|
 |full session、light session|RPC 模式启动，等 `ready` 后发一条 prompt，保持 stdin 直到 `prompt_result`，再关闭并等进程退出|见下方判据|
 |omp 日志|读 `$HOME/.omp/logs/*.log` 的 `warn`、`error` 记录|不属于主机噪声的每条记录|
 
@@ -81,7 +80,7 @@ session 阶段的每一项都是一条诊断：
 - 没有任何 assistant 回复，或超过 300 秒未结束；
 - 进程退出码非 0。
 
-live 模式下免费模型失败会连带产生别的诊断，它们也记为 `provider`：session 中所有失败回复都符合 R3 条件时，该 session 的 `prompt_result` 未完成和非零退出；omp 日志记录的 `error` 或 `errorMessage` 字段是免费模型服务失败（连接、DNS、超时、限流、5xx）时，该记录。模型服务器无法解析某个 chat-completions 请求时，记一条 `config` 诊断；live 模式下转发的请求收到上游 HTTP 400 及以上的响应时，记一条 `provider` 诊断。
+live 模式下免费模型失败会连带产生别的诊断，它们也记为 `provider`：session 中所有失败回复都符合 R3 条件时，该 session 的 `prompt_result` 未完成和非零退出；omp 日志记录的 `error` 或 `errorMessage` 字段是免费模型服务失败（连接、DNS、超时、限流、5xx）时，该记录。模型服务器无法解析某个 chat-completions 请求时，记一条 `config` 诊断。
 
 同一个故障会在多处出现：完整模式和轻量模式各打印一次，omp 日志里再记一次。报告不逐条列诊断，而是按发现列出，每条发现写明标识、类别、各阶段出现次数和归一化文本。以下规则让同一故障的不同表述得到同一标识：
 
@@ -116,14 +115,13 @@ flowchart TB
 - **手动入口，不进 workflow。** 检查跑真实的 omp 会话，属于端到端运行；CI 只跑 `omomp-check` 的确定性代码检查。改动配置、扩展或插件清单之后手动运行它。
 - **默认用脚本化的本地模型。** 检查验证的是配置能加载、一次真实 prompt 期间钩子正常运行，不检查模型的措辞。在本机回环上应答每个模型请求，使检查确定、不依赖第三方额度、不需要 API key；回复出自 omp 自己的编解码与 mock 模型，线上格式就是 omp 自己提供的格式。代价：脚本不认识其 prompt 的 helper 收到 `OK`；该 helper 因此报警告时会作为发现出现，届时扩展脚本。
 - **live 模式下，免费模型选 Kilo `nvidia/nemotron-3-ultra-550b-a55b:free`。** 因为域性质 4，其余候选或额度耗尽、或收费、或拒绝完整配置的请求。代价：共享的出口 IP 可能已用完每小时 200 次的额度，此时检查以退出码 2 结束（R3）。重审条件：该模型下线，或出现频繁的 429。可用 `CI_FREE_MODEL`、`CI_FREE_BASE_URL` 换模型而不改代码。
-- **影子模型而不是配置覆盖。** 将 `task.agentModelOverrides` 覆盖为免费模型会改动被检查配置；影子模型仅改本机 `models.yml`。`ci/check.ts` 从 `config.yml` 的 `task.agentModelOverrides` 生成列表，不读插件配置；仅写在扩展源码里的模型不在其中。仅在 `task` 等工具中调用的 helper 不被文字 prompt 触发，凭据行为不在覆盖范围。
 - **始终安装最新 omp。** 操作员裁决：机器通过 `omp update` 跟随最新版，检查也跟随。代价：上游的变化会让与之无关的提交也变红；这类红是真实的兼容性问题，比如 system-prompt-replace 规则的目标被上游删掉。可用 `OMP_VERSION` 检查指定版本。
 - **插件不钉版本。** 与 `install-plugins.sh` 一致：检查装的就是机器会装的。
 - **stderr 每行都是诊断；日志只排除主机噪声。** 扩展警告不设白名单，因为一条被放行的警告就是一个被接受的缺陷，应当修配置或开 issue。主机噪声只覆盖与配置无关的事实：没有本地模型服务器；没有 D-Bus。
 
 ## 覆盖边界
 
-检查覆盖：仓库配置能被更新器应用（结构化文件可解析、插件可安装）；完整模式和轻量模式下全部本地扩展与插件能加载；一次真实 prompt 期间 `session_start`、`before_agent_start`、`context` 等钩子不报错；适用于该会话（每种模式下它的主会话与模型）的 system-prompt-replace 规则全部找到目标，限定子代理、其他模型或其他委派倾向（`delegation`）的规则不在覆盖范围；配置引用的模型在影子模型下可解析。
+检查覆盖：仓库配置能被更新器应用（结构化文件可解析、插件可安装）；完整模式和轻量模式下全部本地扩展与插件能加载；一次真实 prompt 期间 `session_start`、`before_agent_start`、`context` 等钩子不报错；适用于该会话（每种模式下它的主会话与模型）的 system-prompt-replace 规则全部找到目标，限定子代理、其他模型或其他委派倾向（`delegation`）的规则不在覆盖范围。
 
 检查不覆盖：
 
