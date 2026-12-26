@@ -2,14 +2,10 @@
 
 ## [Unreleased]
 
-### Added
-
-- Registered the eight colon-free subagent roster model roles (`task-high`, `task-mid`, `task-low`, `task-free`, `discuss-divergent`, `discuss-steady`, `mentor-default`, `reviewer`) in `agent/config.yml` `modelTags` and added an idempotent updater migration moving existing machine `task.agentModelOverrides` roster entries into `modelRoles` without overwriting already-assigned roles.
-
 ### Changed
 
-- Removed host-default `task.*` entries (`task.maxRuntimeMs`, `task.agentPrewalk`, `task.enableLsp`, `task.enableEffort`) from `agent/config.yml`, moved `task.agentModelOverrides` from `SEED_CONFIG_FIELDS` to `LOCAL_CONFIG_FIELDS`, added `extension-module:orchestrator-kb` and `extension-module:todo-overtime` to `agent/config-light.yml`, and removed obsolete `task.agentModelOverrides` shadow-model collection from `ci/check.ts` ([#713](https://github.com/oh-my-omp/omp-config/issues/713)).
-- Removed the legacy roster literal bindings from `agent/config.yml` `task.agentModelOverrides` and updated `help://eval/workflow`, `help://task/judge`, `docs/agents*.md`, `README*.md`, and `AGENTS.md` to use `modelRoles` (`@task-low`, `@task-mid`, etc.) as the single authoritative model source and warn against colon-colliding `@task:low`.
+- Decoupled `agent/config.yml` from `omp-subagent-ng` internal roster bindings: removed `task.disabledAgents` (unblocking OMP's bundled agents), removed `task.agentSoftRequestBudget.task:low` and `omp-subagent-ng` `modelTags` entries, enabled `task.perCallModel: "on"`, moved `task.perCallModelAllow` and `task.agentModelOverrides` to `LOCAL_CONFIG_FIELDS`, and removed automatic roster `task.agentModelOverrides` → `modelRoles` migration ([#715](https://github.com/oh-my-omp/omp-config/issues/715)).
+- Removed host-default `task.*` entries (`task.maxRuntimeMs`, `task.agentPrewalk`, `task.enableLsp`, `task.enableEffort`) from `agent/config.yml`, added `extension-module:orchestrator-kb` and `extension-module:todo-overtime` to `agent/config-light.yml`, and removed obsolete `task.agentModelOverrides` shadow-model collection from `ci/check.ts` ([#713](https://github.com/oh-my-omp/omp-config/issues/713)).
 
 ## [2.4.1] - 2026-12-26
 

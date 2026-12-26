@@ -1,8 +1,7 @@
 # Repository Guidelines
 
 `omp-config` holds the reviewable inputs of the user's Oh My Pi (`omp`)
-configuration: harness config (subagent model bindings included), prompt
-templates, local extensions, the plugin list, and the tooling that moves them between this repo
+configuration: harness config, prompt templates, local extensions, the plugin list, and the tooling that moves them between this repo
 and a machine's `~/.omp/agent`. Runtime state, plugin state, credentials and
 installed plugins never enter the repo.
 
@@ -61,12 +60,12 @@ Behavior is described where it lives; read the matching one before changing it:
   under a built-in tool's name only takes over that whole tool. Every other
   customization reaches the model as the extension's delta stream from
   `_shared/omomp-shared/context-delta.ts`.
-- **Subagents.** The roster and its dispatch extensions ship with the
-  omp-subagent-ng plugin; this repo ships no agent `.md`, registers the
-  roster's colon-free model roles in `config.yml` `modelTags` (bound in
-  machine-local `modelRoles`, with `task.agentModelOverrides` kept only for
-  per-agent overrides), and migrates existing machines' legacy roster
-  `task.agentModelOverrides` entries into `modelRoles`.
+- **Subagents.** This repo ships no agent `.md`, does not disable OMP's bundled
+  agents, and does not register `omp-subagent-ng` internal roster roles or
+  budgets in `config.yml`. It enables `task.perCallModel: "on"` and keeps
+  `modelRoles`, `task.agentModelOverrides`, and `task.perCallModelAllow`
+  machine-local (`LOCAL_CONFIG_FIELDS`). Internal orchestration belongs to
+  `omp-subagent-ng`.
 - **Commits and releases.** Commit with lgit: `git add`, then
   `uvx --from lgit-cli lgit`. Its entries go under `## [Unreleased]` of the
   repo-root `CHANGELOG.md`, which covers every file of the repo, including

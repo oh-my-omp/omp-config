@@ -10,26 +10,6 @@ disabledProviders:
   - claude-md
   - google
 modelTags:
-  task-high:
-    name: Task high tier
-  task-mid:
-    name: Task mid tier
-  task-low:
-    name: Task low tier
-  task-free:
-    name: Task free tier
-  discuss-divergent:
-    name: Discuss divergent
-  discuss-steady:
-    name: Discuss steady
-  mentor-default:
-    name: Mentor default
-  reviewer:
-    name: Reviewer
-  task-completion-judge:
-    name: Task completion judge
-  task-split-check:
-    name: Task split check
   lang-nag:
     name: Language nag judge
   tool-policy-nag:
@@ -52,13 +32,7 @@ task:
   eager: preferred
   completionProbe: false
   structured: true
-  disabledAgents:
-    - task
-    - scout
-    - sonic
-    - security-reviewer
-  agentSoftRequestBudget:
-    task:low: 120
+  perCallModel: "on"
   isolation:
     enabled: true
     merge: branch
