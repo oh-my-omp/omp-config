@@ -1,9 +1,9 @@
 import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
 import { type ExtensionAPI, type ExtensionContext, z } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
-import { openJudge } from "../_shared/judge.ts";
 import { textOf } from "../_shared/messages.ts";
 import { defineStatelessNoiseGuard, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
+import { openSharedJudge } from "../_shared/omomp-shared/shared-judge.ts";
 import { defineSettings, readSettings } from "../_shared/plugin-settings.ts";
 
 const DETECT_CHAR_LIMIT = 200;
@@ -60,7 +60,7 @@ async function replyMismatches(
 	signal: AbortSignal,
 ): Promise<boolean> {
 	try {
-		const opened = openJudge(ctx, "lang-nag");
+		const opened = openSharedJudge(ctx, { purpose: "lang-nag", overrideRole: "lang-nag", fallbackToSmol: true });
 		switch (opened.kind) {
 			case "inactive":
 				return false;

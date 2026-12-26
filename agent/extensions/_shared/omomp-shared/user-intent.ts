@@ -9,11 +9,9 @@ import {
 	z,
 	type zod,
 } from "@oh-my-pi/pi-coding-agent";
-import { resolveRoleChain } from "@oh-my-pi/pi-coding-agent/config/model-resolver";
-import { MODEL_ROLE_IDS, roleCandidatePool } from "@oh-my-pi/pi-coding-agent/config/model-roles";
-import { kindOf } from "@oh-my-pi/pi-coding-agent/judgment";
 import { journalCompletion } from "@oh-my-pi/pi-coding-agent/session/model-usage-journal";
 import { defineStatefulHarnessHandoff, getSharedCompactCoordinator, registerCompactHandoff, sessionOf } from "./compact-handoff.ts";
+import { resolveOnlineRoleModels } from "./model-policy.ts";
 
 export const USER_INTENT_SYMBOL = Symbol.for("omomp.shared.userIntent");
 export const USER_INTENT_REVISION = 2;
@@ -155,14 +153,6 @@ const WIRE_REFERENCE_RE = /\$\$(?:IMG|VID|ATT|MDL|SEC)\d+\$\$/g;
 const SECRET_PLACEHOLDER_RE = /\$\$(?:[A-Z0-9]+_)?[A-Z0-9]{4,}(?::[ULCM])?\$\$/g;
 
 const NON_HUMAN_ASK_SOURCES = new Set(["proxy", "solver", "subagent", "afk-proxy", "afk-solver", "afk-subagent"]);
-const ALLOWED_EFFORTS: readonly Effort[] = [
-	ThinkingLevel.Minimal,
-	ThinkingLevel.Low,
-	ThinkingLevel.Medium,
-	ThinkingLevel.High,
-	ThinkingLevel.XHigh,
-	ThinkingLevel.Max,
-];
 
 const anchorSchema = z.object({
 	entryId: z.string().min(1),
@@ -713,35 +703,8 @@ function defaultSessionQueryBridge(ctx: ExtensionContext): SessionQueryBridge | 
 	};
 }
 
-function parseThinkingLevel(value: unknown): UserIntentThinkingLevel | undefined {
-	if (value === "off") return "off";
-	return ALLOWED_EFFORTS.find((candidate) => candidate === value);
-}
-
 function defaultResolveModels(ctx: ExtensionContext, roles: readonly string[]): readonly UserIntentRoleModel[] {
-	const session = sessionOf(ctx);
-	const settings = session?.settings;
-	if (settings === undefined) {
-		return ctx.model ? [{ role: roles[0] ?? USER_INTENT_ROLE, model: ctx.model, level: undefined }] : [];
-	}
-	const out: UserIntentRoleModel[] = [];
-	const seen = new Set<string>();
-	for (const raw of roles) {
-		const role = raw.trim().replace(/^@/, "");
-		const builtIn = MODEL_ROLE_IDS.some((id) => id === role);
-		for (const candidate of resolveRoleChain(role, settings, roleCandidatePool(role, settings, ctx.modelRegistry))) {
-			if (!builtIn && !candidate.explicit) continue;
-			if (kindOf(candidate) !== "online") continue;
-			const key = `${candidate.model.provider}/${candidate.model.id}`;
-			if (seen.has(key)) continue;
-			seen.add(key);
-			out.push({ role, model: candidate.model, level: parseThinkingLevel(candidate.thinkingLevel) });
-		}
-	}
-	if (out.length === 0 && ctx.model !== undefined) {
-		out.push({ role: roles[0] ?? USER_INTENT_ROLE, model: ctx.model, level: undefined });
-	}
-	return out;
+	return resolveOnlineRoleModels(ctx, roles);
 }
 
 function formatDeltaPrompt(previous: UserIntentSnapshot | null, delta: UserIntentDelta): string {
@@ -939,8 +902,8 @@ export async function runUserIntentReconcile(
 
 	const role = config?.role ?? USER_INTENT_ROLE;
 	const ports = config?.ports ?? {};
-	const candidates = (ports.resolveModels ?? defaultResolveModels)(ctx, [role, "default"]);
-	if (candidates.length === 0) return { kind: "skipped", reason: `no model available for @${role} or default` };
+	const candidates = (ports.resolveModels ?? defaultResolveModels)(ctx, [role, "memory", "smol"]);
+	if (candidates.length === 0) return { kind: "skipped", reason: `no model available for @${role}, @memory, or @smol` };
 
 	const sessionQuery = (ports.resolveSessionQuery ?? defaultSessionQueryBridge)(ctx);
 	const tools = buildReconcilerTools(sessionQuery);

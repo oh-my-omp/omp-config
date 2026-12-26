@@ -1,5 +1,5 @@
 import { type ExtensionAPI, type ToolCallEventResult, z } from "@oh-my-pi/pi-coding-agent";
-import type { HelperHook } from "../_shared/helper-session.ts";
+import type { IsolatedAgentHook } from "../_shared/omomp-shared/shared-agent.ts";
 import type { EnvVar } from "./spec.ts";
 
 const bashInput = z.object({ command: z.string() });
@@ -18,7 +18,7 @@ export function withoutPrefix(command: string, prefix: string): string {
 	return rest;
 }
 
-export function bashEnvHook(env: readonly EnvVar[]): HelperHook {
+export function bashEnvHook(env: readonly EnvVar[]): IsolatedAgentHook {
 	const prefix = envPrefix(env);
 	return (pi: ExtensionAPI) => {
 		pi.on("tool_call", (event): ToolCallEventResult | undefined => {

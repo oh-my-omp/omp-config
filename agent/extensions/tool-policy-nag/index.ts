@@ -11,8 +11,8 @@ import {
 } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
-import { openJudge } from "../_shared/judge.ts";
 import { defineStatelessNoiseGuard, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
+import { openSharedJudge } from "../_shared/omomp-shared/shared-judge.ts";
 import { reportNotice } from "../_shared/report.ts";
 import { type WatchedCall, watchedCallOf } from "../_shared/tool-calls.ts";
 import { type FormLane, type IntentLane, type Lanes, type LaneWarning, type LoadedLanes, loadLanes } from "./detector-config.ts";
@@ -263,7 +263,7 @@ async function prepareIntent(nag: Nag, ctx: ExtensionContext): Promise<{ readonl
 			return unreachable;
 		}
 	}
-	const opened = openJudge(ctx, "tool-policy-nag");
+	const opened = openSharedJudge(ctx, { purpose: "tool-policy-nag", overrideRole: "tool-policy-nag", fallbackToSmol: true });
 	return opened.kind === "inactive" ? null : { judge: opened.judge, spec: loaded.spec };
 }
 

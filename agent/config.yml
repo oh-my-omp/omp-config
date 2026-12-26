@@ -9,17 +9,6 @@ disabledProviders:
   - agents-md
   - claude-md
   - google
-modelTags:
-  lang-nag:
-    name: Language nag judge
-  tool-policy-nag:
-    name: Tool policy intent judge
-  turn-judge:
-    name: Turn judge
-  user-intent:
-    name: User intent reconciler
-  watchdog-agent:
-    name: Watchdog option judge
 composer:
   shape: band
 github:

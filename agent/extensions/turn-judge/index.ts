@@ -4,9 +4,9 @@ import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@oh-my-pi/pi-
 import { askAnswers, formatAskAnswers } from "../_shared/ask-answers.ts";
 import { errorText } from "../_shared/errors.ts";
 import { tr } from "../_shared/i18n.ts";
-import { openJudge } from "../_shared/judge.ts";
 import { textOf } from "../_shared/messages.ts";
 import { defineStatelessNoiseGuard, isCompacting, registerCompactHandoff } from "../_shared/omomp-shared/compact-handoff.ts";
+import { openSharedJudge } from "../_shared/omomp-shared/shared-judge.ts";
 import { reportNotice } from "../_shared/report.ts";
 import { type InjectMode, producerMatches, targetsSession } from "../_shared/session-filter.ts";
 import { discoverSpecFiles } from "../_shared/spec-files.ts";
@@ -398,7 +398,7 @@ function notifyReports(pi: ExtensionAPI, ctx: ExtensionContext, reports: readonl
 }
 
 async function judgeSubagentTurn(pi: ExtensionAPI, ctx: ExtensionContext, admissions: AdmissionWatcher, turn: SubTurn): Promise<void> {
-	const opened = openJudge(ctx, "turn-judge");
+	const opened = openSharedJudge(ctx, { purpose: "turn-judge", overrideRole: "turn-judge", fallbackToSmol: true });
 	if (opened.kind === "inactive") return;
 	const judged = await Promise.all(
 		prepareJudgments(turn.specs, turn.timeline, turn.reply).map(({ spec, state }) => judgeSpec(opened.judge, spec, state, turn.deadline)),
@@ -491,7 +491,7 @@ export default function turnJudge(pi: ExtensionAPI): void {
 		reply: string,
 	): void => {
 		const startedAt = epoch;
-		const opened = openJudge(ctx, "turn-judge");
+		const opened = openSharedJudge(ctx, { purpose: "turn-judge", overrideRole: "turn-judge", fallbackToSmol: true });
 		if (opened.kind === "inactive") return;
 		void Promise.all(
 			prepareJudgments(specs, timeline, reply).map(async ({ spec, state }) =>

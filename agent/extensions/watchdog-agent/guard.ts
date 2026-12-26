@@ -1,5 +1,5 @@
 import { type ExtensionAPI, type ToolCallEventResult, z } from "@oh-my-pi/pi-coding-agent";
-import type { HelperHook } from "../_shared/helper-session.ts";
+import type { IsolatedAgentHook } from "../_shared/omomp-shared/shared-agent.ts";
 import { withoutPrefix } from "./env.ts";
 
 const bashInput = z.object({ command: z.string() });
@@ -7,7 +7,7 @@ const bashInput = z.object({ command: z.string() });
 const REFUSAL =
 	"watchdog-agent: this exact command already failed in this observer run, so it did not run again; a failed command may still have taken effect. End with STATUS: failed.";
 
-export function failedCommandGuard(envPrefix: string): HelperHook {
+export function failedCommandGuard(envPrefix: string): IsolatedAgentHook {
 	return (pi: ExtensionAPI) => {
 		const pending = new Map<string, string>();
 		const failed = new Set<string>();
