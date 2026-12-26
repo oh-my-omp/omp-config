@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-26
+
 ### Changed
 
 - Migrated `lang-nag`, `tool-policy-nag`, `turn-judge`, and `watchdog-agent` to `oh-my-omp/shared`'s unified execution primitives (`model-policy.ts`, `shared-judge.ts`, `shared-llm.ts`, `shared-agent.ts`), removed duplicated `_shared/{judge,roles,helper-session,models}.ts`, and removed the remaining custom extension `modelTags` from `agent/config.yml` ([#717](https://github.com/oh-my-omp/omp-config/issues/717)).
