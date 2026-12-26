@@ -62,8 +62,11 @@ Behavior is described where it lives; read the matching one before changing it:
   customization reaches the model as the extension's delta stream from
   `_shared/omomp-shared/context-delta.ts`.
 - **Subagents.** The roster and its dispatch extensions ship with the
-  omp-subagent-ng plugin; this repo ships no agent `.md` and binds the
-  roster's models only in `config.yml` `task.agentModelOverrides`.
+  omp-subagent-ng plugin; this repo ships no agent `.md`, registers the
+  roster's colon-free model roles in `config.yml` `modelTags` (bound in
+  machine-local `modelRoles`, with `task.agentModelOverrides` kept only for
+  per-agent overrides), and migrates existing machines' legacy roster
+  `task.agentModelOverrides` entries into `modelRoles`.
 - **Commits and releases.** Commit with lgit: `git add`, then
   `uvx --from lgit-cli lgit`. Its entries go under `## [Unreleased]` of the
   repo-root `CHANGELOG.md`, which covers every file of the repo, including
