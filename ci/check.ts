@@ -32,17 +32,6 @@ const PROMPT = "Reply with exactly: OK";
 const PROMPT_REPLY = "OK";
 const JUDGMENT_LABEL = /Answer with exactly one (?:of|level number): `([^`]+)`/;
 const JUDGMENT_YES_NO = "Answer one word: YES if so; NO otherwise.";
-const THINKING_LEVELS: Record<string, true> = {
-	off: true,
-	minimal: true,
-	low: true,
-	medium: true,
-	high: true,
-	xhigh: true,
-	max: true,
-	auto: true,
-	inherit: true,
-};
 
 const HOST_LOG_WARNINGS: readonly { readonly match: (record: LogRecord) => boolean; readonly reason: string }[] = [
 	{
@@ -63,15 +52,12 @@ type Diagnostic = { readonly kind: "environment" | "config" | "provider"; readon
 
 type Finding = { readonly hash: string; readonly kind: Diagnostic["kind"]; readonly text: string; readonly phases: Map<Phase, number> };
 
-type ModelRef = { readonly provider: string; readonly id: string };
-
 type LogRecord = { readonly level: logger.LogLevel; readonly message: string; readonly [field: string]: unknown };
 
 type ScriptedReply = { readonly subject: string; readonly reply: string };
 
 type ServedRequest =
 	| ({ readonly kind: "answered"; readonly provider: string; readonly model: string; readonly stream: boolean } & ScriptedReply)
-	| { readonly kind: "forwarded"; readonly provider: string; readonly model: string; readonly status: number }
 	| { readonly kind: "rejected"; readonly provider: string; readonly reason: string }
 	| { readonly kind: "listed"; readonly provider: string; readonly models: number }
 	| { readonly kind: "unserved"; readonly method: string; readonly path: string };
@@ -147,28 +133,6 @@ function isolatedEnv(root: string): IsolatedEnv {
 		NO_COLOR: "1",
 		OMP_SKIP_SETUP: "1",
 	};
-}
-
-function parseSelector(raw: string): ModelRef | undefined {
-	const selector = raw.trim();
-	const colon = selector.lastIndexOf(":");
-	const bare = colon > 0 && THINKING_LEVELS[selector.slice(colon + 1)] ? selector.slice(0, colon) : selector;
-	const slash = bare.indexOf("/");
-	return slash > 0 ? { provider: bare.slice(0, slash), id: bare.slice(slash + 1) } : undefined;
-}
-
-function configuredModels(): ModelRef[] {
-	const selectors: string[] = [];
-	const config: unknown = Bun.YAML.parse(readFileSync(join(REPO, "agent/config.yml"), "utf8"));
-	const overrides =
-		isMapping(config) && isMapping(config.task) && isMapping(config.task.agentModelOverrides) ? config.task.agentModelOverrides : {};
-	for (const chain of Object.values(overrides)) if (typeof chain === "string") selectors.push(...chain.split(","));
-	const refs = new Map<string, ModelRef>();
-	for (const selector of selectors) {
-		const ref = parseSelector(selector);
-		if (ref) refs.set(`${ref.provider}/${ref.id}`, ref);
-	}
-	return [...refs.values()];
 }
 
 function modelEntry(id: string): Mapping {
@@ -249,19 +213,6 @@ async function answerLocally(provider: string, body: Mapping, request: Request, 
 	return Response.json(encodeResponse(await events.result(), parsed.modelId));
 }
 
-async function forwardLive(provider: string, body: Mapping, request: Request, served: ServedRequest[]): Promise<Response> {
-	const upstream = await fetch(`${FREE_BASE_URL}/chat/completions`, {
-		method: "POST",
-		headers: { "content-type": "application/json", accept: request.headers.get("accept") ?? "text/event-stream" },
-		body: JSON.stringify({ ...body, model: FREE_MODEL }),
-	});
-	served.push({ kind: "forwarded", provider, model: String(body.model), status: upstream.status });
-	return new Response(upstream.body, {
-		status: upstream.status,
-		headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" },
-	});
-}
-
 function startModelServer(mode: Mode, catalog: Catalog, served: ServedRequest[]) {
 	return Bun.serve({
 		hostname: "127.0.0.1",
@@ -281,16 +232,18 @@ function startModelServer(mode: Mode, catalog: Catalog, served: ServedRequest[])
 				served.push({ kind: "unserved", method: request.method, path });
 				return formatError(404, "not_found_error", "not served by the omp-config check's model server");
 			}
-			const body: unknown = await request.json().catch(() => undefined);
-			if (!isMapping(body)) {
-				served.push({ kind: "rejected", provider, reason: "request body is not a JSON object" });
-				return formatError(400, "invalid_request_error", "request body is not a JSON object");
-			}
 			switch (mode.kind) {
-				case "local":
+				case "local": {
+					const body: unknown = await request.json().catch(() => undefined);
+					if (!isMapping(body)) {
+						served.push({ kind: "rejected", provider, reason: "request body is not a JSON object" });
+						return formatError(400, "invalid_request_error", "request body is not a JSON object");
+					}
 					return answerLocally(provider, body, request, served);
+				}
 				case "live":
-					return forwardLive(provider, body, request, served);
+					served.push({ kind: "unserved", method: request.method, path });
+					return formatError(404, "not_found_error", "not served by the omp-config check's model server");
 				default: {
 					const unreachable: never = mode;
 					return unreachable;
@@ -300,20 +253,12 @@ function startModelServer(mode: Mode, catalog: Catalog, served: ServedRequest[])
 	});
 }
 
-function servedDiagnostics(mode: Mode, served: readonly ServedRequest[], out: Diagnostic[]): void {
+function servedDiagnostics(served: readonly ServedRequest[], out: Diagnostic[]): void {
 	for (const request of served) {
 		switch (request.kind) {
 			case "answered":
 			case "listed":
 			case "unserved":
-				break;
-			case "forwarded":
-				if (request.status >= 400)
-					out.push({
-						kind: failureKind(mode, true),
-						phase: "model server",
-						text: `${request.provider}/${request.model} → HTTP ${request.status}`,
-					});
 				break;
 			case "rejected":
 				out.push({ kind: "config", phase: "model server", text: `${request.provider} chat request rejected: ${request.reason}` });
@@ -331,8 +276,6 @@ function servedLog(served: readonly ServedRequest[]): string[] {
 		switch (request.kind) {
 			case "answered":
 				return `${request.provider}/${request.model} (${request.stream ? "stream" : "json"}): ${request.subject} answered ${JSON.stringify(request.reply)}`;
-			case "forwarded":
-				return `${request.provider}/${request.model}: forwarded to ${FREE_BASE_URL} as ${FREE_MODEL} → HTTP ${request.status}`;
 			case "rejected":
 				return `${request.provider}: rejected (${request.reason})`;
 			case "listed":
@@ -667,7 +610,7 @@ async function main(): Promise<number> {
 	const port = server.port ?? 0;
 	const facts: string[] = [`requested omp: ${OMP_VERSION}`, modeFact(mode, port), `free model: ${FREE_PROVIDER}/${FREE_MODEL}`];
 	const finish = (): number => {
-		servedDiagnostics(mode, served, diagnostics);
+		servedDiagnostics(served, diagnostics);
 		return report(facts, diagnostics, ignored, servedLog(served), normalize);
 	};
 	try {
@@ -680,16 +623,7 @@ async function main(): Promise<number> {
 		const applied = applyConfig(env, work, diagnostics);
 		if (applied === undefined || applied.errors.length + applied.pluginErrors.length > 0) return finish();
 		facts.push(`updater wrote ${applied.written.length} entries; plugins installed: ${applied.pluginsInstalled.join(", ") || "none"}`);
-		const shadows = configuredModels();
-		facts.push(
-			`configured models shadowed through the check's model server: ${shadows.map((ref) => `${ref.provider}/${ref.id}`).join(", ")}`,
-		);
 		catalog.set(FREE_PROVIDER, [FREE_MODEL]);
-		for (const [provider, refs] of Map.groupBy(shadows, (ref) => ref.provider))
-			catalog.set(
-				provider,
-				refs.map((ref) => ref.id),
-			);
 		writeFileSync(join(env.PI_CODING_AGENT_DIR, "models.yml"), modelsYaml(mode, catalog, port));
 		const model = `${FREE_PROVIDER}/${FREE_MODEL}`;
 		const configPath = join(env.PI_CODING_AGENT_DIR, "config.yml");
@@ -705,12 +639,6 @@ async function main(): Promise<number> {
 		await runSession(mode, "full session", ["omp", ...rpc], env, work, diagnostics);
 		await runSession(mode, "light session", ["omp-light", ...rpc], env, work, diagnostics);
 		readLogs(mode, env.HOME, diagnostics, ignored);
-		const shadowed = served.flatMap((request) =>
-			(request.kind === "answered" || request.kind === "forwarded") && request.provider !== FREE_PROVIDER
-				? [`${request.provider}/${request.model}`]
-				: [],
-		);
-		facts.push(`shadowed models requested: ${shadowed.join(", ") || "none"}`);
 		return finish();
 	} finally {
 		server.stop(true);

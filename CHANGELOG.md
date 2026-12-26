@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Removed host-default `task.*` entries (`task.maxRuntimeMs`, `task.agentPrewalk`, `task.enableLsp`, `task.enableEffort`) from `agent/config.yml`, moved `task.agentModelOverrides` from `SEED_CONFIG_FIELDS` to `LOCAL_CONFIG_FIELDS`, added `extension-module:orchestrator-kb` and `extension-module:todo-overtime` to `agent/config-light.yml`, and removed obsolete `task.agentModelOverrides` shadow-model collection from `ci/check.ts` ([#713](https://github.com/oh-my-omp/omp-config/issues/713)).
 - Removed the legacy roster literal bindings from `agent/config.yml` `task.agentModelOverrides` and updated `help://eval/workflow`, `help://task/judge`, `docs/agents*.md`, `README*.md`, and `AGENTS.md` to use `modelRoles` (`@task-low`, `@task-mid`, etc.) as the single authoritative model source and warn against colon-colliding `@task:low`.
 
 ## [2.4.1] - 2026-12-26
