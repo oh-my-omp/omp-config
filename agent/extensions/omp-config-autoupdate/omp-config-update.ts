@@ -29,6 +29,7 @@ import {
 	type DataMove,
 	groupReplacementMigration,
 	migrateConfigMapping,
+	migrateRosterModelOverrides,
 	planRelocations,
 	planReplacementMigration,
 	REPLACEMENT_RULES_REL,
@@ -695,11 +696,18 @@ function planStructured(ctx: PlanContext, sources: readonly StructuredSource[]):
 			item.rel === CONFIG_REL &&
 			!fieldExcluded(item.rel, ["tools", "xdevDocs"], ctx.exclusions) &&
 			!fieldExcluded(item.rel, ["tools", "commandDocs"], ctx.exclusions);
-		const migratedHost = host !== undefined && canMigrateXdevDocs ? migrateConfigMapping(host) : undefined;
-		if (migratedHost?.migratedXdevDocs) {
+		const canMigrateRosterModels =
+			item.rel === CONFIG_REL &&
+			!fieldExcluded(item.rel, ["modelRoles"], ctx.exclusions) &&
+			!fieldExcluded(item.rel, ["task", "agentModelOverrides"], ctx.exclusions);
+		const migratedXdev = host !== undefined && canMigrateXdevDocs ? migrateConfigMapping(host) : undefined;
+		if (migratedXdev?.migratedXdevDocs) {
 			report.notes.push("config.yml: migrated tools.xdevDocs to tools.commandDocs");
 		}
-		const effectiveHost = migratedHost ? migratedHost.value : host;
+		const afterXdev = migratedXdev ? migratedXdev.value : host;
+		const migratedRoster = afterXdev !== undefined && canMigrateRosterModels ? migrateRosterModelOverrides(afterXdev) : undefined;
+		if (migratedRoster) report.notes.push(...migratedRoster.notes);
+		const effectiveHost = migratedRoster ? migratedRoster.value : afterXdev;
 		const recorded = ctx.base.structuredOf(item.rel);
 		const effectiveRecorded = recorded !== undefined && canMigrateXdevDocs ? migrateConfigMapping(recorded.value).value : recorded?.value;
 		const source: StructuredBaseSource =
