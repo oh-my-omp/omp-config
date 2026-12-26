@@ -150,6 +150,88 @@ export function migrateConfigMapping(mapping: Mapping): { readonly value: Mappin
 	return { value: { ...mapping, tools: nextTools }, migratedXdevDocs: true };
 }
 
+const ROSTER_OVERRIDE_TO_ROLE: readonly (readonly [string, string])[] = [
+	["task:high", "task-high"],
+	["task:mid", "task-mid"],
+	["task:low", "task-low"],
+	["task:free", "task-free"],
+	["discuss:divergent", "discuss-divergent"],
+	["discuss:steady", "discuss-steady"],
+	["mentor:default", "mentor-default"],
+	["reviewer", "reviewer"],
+];
+
+function normalizeModelRoleValue(raw: unknown): string | undefined {
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		return trimmed === "" ? undefined : trimmed;
+	}
+	if (Array.isArray(raw) && raw.every((entry) => typeof entry === "string")) {
+		const joined = raw
+			.map((entry) => entry.trim())
+			.filter(Boolean)
+			.join(",");
+		return joined === "" ? undefined : joined;
+	}
+	return undefined;
+}
+
+export function migrateRosterModelOverrides(mapping: Mapping): { readonly value: Mapping; readonly notes: readonly string[] } {
+	if (!isMapping(mapping.task) || !isMapping(mapping.task.agentModelOverrides)) {
+		return { value: mapping, notes: [] };
+	}
+	if (mapping.modelRoles !== undefined && !isMapping(mapping.modelRoles)) {
+		return { value: mapping, notes: [] };
+	}
+	const overrides = mapping.task.agentModelOverrides;
+	const nextOverrides: Mapping = { ...overrides };
+	const nextRoles: Mapping = isMapping(mapping.modelRoles) ? { ...mapping.modelRoles } : {};
+	const notes: string[] = [];
+	const originalLow = normalizeModelRoleValue(overrides["task:low"]);
+	let changed = false;
+
+	for (const [agentKey, roleKey] of ROSTER_OVERRIDE_TO_ROLE) {
+		if (!Object.hasOwn(overrides, agentKey)) continue;
+		const normalized = normalizeModelRoleValue(overrides[agentKey]);
+		if (normalized === undefined) continue;
+		const existing = normalizeModelRoleValue(nextRoles[roleKey]);
+		if (existing === undefined) {
+			nextRoles[roleKey] = normalized;
+			delete nextOverrides[agentKey];
+			notes.push(`config.yml: migrated task.agentModelOverrides.${agentKey} to modelRoles.${roleKey}`);
+			changed = true;
+		} else if (existing === normalized) {
+			delete nextOverrides[agentKey];
+			notes.push(`config.yml: removed redundant task.agentModelOverrides.${agentKey} (matches modelRoles.${roleKey})`);
+			changed = true;
+		}
+	}
+
+	if (Object.hasOwn(nextOverrides, "task:readonly")) {
+		const readonlyValue = normalizeModelRoleValue(nextOverrides["task:readonly"]);
+		const effectiveLow = normalizeModelRoleValue(nextRoles["task-low"]);
+		if (readonlyValue !== undefined && originalLow !== undefined && readonlyValue === originalLow && effectiveLow === readonlyValue) {
+			delete nextOverrides["task:readonly"];
+			notes.push("config.yml: removed redundant task.agentModelOverrides.task:readonly (inherits modelRoles.task-low)");
+			changed = true;
+		}
+	}
+
+	if (!changed) return { value: mapping, notes: [] };
+
+	const nextTask: Mapping = { ...mapping.task };
+	if (Object.keys(nextOverrides).length === 0) {
+		delete nextTask.agentModelOverrides;
+	} else {
+		nextTask.agentModelOverrides = nextOverrides;
+	}
+	const nextMapping: Mapping = { ...mapping, task: nextTask };
+	if (Object.keys(nextRoles).length > 0) {
+		nextMapping.modelRoles = nextRoles;
+	}
+	return { value: nextMapping, notes };
+}
+
 export interface Supersession {
 	readonly from: string;
 	readonly by: string;
