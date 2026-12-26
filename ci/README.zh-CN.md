@@ -19,7 +19,7 @@
 
 1. **omp 不用退出码表达配置故障。** 扩展 import 抛错、`session_start` 或 `before_agent_start` 抛错、system-prompt-replace 规则找不到目标，进程都以 0 退出。故障出现在 stderr（如 `Failed to load extension …`、`system-prompt-replace: … found no target …`），RPC 的 `extension_error` 事件，`$HOME/.omp/logs/omp.<date>.<pid>.log` 中 `warn` / `error` 级记录。
 2. **一部分故障要真实模型请求才出现。** `before_agent_start` 只在 prompt 被准备时运行，而 omp 在此之前检查模型凭据；没有可用模型时，启动类检查走不到这些钩子。
-3. **模型绑定属于本机配置。** 子代理名册角色与扩展模型角色（`@task-high`、`@task-low`、`@task-completion-judge`、`@task-split-check` 等）都放在本机 `modelRoles`，翻译偏好归插件与本机。检查在 `modelRoles` 中将 OMP 内置角色绑定到免费模型，未单独指定自定义扩展或名册角色，所以这些扩展继续走宿主 `default` 角色链（绑定免费模型），或自行报告“没有模型”。
+3. **模型绑定属于本机配置。** OMP 原生角色、扩展模型角色（`@lang-nag`、`@tool-policy-nag`、`@turn-judge`、`@user-intent`、`@watchdog-agent`）与 `task.perCallModelAllow` 都归本机配置，翻译偏好归插件与本机。检查在 `modelRoles` 中将 OMP 内置角色绑定到免费模型，未单独指定自定义扩展角色，所以这些扩展继续走宿主 `default` 角色链（绑定免费模型），或自行报告“没有模型”。
 4. **Kilo 网关的 `:free` 模型允许匿名调用、不计费**（kilo.ai 文档：每 IP 每小时 200 次）。`nvidia/nemotron-3-ultra-550b-a55b:free` 能处理完整配置的 system prompt（约 2 万 token）。同期实测：`bansos` 免费 Muse 与 Zen big-pickle 返回 429 `FreeUsageLimitError`；`opencode-go` 按官方价目收费；Kilo `cohere/north-mini-code:free` 对完整配置的请求返回 422。
 
 ### 需求

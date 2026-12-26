@@ -24,7 +24,7 @@
 | [`https://github.com/oh-my-omp/omp-ask-ng#release`](https://github.com/oh-my-omp/omp-ask-ng) | `omp-ask-ng` | 必装（GitHub） | — |
 | [`https://github.com/oh-my-omp/omp-peers#release`](https://github.com/oh-my-omp/omp-peers) | `omp-peers` | 必装（GitHub） | — |
 | [`https://github.com/oh-my-omp/omp-sessions#release`](https://github.com/oh-my-omp/omp-sessions) | `omp-sessions` | 必装（GitHub） | — |
-| [`https://github.com/oh-my-omp/omp-subagent-ng#release`](https://github.com/oh-my-omp/omp-subagent-ng) | `omp-subagent-ng` | 必装（GitHub） | 提供 `fork_task`、`flow`、`subagent_swarm`、子代理名册（`task:*`、`mentor:default`、`discuss:*`、`reviewer`、`flow:*`、`swarm:orchestrator`、`fork:self`）以及扩展 `task-split-check`、`isolation-nudge`、`task-completion-judge`、`todo-overtime`、`user-prompt-inject`、`subagent-usage`、`role-guard`、`delegation-guard`、`orchestrator-kb`；`agent/config.yml` 在 `modelTags` 登记名册模型角色并设置 `task.maxRecursionDepth: 5`。 |
+| [`https://github.com/oh-my-omp/omp-subagent-ng#release`](https://github.com/oh-my-omp/omp-subagent-ng) | `omp-subagent-ng` | 必装（GitHub） | 外部 swarm 编排（`subagent_swarm`、`swarm_message`）；`agent/config.yml` 开启 `task.perCallModel: "on"` 并设置 `task.maxRecursionDepth: 5`，将 `modelRoles` 与 `task.perCallModelAllow` 留给本机，不再封锁任何 OMP 默认内置 agent。 |
 | [`# https://github.com/oh-my-omp/omp-remote-build#release`](https://github.com/oh-my-omp/omp-remote-build) | `omp-remote-build` | 可选（默认注释） | — |
 
 ### todo-ng

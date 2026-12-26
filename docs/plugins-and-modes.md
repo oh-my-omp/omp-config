@@ -24,7 +24,7 @@ Independent plugins are installed into `~/.omp/plugins/` via `install-plugins.sh
 | [`https://github.com/oh-my-omp/omp-ask-ng#release`](https://github.com/oh-my-omp/omp-ask-ng) | `omp-ask-ng` | Required (GitHub) | — |
 | [`https://github.com/oh-my-omp/omp-peers#release`](https://github.com/oh-my-omp/omp-peers) | `omp-peers` | Required (GitHub) | — |
 | [`https://github.com/oh-my-omp/omp-sessions#release`](https://github.com/oh-my-omp/omp-sessions) | `omp-sessions` | Required (GitHub) | — |
-| [`https://github.com/oh-my-omp/omp-subagent-ng#release`](https://github.com/oh-my-omp/omp-subagent-ng) | `omp-subagent-ng` | Required (GitHub) | Ships `fork_task`, `flow`, `subagent_swarm`, the subagent roster (`task:*`, `mentor:default`, `discuss:*`, `reviewer`, `flow:*`, `swarm:orchestrator`, `fork:self`) and the extensions `task-split-check`, `isolation-nudge`, `task-completion-judge`, `todo-overtime`, `user-prompt-inject`, `subagent-usage`, `role-guard`, `delegation-guard` and `orchestrator-kb`; `agent/config.yml` registers the roster's model roles in `modelTags` and sets `task.maxRecursionDepth: 5`. |
+| [`https://github.com/oh-my-omp/omp-subagent-ng#release`](https://github.com/oh-my-omp/omp-subagent-ng) | `omp-subagent-ng` | Required (GitHub) | External swarm orchestration (`subagent_swarm`, `swarm_message`); `agent/config.yml` enables `task.perCallModel: "on"` and sets `task.maxRecursionDepth: 5`, leaving `modelRoles` and `task.perCallModelAllow` machine-local and all bundled OMP agents unblocked. |
 | [`# https://github.com/oh-my-omp/omp-remote-build#release`](https://github.com/oh-my-omp/omp-remote-build) | `omp-remote-build` | Optional (commented out) | — |
 
 ### todo-ng
