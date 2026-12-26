@@ -143,12 +143,12 @@ OMP 只在 `~/.omp/agent/extensions/` 下向下一层发现扩展：每个扩展
 | `ask-answers.ts` | `askAnswers`、`formatAskAnswers`、`AskAnswer`：从一次 `ask` 工具结果（原生或 omp-ask-ng 的 `details`）读出用户的回答，取消、被拒或未作答时返回 null；`turn-judge` 使用 |
 | `i18n.ts` | `tr`、`omompLangSetting`、`LANGUAGE_ENV`：在每次调用处按 `OMOMP_LANG` → `omomp-lang.language` 设置（`plugin-settings` 读取一次）→ locale → 英文 解析界面语言（不在模块顶层调 `tr`）；环境变量与 locale 的判定及 `parseLanguage` 在 `omomp-shared/i18n.ts` 副本中 |
 | `plugin-settings.ts` | `defineSettings`、`readSettings`、`writeSetting`、`PLUGIN`：扩展设置是 `omp-config` 插件设置（manifest 在 `_shared/package.json` 的 `omp.settings`）；`readSettings` 在项目级时把 `<cwd>/.omp/plugin-overrides.json` 合并到机器值上，机器级从 OMP 设置存储读 |
-| `models.ts` | `Model`、`ThinkingLevel`：宿主模型与辅助会话思考强度类型 |
-| `roles.ts` | `roleModels`、`roleName`、`modelLabel`：每次调用从当前会话实时设置解析 OMP 模型角色的聊天模型链（`modelRoles.<role>` → `retry.fallbackChains.<role>` → 内置默认链）。扩展使用的角色名登记在 `agent/config.yml` 的 `modelTags` 中 |
-| `helper-session.ts` | `runHelperPrompt`：在无工具、无扩展、`taskDepth: 1` 的内存辅助会话中执行单次请求，返回结果联合类型而不抛异常 |
-| `caller-session.ts` | `callerSession(ctx)`：按 session manager 或会话文件，在 `AgentRegistry` 里本线程的会话中（`isLocalAgentSession`；其他线程的注册表条目是 `AgentSessionHandle`）找到 `ExtensionContext` 所服务的实时 `AgentSession`；`model-compaction`、`tool-policy-nag`、`tool-topics`、`judge.ts` 与 `settings.ts` 使用 |
+| `omomp-shared/model-policy.ts` | `resolveModelSlot`、`resolveOnlineRoleModels`、`resolveExplicitRoleChain`、`roleBinding`、`bindingProviders`、`reasoningOptionsFor`、`modelLabel`：基于 OMP 原生 `MODEL_ROLES` 的统一 `ModelSlot` 解析，不再静默回退 `default` |
+| `omomp-shared/shared-judge.ts` | `openSharedJudge`：Layer 1 闭合判定入口（显式 `overrideRole` → 宿主 `resolveJudge` 且原生失败不回退聊天 LLM → 无宿主 Judge 时按需 `@smol` 兜底 → 可选 session 兜底） |
+| `omomp-shared/shared-llm.ts` | `runSharedCompletion`、`streamSharedCompletion`：Layer 2 无状态 LLM 单轮补全与流式接口，不启动 `AgentSession` |
+| `omomp-shared/shared-agent.ts` | `openIsolatedAgent`、`runIsolatedAgent`、`IsolatedAgentHook`：Layer 3 隔离策略/工具循环 `AgentSession` 封装（`taskDepth: 1`、`disableExtensionDiscovery: true`、`restrictToolNames: true`） |
+| `caller-session.ts` | `callerSession(ctx)`：按 session manager 或会话文件，在 `AgentRegistry` 里本线程的会话中（`isLocalAgentSession`；其他线程的注册表条目是 `AgentSessionHandle`）找到 `ExtensionContext` 所服务的实时 `AgentSession`；`model-compaction`、`tool-policy-nag`、`tool-topics` 与 `settings.ts` 使用 |
 | `omomp-shared/request-head.ts` | `registerPromptRewrite(pi, owner, rewrite)`：登记扩展怎样改写 system prompt；运行中会话的 system prompt 与工具列表只由该模块决定、发送和记录，发出之后的变化也由它送达（见[提示词文件](prompts-and-context.zh-CN.md#提示词文件)）；`tool-topics` 与 `system-prompt-replace` 使用。扩展自己写这两样时，门禁会拒绝 |
-| `judge.ts` | `openJudge`：`@<purpose>` 角色已绑定时由其聊天模型作答，否则构建 OMP 的 judge 角色链（`resolveJudge`）；链解析不出模型时报 `inactive`，候选失败时判定失败，不再回退聊天模型 |
 | `spec-files.ts` | `discoverSpecFiles`、`parseFrontmatter`、`unquote`：按文件名模式（如 `*-<label>.md`）扫描扩展目录及 `cwd` 至 git 根或家目录先到者（含）各层（含 `.omp/`；向上未遇边界即达文件系统根时只扫 `cwd`）的文件，并解析 `---` frontmatter |
 | `session-filter.ts` | `parseSessionFilter`、`parseInjectMode`、`targetsSession`、`producerMatches`、`describeFilter`、`SessionFilter`、`InjectMode`、`FilterProblem`：解析规格文件的 `target` 列表、`cwd` glob 列表、产出模型正则与 `inject` 形式，解析问题以数据返回、由调用方措辞；`watchdog-agent`、`turn-judge` 与 `prompt-conditions.ts` 使用 |
 | `prompt-conditions.ts` | `parseSessionConditions`、`conditionsApply`、`CONDITION_KEYS`、`SessionConditions`、`ConditionProblem`：`append-system-model` 片段与 `system-prompt-replace` 规则共用的注入与 `exclude.*` 条件（`target`、`cwd`、`model`、`provider`、`mode`、`delegation`），按会话、当前模型及其委派倾向与 `OMOMP_MODE` 匹配；默认 target 与问题措辞由各调用方决定 |
@@ -162,7 +162,7 @@ OMP 只在 `~/.omp/agent/extensions/` 下向下一层发现扩展：每个扩展
 由 `bun run check`（`biome check . && tsc --noEmit -p tsconfig.json`）与门禁 `bun deps.ts gate <omp-config>` 检查的代码规则——门禁由 `omomp-check` workflow 运行，本地则在装好自身依赖的 `oh-my-omp/shared` 检出中、于本仓库完成 `bun install` 与宿主升级后运行；门禁的检查项与失败输出见 [oh-my-omp/shared README](https://github.com/oh-my-omp/shared#readme)：
 1. **格式与类型**：用 `bun run format` 格式化（Biome：tab 缩进、双引号、分号、尾逗号、行宽 140）。`tsc` 开启 `strict` 与 `noUncheckedIndexedAccess`，不用 `any`。外部输入（文件、工具参数、会话条目、事件载荷、子进程输出）在边界用 `@oh-my-pi/pi-coding-agent` 的 `z` 或类型守卫解析一次；`as` 仅用于运行时无法检查的宿主类型。
 2. **状态建模与异常边界**：多状态分支用以 `kind` 区分的联合类型加带 `never` 分支的穷尽 `switch` 表达。钩子与工具入口捕获所有异常并记 `pi.logger.warn(…, { error: errorText(error) })`，不把异常抛给 OMP。
-3. **辅助会话传入 `taskDepth: 1`**：除 `runHelperPrompt` 外，直接调用 `createAgentSession` 的扩展必须传 `taskDepth: 1`。不传会让 SDK 把辅助会话当成主会话，在 `dispose()` 时销毁全局 `AgentLifecycleManager`，导致所有空闲或 parked 子代理变成 `Unknown agent`。
+3. **辅助会话传入 `taskDepth: 1`**：优先使用 `omomp-shared/shared-agent.ts`（`openIsolatedAgent` / `runIsolatedAgent`）；直接调用 `createAgentSession` 的扩展必须传 `taskDepth: 1`。不传会让 SDK 把辅助会话当成主会话，在 `dispose()` 时销毁全局 `AgentLifecycleManager`，导致所有空闲或 parked 子代理变成 `Unknown agent`。
 4. **omp 二进制能加载的导入**（门禁检查，覆盖 `agent/extensions/` 与 `agent/extensions-last/` 的生产 TypeScript）：值 import（`import`、`export … from` 或说明符为字面量的动态 `import()`）只能指向 Node/Bun 内置模块、相对路径，或编进 omp 二进制的模块表里的键，即已安装宿主的 `collectBundledPiEntries()` 返回的集合。`tsc` 从 `node_modules/` 解析，`@oh-my-pi/pi-wire` 这类宿主依赖也装在那里，所以它会放过二进制加载不了的说明符。`import type` 在 omp 加载模块前已被擦除，可以指向宿主依赖的任何类型。平台相关的 native binding 先做平台判断再加载。
 5. **链式强转写明理由**（门禁检查）：生产代码中的链式强转（`x as unknown as T`）必须在该行或上一行携带 `// SAFETY: <原因>`。
 6. **扩展之间不互相 import**（门禁检查）：扩展不得 import 其他扩展的目录；共用代码放在 `_shared/` 或 `omomp-shared/` 副本中。

@@ -1,12 +1,11 @@
 import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
-import type { AssistantMessage } from "@oh-my-pi/pi-ai";
-import { THINKING_EFFORTS } from "@oh-my-pi/pi-catalog";
+import type { Api, AssistantMessage, Model } from "@oh-my-pi/pi-ai";
 import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@oh-my-pi/pi-coding-agent";
 import { errorText } from "../_shared/errors.ts";
-import { runHelperPrompt } from "../_shared/helper-session.ts";
-import { openJudge } from "../_shared/judge.ts";
 import { textOf as textBlocks } from "../_shared/messages.ts";
-import type { Model, ThinkingLevel } from "../_shared/models.ts";
+import { resolveModelSlot } from "../_shared/omomp-shared/model-policy.ts";
+import { runIsolatedAgent } from "../_shared/omomp-shared/shared-agent.ts";
+import { openSharedJudge } from "../_shared/omomp-shared/shared-judge.ts";
 import type { InjectMode, Producer } from "../_shared/session-filter.ts";
 import { bashEnvHook, envPrefix } from "./env.ts";
 import { failedCommandGuard } from "./guard.ts";
@@ -120,43 +119,8 @@ export function reviewTranscript(
 	return { transcript: parts.join("\n"), reviewed };
 }
 
-function splitLevel(spec: string): { readonly base: string; readonly level: ThinkingLevel | undefined } {
-	const trimmed = spec.trim();
-	const colon = trimmed.lastIndexOf(":");
-	if (colon > 0) {
-		const suffix = trimmed.slice(colon + 1).toLowerCase();
-		const level = suffix === "off" ? "off" : THINKING_EFFORTS.find((effort) => effort === suffix);
-		if (level !== undefined) return { base: trimmed.slice(0, colon), level };
-	}
-	return { base: trimmed, level: undefined };
-}
-
-function findModel(ctx: ExtensionContext, base: string): Model | undefined {
-	const resolved = ctx.models.resolve(base);
-	if (resolved) return resolved;
-	const available = ctx.modelRegistry.getAvailable();
-	return available.find((model) => `${model.provider}/${model.id}` === base) ?? available.find((model) => model.id === base);
-}
-
-export function defaultReviewerModel(ctx: ExtensionContext): Model | undefined {
-	for (const role of ["@advisor", "advisor", "@slow"]) {
-		const model = ctx.models.resolve(role);
-		if (model) return model;
-	}
-	return ctx.models.current();
-}
-
-function resolveReviewer(
-	ctx: ExtensionContext,
-	spec: ChatWatchdog | ObserverWatchdog,
-): { model: Model; thinkingLevel: ThinkingLevel } | null {
-	if (!spec.model) {
-		const model = defaultReviewerModel(ctx);
-		return model ? { model, thinkingLevel: "off" } : null;
-	}
-	const { base, level } = splitLevel(spec.model);
-	const model = findModel(ctx, base);
-	return model ? { model, thinkingLevel: level ?? "off" } : null;
+export function defaultReviewerModel(ctx: ExtensionContext): Model<Api> | undefined {
+	return resolveModelSlot(ctx, { kind: "advisor" })[0]?.model;
 }
 
 function helperAgentId(name: string): string {
@@ -246,20 +210,19 @@ export async function runReviewer(
 	transcript: string,
 	signal: AbortSignal,
 ): Promise<Verdict | null> {
-	const reviewer = resolveReviewer(ctx, spec);
-	if (!reviewer) {
-		pi.logger.warn(`watchdog "${spec.name}": no reviewer model resolved (model=${spec.model ?? "@advisor"}) — skipping`);
-		return null;
-	}
-	const result = await runHelperPrompt(ctx, {
+	const result = await runIsolatedAgent(ctx, {
 		agentId: helperAgentId(spec.name),
-		model: reviewer.model,
-		thinkingLevel: reviewer.thinkingLevel,
+		slot: { kind: "advisor", ...(spec.model ? { explicitModel: spec.model } : {}) },
+		defaultThinkingLevel: "off",
 		prompt: buildReviewPrompt(spec.guidance, transcript, spec.inject, spec.tools, watchedSession(ctx)),
 		toolNames: spec.tools,
-		signal: AbortSignal.any([signal, AbortSignal.timeout(REVIEW_TIMEOUT_MS)]),
+		signal,
+		timeoutMs: REVIEW_TIMEOUT_MS,
 	});
 	switch (result.kind) {
+		case "no-model":
+			pi.logger.warn(`watchdog "${spec.name}": no reviewer model resolved (model=${spec.model ?? "@advisor"}) — skipping`);
+			return null;
 		case "text": {
 			const verdict = interpretVerdict(result.text, spec.delivery);
 			if (verdict === null) pi.logger.warn(`watchdog "${spec.name}": reviewer reply has neither PASS nor a SEVERITY line — skipping`);
@@ -345,22 +308,20 @@ export async function runObserver(
 	transcript: string,
 	signal: AbortSignal,
 ): Promise<Verdict | null> {
-	const observer = resolveReviewer(ctx, spec);
-	if (!observer) {
-		pi.logger.warn(`watchdog "${spec.name}": no observer model resolved (model=${spec.model ?? "@advisor"}) — skipping`);
-		return null;
-	}
-	const deadline = AbortSignal.timeout(OBSERVE_TIMEOUT_MS);
-	const result = await runHelperPrompt(ctx, {
+	const result = await runIsolatedAgent(ctx, {
 		agentId: helperAgentId(spec.name),
-		model: observer.model,
-		thinkingLevel: observer.thinkingLevel,
+		slot: { kind: "advisor", ...(spec.model ? { explicitModel: spec.model } : {}) },
+		defaultThinkingLevel: "off",
 		prompt: buildObservePrompt(spec.guidance, transcript, spec.tools, watchedSession(ctx)),
 		toolNames: spec.tools,
 		hooks: [failedCommandGuard(envPrefix(spec.env)), ...(spec.env.length > 0 ? [bashEnvHook(spec.env)] : [])],
-		signal: AbortSignal.any([signal, deadline]),
+		signal,
+		timeoutMs: OBSERVE_TIMEOUT_MS,
 	});
 	switch (result.kind) {
+		case "no-model":
+			pi.logger.warn(`watchdog "${spec.name}": no observer model resolved (model=${spec.model ?? "@advisor"}) — skipping`);
+			return null;
 		case "text":
 			return observerVerdict(pi, spec, result.text);
 		case "provider-error":
@@ -391,7 +352,7 @@ export async function runJev(
 	signal: AbortSignal,
 ): Promise<Verdict | null> {
 	const deadline = AbortSignal.any([signal, AbortSignal.timeout(REVIEW_TIMEOUT_MS)]);
-	const opened = openJudge(ctx, "watchdog-agent");
+	const opened = openSharedJudge(ctx, { purpose: "watchdog-agent", overrideRole: "watchdog-agent", fallbackToSmol: true });
 	if (opened.kind === "inactive") return null;
 	const { judge } = opened;
 	try {

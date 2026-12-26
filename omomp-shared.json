@@ -9,8 +9,12 @@
 		"host-stub.ts",
 		"i18n.ts",
 		"internal-url.ts",
+		"model-policy.ts",
 		"omp-trace.ts",
 		"request-head.ts",
+		"shared-agent.ts",
+		"shared-judge.ts",
+		"shared-llm.ts",
 		"tool-entry.ts",
 		"ui-e2e.ts",
 		"user-intent.ts"

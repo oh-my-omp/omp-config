@@ -26,18 +26,18 @@
 | 16 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
 | 17 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
 | 18 | `wait-guard` | [wait-guard](#wait-guard) | 主 + 子 | 是 | `wait-guard.enabled`、`wait-guard.maxSeconds`、`wait-guard.instruction` | 在本机或项目中定制连续 `wait` 最长时间与超时后的强制排查指令 |
-| 19 | `user-intent` | [user-intent](#user-intent) | 主会话 | 否 | `@user-intent` 角色（`modelTags.user-intent` 与本机 `modelRoles.user-intent`） | 在 `/model` 或本机 `modelRoles` 中为干净上下文用户意图 reconcile 绑定模型 |
+| 19 | `user-intent` | [user-intent](#user-intent) | 主会话 | 否 | 共享 `memory`/`smol` 模型策略（支持本机 `modelRoles.user-intent` 覆盖） | 配置 OMP `@memory`/`@smol` 或本机 `modelRoles.user-intent`，用于干净上下文用户意图 reconcile |
 
 ---
 
 ## 基于 `JUDGE` 角色的扩展
 
-`turn-judge`、`tool-policy-nag` 的 `intent` 通道（`detector: jev` 时）、`watchdog-agent` 的选项模式与 `lang-nag` 以自身扩展名作为 purpose 调用 `agent/extensions/_shared/judge.ts` 中的 `openJudge`。purpose 既是用量记录的标签，也是该扩展自己的模型角色名（`@turn-judge`、`@tool-policy-nag`、`@watchdog-agent`、`@lang-nag`，登记在 `agent/config.yml` 的 `modelTags`）：
+`turn-judge`、`tool-policy-nag` 的 `intent` 通道（`detector: jev` 时）、`watchdog-agent` 的选项模式与 `lang-nag` 以自身扩展名作为 `purpose` 与可选 `overrideRole` 调用 `agent/extensions/_shared/omomp-shared/shared-judge.ts` 中的 `openSharedJudge`（`fallbackToSmol: true`）：
 
-1. `@<purpose>` 解析出聊天模型时（在 `/model` 中配置，保存在本机 `modelRoles`），按链顺序由这些模型以提示式判定（`TextJudge`）作答。provider 拒绝账号（401/402/403）或地区不可用（451）的模型在本进程内不再尝试，以 404 作答或返回网关 502 `upstream_credentials_exhausted` 的模型跳过 5 分钟，与 judge 角色链的候选一致。开启 `models.noJudge` 或 `models.offline` 时只留与会话模型同一 provider 的模型，一个都不剩时 `openJudge` 报 inactive。此时跳过 OMP 的 judge 角色链，该 purpose 不会由原生或本地判定模型作答。`judge` 模型答不好某个扩展的问题时绑定该角色，例如原生判定模型把英文回复判成中文时绑定 `@lang-nag`。
-2. 否则先走 OMP 的 judge 角色链（`resolveJudge`：`modelRoles.judge` → `retry.fallbackChains.judge` → OMP 内置默认链）。跳过无凭据候选，遇到 provider 错误换下一个（401/402/403/451 使该候选在本进程内不再尝试，404 或网关 502 且上游凭据不可用时使其冷却 5 分钟，与第 1 条相同），遇到中止或超时立即停止。从链中第一个原生判定 API 模型起只保留原生候选，`openJudge` 不把当前会话模型加入链中。
-3. 没有聊天回退：链解析不出任何模型时 `openJudge` 报 inactive，候选失败时判定失败，由调用方扩展自己的失败策略处理。聊天回退的表达方式是绑定 `@<purpose>` 本身。
-4. 提示式判定的概率为 one-hot（选中项为 1），低于 1 的阈值只看选中项。每次尝试先经会话的花费上限（`session.maxCost`）准入：被拒时判定就此结束，计费的尝试把花费计入会话。每次请求都以 purpose 记入会话用量账本并产生一个判定遥测 span，提示式请求另记作答模型所属的角色与请求耗时。相同的原生请求复用 OMP 判定缓存，提示式请求不复用。角色绑定在每次触发时重读。
+1. 当本机 `modelRoles.<purpose>` 显式绑定在线聊天模型时，按链顺序由这些模型以提示式判定（`TextJudge`）作答。provider 拒绝账号（401/402/403）或地区不可用（451）的模型在本进程内不再尝试，以 404 作答或返回网关 502 `upstream_credentials_exhausted` 的模型跳过 5 分钟。开启 `models.noJudge` 或 `models.offline` 时只留与会话模型同一 provider 的模型，一个都不剩时 `openSharedJudge` 报 inactive。该显式覆盖路径会跳过 OMP 的 judge 角色链。
+2. 否则先走 OMP 的宿主 judge 角色链（`resolveJudge`：原生判定模型、本地判定模型或显式配置的 `modelRoles.judge`）。从链中第一个原生判定 API 模型起只保留原生候选，原生判定失败时绝不回退聊天 LLM。
+3. 仅当宿主 judge 角色解析不出任何原生、本地或显式候选时，`openSharedJudge` 才按需经 `TextJudge` 兜底至 `@tiny`/`@smol`（`source: "smol-fallback"`），并同样遵守 `models.noJudge`/`models.offline`。两者均无可用模型时返回 `inactive`。
+4. 提示式判定的概率为 one-hot（选中项为 1），低于 1 的阈值只看选中项。每次尝试先经会话的花费上限（`session.maxCost`）准入，以 purpose 记入会话用量账本并产生一个判定遥测 span。相同的原生请求复用 OMP 判定缓存，提示式请求不复用。角色绑定在每次触发时重读。
 5. 压缩交接：`tool-policy-nag`、`watchdog-agent`、`turn-judge` 与 `lang-nag` 均向 `_shared/omomp-shared/compact-handoff.ts` 注册 `StatelessNoiseGuard`，将各自的提醒与裸文本训斥排除出压缩摘要；在 `session_before_compact` 时，`tool-policy-nag` 清空待发延迟提醒与在途意向任务，`watchdog-agent` 中止在途审阅，`lang-nag` 取消在途语种检测，`turn-judge` 推进 epoch 并在发送提示前检查 `isCompacting`。
 
 ### tool-policy-nag
@@ -265,6 +265,6 @@ OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的
 
 在主会话幂等挂载共享的 `omomp-shared/user-intent.ts` 协调器，使用干净上下文增量整理真实人类用户消息与 `ask` 回答，并将结果持久化为主分支上的 `omomp.shared/user-intent` 条目。
 
-- 通过 `@user-intent` 角色解析模型（在 `agent/config.yml` 的 `modelTags` 中声明，在本机 `modelRoles.user-intent` 中绑定；未绑定时回退至 `default`）。
+- 通过 `omomp-shared/model-policy.ts` 解析模型（`[role, "memory", "smol"]`：支持本机 `modelRoles.user-intent` 覆盖，否则走 OMP `@memory` → `@smol`，不再静默回退至 `default`）。
 - 向 `_shared/omomp-shared/compact-handoff.ts` 注册交接，使主会话压缩不再重复总结 `## User Intent & Session Rulings`，并在压缩后仅补注快照与未被 kept tail 覆盖的尾部。
 - 在 `agent/config-light.yml` 中以 `extension-module:user-intent` 关闭。
