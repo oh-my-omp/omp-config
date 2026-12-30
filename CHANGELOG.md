@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Updated config updates to expect omp-subagent-ng agents under internal/agents
+- Stopped managing the reviewer subagent agent file during config updates
+
 ## [2.4.3] - 2026-12-31
 
 ### Changed

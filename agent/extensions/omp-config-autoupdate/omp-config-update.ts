@@ -157,7 +157,6 @@ const SUBAGENT_AGENTS: readonly string[] = [
 	"discuss-divergent.md",
 	"discuss-steady.md",
 	"mentor-default.md",
-	"reviewer.md",
 	"task-free.md",
 	"task-high.md",
 	"task-low.md",
@@ -171,9 +170,9 @@ const SUBAGENT_PLUGIN: RequiredPlugin = {
 	entry: "./extensions/fork-task/index.ts",
 	files: [
 		"extensions/fork-task/index.ts",
-		"agents/fork-self.md",
+		"internal/agents/fork-self.md",
 		...SUBAGENT_EXTENSIONS.map((name) => `extensions/${name}/index.ts`),
-		...SUBAGENT_AGENTS.map((name) => `agents/${name}`),
+		...SUBAGENT_AGENTS.map((name) => `internal/agents/${name}`),
 	],
 };
 const SUBAGENT_RETIREMENTS: readonly string[] = [
@@ -415,8 +414,8 @@ function planPlainItem(ctx: PlanContext, rel: string, repo: Buffer | undefined, 
 	)
 		ctx.report.notes.push(
 			sides.host === undefined
-				? `${target} was deleted on this machine; omp-subagent-ng now ships agents/${file}, so name that agent in task.disabledAgents to keep it off`
-				: `${target} kept: it was changed on this machine, and this user-level agent takes the place of the agent omp-subagent-ng ships in agents/${file}; delete it to use the plugin's`,
+				? `${target} was deleted on this machine; omp-subagent-ng now ships internal/agents/${file}, so name that agent in task.disabledAgents to keep it off`
+				: `${target} kept: it was changed on this machine, and this user-level agent takes the place of the agent omp-subagent-ng ships in internal/agents/${file}; delete it to use the plugin's`,
 		);
 	return ops;
 }
