@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.4.5] - 2026-12-31
+
 ### Changed
 
 - The system prompt says that repository and user rules on verification, test scope and commits outrank its own defaults, and lets a subagent run a check scoped to its own files that finishes in seconds
