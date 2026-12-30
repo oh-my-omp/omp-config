@@ -109,6 +109,8 @@ beforeAll(() => {
 	git(mainDir, "config", "user.name", "wt-tool test");
 	git(mainDir, "config", "user.email", "wt-tool@example.invalid");
 	git(mainDir, "config", "commit.gpgsign", "false");
+	git(mainDir, "config", "gc.auto", "0");
+	git(mainDir, "config", "maintenance.auto", "false");
 	for (const file of ["tracked.txt", "other.txt", "move-me.txt"]) writeFileSync(join(mainDir, file), "base\n");
 	writeFileSync(join(mainDir, ".gitignore"), "*.log\n");
 	git(mainDir, "add", "tracked.txt", "other.txt", "move-me.txt", ".gitignore");
