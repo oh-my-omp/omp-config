@@ -4,11 +4,11 @@ import { carriesToolChanges } from "@oh-my-pi/pi-ai/utils/tool-carry";
 import type { AgentSession, ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { headHashes, type PersistedHead, type PersistedHeadData, persistedHeadOf } from "@oh-my-pi/pi-coding-agent/session/session-tools";
 import { structuredPatchHunks } from "@oh-my-pi/pi-natives";
-import { type CompactHostContext, deliverAfterCompaction, getSharedCompactCoordinator, sessionOf } from "./compact-handoff.ts";
+import { type CompactHostContext, deliverAfterCompaction, getSharedCompactCoordinator, hostKeyOf, sessionOf } from "./compact-handoff.ts";
 import { createDeltaStream, type Delta, type DeltaStream, hasEffectiveBlock } from "./context-delta.ts";
 
 export const REQUEST_HEAD_SYMBOL = Symbol.for("omomp.shared.requestHead");
-export const REQUEST_HEAD_REVISION = 2;
+export const REQUEST_HEAD_REVISION = 3;
 export const REQUEST_HEAD_SOURCE = "omomp.shared/request-head";
 export const SENT_HEAD_ENTRY = "omomp.shared/sent-head";
 
@@ -85,10 +85,6 @@ const ENVIRONMENT = /<project-context>[\s\S]*?<\/project-context>/;
 
 function sameBlocks(left: Blocks, right: Blocks): boolean {
 	return left.length === right.length && left.every((block, index) => block === right[index]);
-}
-
-function hostKeyOf(pi: ExtensionAPI): object {
-	return typeof pi.events === "object" && pi.events !== null ? pi.events : pi;
 }
 
 function sentHeadOf(data: unknown): SentHead | undefined {
@@ -469,8 +465,11 @@ export function attachRequestHead(pi: ExtensionAPI): void {
 		}
 	};
 	pi.on("session_start", (_event, ctx) => getSharedRequestHead().attach(key, ctx, report));
-	deliverAfterCompaction(pi, REQUEST_HEAD_SOURCE, (ctx) => getSharedRequestHead().dueAfterCompaction(ctx), key);
-	pi.on("session_shutdown", (_event, ctx) => getSharedRequestHead().detach(ctx));
+	deliverAfterCompaction(pi, REQUEST_HEAD_SOURCE, (ctx) => getSharedRequestHead().dueAfterCompaction(ctx));
+	pi.on("session_shutdown", (event, ctx) => {
+		getSharedRequestHead().detach(ctx);
+		if (event.reason === "reload") getSharedRequestHead().store.hosts.delete(key);
+	});
 	pi.on("turn_start", (_event, ctx) => getSharedRequestHead().turnStarted(ctx));
 	pi.on("before_agent_start", (event, ctx) => {
 		getSharedRequestHead().attach(key, ctx, report);

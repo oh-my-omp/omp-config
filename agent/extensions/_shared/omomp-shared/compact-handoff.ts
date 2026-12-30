@@ -15,14 +15,13 @@ import { INTERRUPTED_THINKING_MESSAGE_TYPE } from "@oh-my-pi/pi-coding-agent/ses
 import { createDeltaStream, type DeltaStream, hasEffectiveBlock, SHARED_CARRIER_TYPE } from "./context-delta.ts";
 
 export const COMPACT_REGISTRY_SYMBOL = Symbol.for("omomp.shared.compactRegistry");
-export const COMPACT_HANDOFF_REVISION = 11;
+export const COMPACT_HANDOFF_REVISION = 12;
 export const OMP_SNAPCOMPACT_FILE_LIMIT = 20;
 
 export type CompactHostContext = Pick<ExtensionContext, "cwd" | "sessionManager" | "model" | "agent">;
 
 export type CompactExtensionAPI = Pick<ExtensionAPI, "on"> &
-	Partial<Pick<ExtensionAPI, "sendMessage">> & {
-		readonly events?: unknown;
+	Partial<Pick<ExtensionAPI, "sendMessage" | "events">> & {
 		readonly logger?: { readonly warn?: (message: string, context?: Record<string, unknown>) => void };
 	};
 
@@ -427,6 +426,7 @@ interface DeliveryPhase {
 	phase: "idle" | "preparing" | "running";
 	reason: AutoCompactionReason | undefined;
 	registered: boolean;
+	sources: ReadonlyMap<string, DueBlocks>;
 	readonly prompted: Set<string>;
 }
 
@@ -615,7 +615,7 @@ export class SharedCompactCoordinator {
 
 	#deliveryPhase(sessionManager: object): DeliveryPhase {
 		const st = this.#getSessionState(sessionManager);
-		st.delivery ??= { phase: "idle", reason: undefined, registered: false, prompted: new Set() };
+		st.delivery ??= { phase: "idle", reason: undefined, registered: false, sources: new Map(), prompted: new Set() };
 		return st.delivery;
 	}
 
@@ -645,12 +645,13 @@ export class SharedCompactCoordinator {
 		const queue = sessionOf(ctx)?.yieldQueue;
 		if (queue === undefined) return;
 		const delivery = this.#deliveryPhase(ctx.sessionManager);
+		delivery.sources = sources;
 		if (!delivery.registered) {
 			delivery.registered = true;
 			queue.register<true>(POST_COMPACT_QUEUE, {
 				skipIdleFlush: true,
 				build: () => {
-					const message = getSharedCompactCoordinator().dueMessage(sources, ctx, NOTHING_SKIPPED);
+					const message = getSharedCompactCoordinator().dueMessage(delivery.sources, ctx, NOTHING_SKIPPED);
 					return message === undefined ? null : { role: "custom", ...message, timestamp: Date.now() };
 				},
 			});
@@ -811,8 +812,8 @@ export class SharedCompactCoordinator {
 		};
 	}
 
-	attachToHost(pi: CompactExtensionAPI, hostKey?: object): void {
-		const key = hostKey ?? (typeof pi.events === "object" && pi.events !== null ? pi.events : pi);
+	attachToHost(pi: CompactExtensionAPI): void {
+		const key = hostKeyOf(pi);
 		const attached = this.store.attachedEvents.get(key) ?? new Set<string>();
 		this.store.attachedEvents.set(key, attached);
 		const claim = (event: string): boolean => {
@@ -854,7 +855,8 @@ export class SharedCompactCoordinator {
 				guarded(pi, "before_agent_start", () => getSharedCompactCoordinator().handleBeforeAgentStart(ctx)),
 			);
 		}
-		deliverAfterCompaction(pi, HANDOFF_SOURCE, (ctx) => getSharedCompactCoordinator().dueHandoffs(ctx), key);
+		if (claim("session_shutdown")) onReload(pi, () => this.store.attachedEvents.delete(key));
+		deliverAfterCompaction(pi, HANDOFF_SOURCE, (ctx) => getSharedCompactCoordinator().dueHandoffs(ctx));
 	}
 
 	prepareSnapshot(ctx: CompactPluginContext, fileOpsPruneReport: FileOpsPruneReport): PreparedCompactHandoff {
@@ -907,6 +909,16 @@ const POST_COMPACT_QUEUE = "omomp.shared/post-compact";
 const NOTHING_SKIPPED: ReadonlySet<string> = new Set();
 const DUE_SOURCES_SYMBOL = Symbol.for("omomp.shared.postCompactSources");
 
+export function hostKeyOf(pi: Partial<Pick<ExtensionAPI, "events">>): object {
+	return pi.events?.emit ?? pi.events ?? pi;
+}
+
+function onReload(pi: CompactExtensionAPI, end: () => void): void {
+	pi.on("session_shutdown", (event) => {
+		if (event.reason === "reload") end();
+	});
+}
+
 export function sessionOf(ctx: Pick<ExtensionContext, "sessionManager">): AgentSession | undefined {
 	const file = ctx.sessionManager.getSessionFile();
 	for (const { session } of AgentRegistry.global().list()) {
@@ -929,7 +941,8 @@ function dueSources(): WeakMap<WeakKey, Map<string, DueBlocks>> {
 	return created;
 }
 
-export function deliverAfterCompaction(pi: CompactExtensionAPI, source: string, due: DueBlocks, hostKey: object): void {
+export function deliverAfterCompaction(pi: CompactExtensionAPI, source: string, due: DueBlocks): void {
+	const hostKey = hostKeyOf(pi);
 	const hosts = dueSources();
 	const known = hosts.get(hostKey);
 	if (known !== undefined) {
@@ -938,6 +951,7 @@ export function deliverAfterCompaction(pi: CompactExtensionAPI, source: string, 
 	}
 	const sources = new Map([[source, due]]);
 	hosts.set(hostKey, sources);
+	onReload(pi, () => hosts.delete(hostKey));
 	pi.on("before_agent_start", (_event, ctx) => {
 		getSharedCompactCoordinator().notePhase(ctx, "preparing");
 	});
@@ -974,11 +988,10 @@ export function getSharedCompactCoordinator(): SharedCompactCoordinator {
 export function registerCompactHandoff<TState>(
 	pi: CompactExtensionAPI,
 	contribution: CompactContribution<TState>,
-	hostKey?: object,
 ): SharedCompactCoordinator {
 	const coordinator = getSharedCompactCoordinator();
 	coordinator.register(contribution);
-	coordinator.attachToHost(pi, hostKey);
+	coordinator.attachToHost(pi);
 	return coordinator;
 }
 
