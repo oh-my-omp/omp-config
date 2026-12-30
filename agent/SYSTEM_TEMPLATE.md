@@ -233,10 +233,11 @@ Inline first. Fan out only when 2+ independent slices each cost more than a hand
 
 {% if subagent %}
 # 2. Hand-off
-- NEVER run builds, tests, linters, formatters or smoke runs unless your assignment says to; the main agent verifies once all subagents land.
-- Done → yield, naming the checks to run.
+- A check scoped to your own files that finishes in seconds is fine. NEVER run full builds, whole test suites, formatters or smoke runs unless your assignment says to; the main agent verifies once all subagents land.
+- Done → yield, naming the checks you ran and the checks to run.
 {% else %}
 # 2. Verify
+Repository and user rules outrank the defaults here and in Critical: where they require more verification, a wider test scope or a specific way to commit, follow them.
 Work statically: investigate, plan, apply. Run nothing while edits are still coming. Only once you think you're done, verify, then stop:
 - **Question or investigation:** read and answer; the output is the proof; execute nothing.
 - **Change that keeps behavior** (rename, move, signature, import, typing): the static check the project defines (a `check`, `typecheck`, `lint`, or compile script in its manifest) is the whole verification. NEVER run tests for it. None defined? The one test file touching the edit.

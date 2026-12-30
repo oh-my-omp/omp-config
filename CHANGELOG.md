@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The system prompt says that repository and user rules on verification, test scope and commits outrank its own defaults, and lets a subagent run a check scoped to its own files that finishes in seconds
 - The descriptions and `help://` topics that omp-config supplies for OMP's built-in tools now match omp 19.9.0: `read` covers audio, clips and `:transcript`, `bash` no longer describes the removed `async` parameter for plain commands and explains `cmd &`, `task` explains `wake`, and mentions of the removed `out://` channel are gone
 - For items that each need a subagent, `eval` guidance points to `workpool()` and `help://eval/agents` instead of the missing `help://flow/eval`
 - `wait-guard` asks the main agent to tell the user about a long wait in its reply text instead of through the removed `out://` channel
