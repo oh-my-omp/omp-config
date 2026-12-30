@@ -7,6 +7,10 @@
 - Updated the shared copies of `compact-handoff.ts`, `request-head.ts`, `user-intent.ts` to oh-my-omp/shared@756efe6.
 - Updated the shared copy of `host-stub.ts` to oh-my-omp/shared@c96d107.
 
+### Removed
+
+- Removed the `omp-light` launcher and light-mode configuration: `agent/omp-light.ts`, `agent/config-light.yml`, and `agent/APPEND_SYSTEM_LIGHT.md`; the updater now removes installed `omp-light` launchers and retires those files on existing machines.
+
 ### Fixed
 
 - On omp 19.8.15 and later, a changed system prompt is again told to the model in one reminder instead of several that contradict each other, and the repository's context files and other plugins' state all reach the first request after a compaction ([#719](https://github.com/oh-my-omp/omp-config/issues/719)).
