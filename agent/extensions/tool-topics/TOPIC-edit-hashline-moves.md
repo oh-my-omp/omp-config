@@ -3,7 +3,7 @@ tool: edit
 name: hashline-moves
 title: Moving code, files and registers
 when: (hashline mode) before moving code between places or files, renaming or deleting a file with `edit`
-upstream: pi-coding-agent@19.1.1 omp://tools/edit.md § Canonical patch language, § Output and side effects; src/edit/index.ts
+upstream: pi-coding-agent@19.9.0 omp://tools/edit.md § Canonical patch language, § Output and side effects; src/edit/index.ts
 ---
 # Moving code, files and registers
 
@@ -12,4 +12,4 @@ upstream: pi-coding-agent@19.1.1 omp://tools/edit.md § Canonical patch language
 - Named register (`@name`, letters/digits/`_`/`-`): `CUT N.=M @name`, then `PUT <N @name`, `PUT >N @name`, `PUT >$ @name`, or over a range/block `PUT N.=M @name` / `PUT N* @name` (the name is required there). Named registers persist for the session across calls and are published only once their writes land; pasting does not consume them.
 - `REM`: delete the section's file (no body). `MV DEST`: after the section's edits, write the result to `DEST` and delete the source; quote destinations with spaces. Missing parent directories are created; an existing `DEST` is overwritten, so choose it deliberately.
 - Several sections for the same path merge against the original numbering; register operations that would become ambiguous through that interleaving are rejected.
-- File-backed internal URLs (`local://…`) are editable; `agent://`, `proc://` and read-only schemes are not (use `write`).
+- File-backed internal URLs (`local://…`) are editable. `ssh://` text files (UTF-8, up to 1 MiB) can only be updated in place: no create, `REM` or `MV`, and not through a symlink; if the remote file changes during the edit, nothing is written. `agent://`, `proc://` and read-only schemes are not editable (send to the first two with `write`).

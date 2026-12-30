@@ -3,7 +3,7 @@ tool: write
 name: conflict
 title: Resolving merge conflicts
 when: when a file has `<<<<<<<` conflict markers to resolve by picking a side or merging
-upstream: pi-coding-agent@19.1.1 src/internal-urls/conflict-protocol.ts, src/tools/conflict-uri.ts, omp://tools/write.md § Merge-conflict resolution
+upstream: pi-coding-agent@19.9.0 src/internal-urls/conflict-protocol.ts, src/tools/conflict-uri.ts, omp://tools/write.md § Merge-conflict resolution
 ---
 # Resolving merge conflicts
 
@@ -12,4 +12,4 @@ upstream: pi-coding-agent@19.1.1 src/internal-urls/conflict-protocol.ts, src/too
 3. Side tokens: a content line exactly `@ours`, `@theirs`, `@base` or `@both` expands to that recorded side (`@both` = ours then theirs; `@base` needs a diff3 base). Every other line is literal text.
 4. All at once: `write conflict://*` with ordinary content applies the same replacement to every registered block; per-id directive content such as `1: @ours` / `2: @theirs` (one side token per line, no `;` needed, no repeated ids — even behind copied `LINE:` hashline prefixes) resolves only the listed ids.
 - Bulk resolution is all-or-nothing per file and runs bottom-up; another file can still fail, and its ids stay retryable while resolved ids are invalidated.
-- Stale ids, changed/vanished markers, malformed directives or a missing `@base` are errors: re-read `:conflicts` and retry. `conflict://N/ours` etc. are read-only views of one side.
+- Stale ids, changed/vanished markers, malformed directives or a missing `@base` are errors: re-read `:conflicts` and retry. Content that reproduces the marker block is refused as unresolved: write the resolved text or a side token. `conflict://N/ours` etc. are read-only views of one side.
