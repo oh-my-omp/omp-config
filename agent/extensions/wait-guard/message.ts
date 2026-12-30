@@ -70,7 +70,7 @@ export function buildInspectDirective(params: DirectiveParams): string {
 					`前 ${params.trip - 1} 次触发之后的检查都没有让这段等待结束，说明“看一眼状态、判断进展正常、继续 wait”行不通。禁止再这样做：`,
 					"- 查清等待目标为什么还没完成、还差哪一步、还要多久；用消息催办或缩小范围（子代理与编排器：`swarm_message` 的 `check_in`/`wrap_up`，或写 `agent://<id>`），失控或卡死的用 `write proc://<id>/kill` 终止并改走其他路径。",
 					"- 并行推进所有不依赖这个结果的工作，不让会话空等。",
-					...(params.isMain ? ["- 用 `write out://` 告诉用户已经等了多久、卡在哪里、你做了什么处置，再决定是否继续等待。"] : []),
+					...(params.isMain ? ["- 在下一次工具调用前的正文里告诉用户已经等了多久、卡在哪里、你做了什么处置，再决定是否继续等待。"] : []),
 				];
 	return [
 		"<wait-guard>",

@@ -3,7 +3,7 @@ tool: edit
 name: hashline-recovery
 title: Recovering from a rejected hashline edit
 when: (hashline mode) after an edit was rejected, reported no change, or landed only partly
-upstream: pi-coding-agent@19.1.1 omp://tools/edit.md § Block anchors, § Limits and validation, § Output and side effects, § Common failures; src/edit/index.ts
+upstream: pi-coding-agent@19.9.0 omp://tools/edit.md § Block anchors, § Limits and validation, § Output and side effects, § Common failures; src/edit/index.ts
 hiddenFromIndex: true
 inject:
   - id: edit-hashline-error

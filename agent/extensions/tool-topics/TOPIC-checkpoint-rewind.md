@@ -3,7 +3,7 @@ tool: checkpoint
 name: rewind
 title: What rewind keeps and drops
 when: before starting a checkpoint you will later rewind, or before writing the rewind report
-upstream: pi-coding-agent@19.1.1 src/tools/checkpoint.ts, src/tools/index.ts, src/session/agent-session.ts, omp://tools/checkpoint.md, omp://tools/rewind.md
+upstream: pi-coding-agent@19.9.0 src/tools/checkpoint.ts, src/tools/registry.ts, src/session/agent-session.ts, omp://tools/checkpoint.md, omp://tools/rewind.md
 ---
 # What rewind keeps and drops
 

@@ -3,7 +3,7 @@ tool: bash
 name: environment
 title: Environment and terminals
 when: 'before relying on environment variables or a project `.envrc`, or before setting `pty: true`'
-upstream: pi-coding-agent@19.1.1 src/tools/bash.ts, src/tools/bash-pty-selection.ts, src/exec/bash-executor.ts, src/exec/settings.ts
+upstream: pi-coding-agent@19.9.0 src/tools/bash.ts, src/tools/bash-pty-selection.ts, src/exec/bash-executor.ts, src/exec/settings.ts
 ---
 # Environment and terminals
 

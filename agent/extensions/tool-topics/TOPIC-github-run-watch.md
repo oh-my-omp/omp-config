@@ -3,7 +3,7 @@ tool: github
 name: run-watch
 title: Watching GitHub Actions
 when: before waiting for CI with `run_watch`, or when reading its failure report
-upstream: pi-coding-agent@19.1.1 src/tools/gh-run-watch.ts, omp://tools/github.md § Outputs, § Modes / Variants > run_watch
+upstream: pi-coding-agent@19.9.0 src/tools/gh-run-watch.ts, omp://tools/github.md § Outputs, § Modes / Variants > run_watch
 ---
 # Watching GitHub Actions
 

@@ -3,7 +3,7 @@ tool: write
 name: sqlite
 title: Writing SQLite rows
 when: before inserting, updating or deleting a row in a SQLite database
-upstream: pi-coding-agent@19.1.1 src/tools/write.ts, src/tools/sqlite-reader.ts, omp://tools/write.md § SQLite
+upstream: pi-coding-agent@19.9.0 src/tools/write.ts, src/tools/sqlite-reader.ts, omp://tools/write.md § SQLite
 ---
 # Writing SQLite rows
 

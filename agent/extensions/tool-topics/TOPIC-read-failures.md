@@ -3,7 +3,7 @@ tool: read
 name: failures
 title: Missing paths, binaries and partial results
 when: when a read failed, found nothing, returned a notice instead of content, or seems to show the wrong file
-upstream: pi-coding-agent@19.1.1 src/tools/read.ts, src/tools/output-meta.ts, omp://tools/read.md § Flow, § Errors, § Outputs
+upstream: pi-coding-agent@19.9.0 src/tools/read.ts, src/tools/output-meta.ts, omp://tools/read.md § Flow, § Errors, § Outputs
 hiddenFromIndex: true
 inject:
   - id: read-failures-error
@@ -23,4 +23,4 @@ inject:
 - Binary files return `[Cannot read binary file …]`; `:raw` forces the bytes as text. HEIC/AVIF/BMP/TIFF are decoded/transcoded as images instead of returning a binary error. Devices, FIFOs and sockets are refused.
 - Some refusals are successful results with explanatory text (binary members, failed document conversion, HTTP errors, an unbounded raw read that is too large). Check the body before treating the read as content.
 - Reading the same unchanged range 3 times triggers a repeat-read hint to narrow or move on.
-- Truncated output names its continuation (`:N`) or spills full output to `local://<id>.log` (including `[raw output: local://<id>.log]`); follow it instead of rereading from the start.
+- Truncated output names its continuation (`:N-`) or spills full output to `local://<id>.log` (including `[raw output: local://<id>.log]`); follow it instead of rereading from the start.

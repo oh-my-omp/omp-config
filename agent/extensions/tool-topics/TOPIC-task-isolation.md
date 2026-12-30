@@ -3,7 +3,7 @@ tool: task
 name: isolation
 title: Isolated workers
 when: 'before setting `isolated: true`, or after an isolated item failed to start or merge'
-upstream: pi-coding-agent@19.1.1 src/task/settings.ts, src/task/worktree.ts, src/task/isolation-runner.ts, omp://tools/task.md § Modes / Variants, § Errors
+upstream: pi-coding-agent@19.9.0 src/task/settings.ts, src/task/worktree.ts, src/task/isolation-runner.ts, omp://tools/task.md § Modes / Variants, § Errors
 hiddenFromIndex: true
 inject:
   - id: task-isolation-result

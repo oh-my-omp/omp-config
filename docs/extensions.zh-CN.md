@@ -9,7 +9,7 @@
 | 序号 | 扩展目录 | 所在章节 | 作用域 | 配置来源（`omp-config` 插件设置或同目录文件） | 用户可定制内容 |
 |---|---|---|---|---|---|
 | 1 | `system-prompt-replace` | [提示词与上下文](prompts-and-context.zh-CN.md#system-prompt-replace) | 按规则（默认主 + 子） | `REPLACE-SYSTEM-*.yml`（仓库示例、本机或项目文件） | 修改或添加所需的措辞规则及会话条件；OMP 升级后核对匹配原文 |
-| 2 | `append-system-model` | [提示词与上下文](prompts-and-context.zh-CN.md#append-system-model) | 主 + 子 | `APPEND-SYSTEM-*.md`（仓库示例、本机或项目文件） | 修改或添加指令片段，选择适用会话、项目与模型 |
+| 2 | `append-system-model` | [提示词与上下文](prompts-and-context.zh-CN.md#append-system-model) | 主 + 子 | `APPEND-SYSTEM-*.md`（本机或项目文件） | 修改或添加指令片段，选择适用会话、项目与模型 |
 | 3 | `repo-rules` | [提示词与上下文](prompts-and-context.zh-CN.md#repo-rules) | 主 + 子 | 从 `cwd` 向上的 `AGENTS.md` / `CLAUDE.md`，已发现目录中的规则文件 | 为自己的仓库编写 `AGENTS.md` / `CLAUDE.md`，在仓库的 `.claude/rules`、`.agents/rules`、`.pi/rules` 或 OMP 原生用户级规则目录 `~/.omp/agent/rules` 编写自己的规则及 `paths` 条件 |
 | 4 | `model-compaction` | [提示词与上下文](prompts-and-context.zh-CN.md#model-compaction) | 主写 / 子读 | `model-compaction.json`（本机或项目） | 在它的 `rules` 里按自己的模型和项目列出阈值规则；项目规则在前，本机规则全部在后作回退 |
 | 5 | `tool-policy-nag` | [tool-policy-nag](#tool-policy-nag) | 主会话（`pty` 通道：主 + 子） | `tool-policy-nag.*` 设置与 `INTENT-policy.md` | 按工作方式调整检测模式、提醒措辞与频率、意图及风险设置和终端路由通道 |
@@ -57,7 +57,7 @@
 - **`detector: heuristic`**：使用 `form.*` 设置，忽略 `intent.*`（不发 JUDGE 请求，不读 `INTENT-policy.md`）。
 - **`detector: jev`**：使用 `intent.*` 设置。`form.*` 设置仅在 `intent` 无法运行时计数并提醒（spec 缺失、无效、停用或没有判定模型）；判定失败或 90 秒超时只按原因警告一次，不触发 `form`。
 - **OMP 的 `bashInterceptor`**：两种 detector 都保持 `config.yml` 设定的 `bashInterceptor.enabled`，主会话与子会话相同。被 OMP 审批拒绝的调用（拦截器路由或 `tools.approval` 的 deny）不执行，也不进入 `tool_result`：`intent` 通道在 `tool_call` 不为它发 JUDGE 请求，`form` 与 `risk` 通道看不到它，宿主的拒绝是模型得到的唯一反馈。其余 `bash` 调用和所有 `eval` cell 经过全部通道。`pty` 通道在两种情况下都在 `tool_call` 最先运行。
-- **提醒通道依据的事实**：执行到结束的前台 `bash` 调用带有 pi-shell 的执行轨迹（`details.trace`，omp 18.17.0 起；由 `trace.ts` 解析）。对这类调用，`form` 通道判定实际执行过的命令——包括函数体和 `eval` 内容，不包括被 `&&`/`||` 短路或未进入的分支——只有当它所在管道的输出到达了结果时，列目录、读文件、搜索才计数。每条命令的词与重定向取自它在轨迹 script 里的源文本（`cat "$f"` 的目标记为 `$f`，与文本通道一样去掉引号；命令里的 `$(…)` 按它自己那条被捕获的命令判定），因为 omp 交给扩展的轨迹去掉了展开后的 argv、赋值和重定向目标。结束前就转到后台的调用（`async: true`、自动转后台、steer）、`eval` cell，以及没有完整轨迹的调用，仍按下面的文本规则判定。超时的调用由 `form` 按它留下的轨迹判定。
+- **提醒通道依据的事实**：执行到结束的前台 `bash` 调用带有 pi-shell 的执行轨迹（`details.trace`，omp 18.17.0 起；由 `trace.ts` 解析）。对这类调用，`form` 通道判定实际执行过的命令——包括函数体和 `eval` 内容，不包括被 `&&`/`||` 短路或未进入的分支——只有当它所在管道的输出到达了结果时，列目录、读文件、搜索才计数。每条命令的词与重定向取自它在轨迹 script 里的源文本（`cat "$f"` 的目标记为 `$f`，与文本通道一样去掉引号；命令里的 `$(…)` 按它自己那条被捕获的命令判定），因为 omp 交给扩展的轨迹去掉了展开后的 argv、赋值和重定向目标。结束前就转到后台的调用（60 秒前台窗口到时、steer）、`eval` cell，以及没有完整轨迹的调用，仍按下面的文本规则判定。超时的调用由 `form` 按它留下的轨迹判定。
 - **`form` 通道（命令语法解析与计数）**：
   - 解析管道、`;`/`&&`/`||`、引号、heredoc、`$(…)`/反引号与重定向（含 `>|`、`&>`），剥离 `NAME=value` 前缀、保留字（`if`/`elif`/`while`/`until`/`do`/`then`/`else`/`!`/`{`）及包装命令（`timeout`、`env`、`nice`、`stdbuf`、`time`、`nohup`、`command`、`exec`、`builtin`、`xargs`）；跳过 `sudo`/`doas`/`su`/`ssh`，对字面量 `bash|sh|zsh|dash -c '…'`、`eval '…'` 与 `find -exec … ;` 的内部命令直接分析。
   - 统计以下 shell 调用类别：列目录（`ls`、`tree`、`fd`、无动作 `find`、`rg --files`、`ag -g`）、读文件（`cat`/`bat`/`nl`/`head`/`tail`/`less`/`more`/`zcat`、`sed -n`、awk 行号与 `/start/,/end/` 区间、单文件 `jq`（文件操作数含 glob 通配符 `*`、`?`、`[` 或 `{` 时不算单文件）、单条只读 `sqlite3` 查询与 `.tables`/`.schema`、`tar -t`/`-xO`、`unzip -l`/`-p`）、搜索（带文件或 `-r` 的 `grep`、非管道输入的 `rg`/`ag`/`ack`、awk `/re/`、工作区 `git grep`）、编辑（`sed -i`、`perl -i`、`awk -i inplace`、`mv`）、写入字面内容（`echo`/`printf`/heredoc `cat` 重定向到文件或管道给 `tee`）、内联脚本（`node`/`bun`/`deno`/`python`/`ruby` 带 `-e`/`-c`/`-p`/`--eval` 或 `-` 读 stdin）；另计 `eval` 中的本地文件调用（`Path.read_text`、`open`、`glob`、`os.listdir`、`readFileSync`、`Bun.file`、`readdir`、`Bun.Glob`）。
@@ -105,7 +105,7 @@ cwd: /absolute/path/to/leader-checkout
 
 - **游标保存**：每次完成审阅后将游标写入会话条目 `mouriya.omp.watchdog-agent.cursor`，恢复会话或切换分支时从分支重建。
 - **自身提醒**：发送 user 形式的提醒前，先写一条 `mouriya.omp.watchdog-agent.user-note` 条目记录文本与来源文件。该记录只是索引，不代表已送达：重载或切换分支后恢复的封顶计数只统计上次 compaction 之后该文件的 `watchdog` 自定义消息，以及文本与某条记录相同的 `attribution: "agent"` user 消息。审阅时两者都跳过，watchdog 不会审阅自己的提醒。
-- **管理命令**：`/watchdog [list]`、`/watchdog on|off <name> [session|global]`、`/watchdog rm <name>`。`/watchdog add <需求>` 与 `/watchdog edit <name> [改动]` 不直接写文件，而是向当前模型发送一条 `attribution: "agent"` 消息，按 **1. 起草（给出预期行为、设置表、完整文件内容与绝对路径，不写盘）→ 2. 按反馈修改 → 3. 用户确认后写盘** 执行。任何修改 `WATCHDOG-*.md` 的文件系统 `write`/`edit` 工具结果，以及经 OMP 原生 `details.changes` / `details.toolCommands` 报告改动了 `WATCHDOG-*.md` 的 `bash`/`eval` 工具结果末尾都会附带该文件的识别状态；`out://` 等资源 URI 写入不附带此状态。
+- **管理命令**：`/watchdog [list]`、`/watchdog on|off <name> [session|global]`、`/watchdog rm <name>`。`/watchdog add <需求>` 与 `/watchdog edit <name> [改动]` 不直接写文件，而是向当前模型发送一条 `attribution: "agent"` 消息，按 **1. 起草（给出预期行为、设置表、完整文件内容与绝对路径，不写盘）→ 2. 按反馈修改 → 3. 用户确认后写盘** 执行。任何修改 `WATCHDOG-*.md` 的文件系统 `write`/`edit` 工具结果，以及经 OMP 原生 `details.changes` / `details.toolCommands` 报告改动了 `WATCHDOG-*.md` 的 `bash`/`eval` 工具结果末尾都会附带该文件的识别状态；`agent://` 等资源 URI 写入不附带此状态。
 - **范围展示**：`/watchdog list` 和 watchdog 文件写入/编辑的工具结果会展示 target、cwd 模式（省略时界面显示 `不限`、工具结果显示 `any`）、模型正则与注入形式，以及文件是否适用于本会话。`/watchdog add` 和 `/watchdog edit` 的设置参考包含全部筛选键与 `inject`；文件状态说明会指出由 target 或 cwd 限制排除，不再把所有排除都归因于 `target`。
 
 ### turn-judge
@@ -184,7 +184,7 @@ cwd: /absolute/path/to/leader-checkout
 - 读取 `omp-config` 的 `wait-guard.enabled`（默认 `true`）、`wait-guard.maxSeconds`（默认 `300`，正秒数）与 `wait-guard.instruction` 设置（项目 `.omp/plugin-overrides.json` 优先于机器值），仅在设置文件或会话 `cwd` 变化时重读；设置无效时按问题警告一次并暂停守卫。
 - 跨连续未结清的 `wait` 调用累计等待时长（含带增量 `hasNewOutput` 输出行的超时快照、空 job 的回复/服务超时以及非本扩展触发的外部打断）。无论第 1 次还是第 N 次调用 `wait`，只要累计时间达到 `maxSeconds`，就向运行中的 `wait` 发送 `omp-config/wait-guard` 的 `aside` 消息（`attribution: "agent"`，以 warning section 渲染）强制打断并让 `wait` 立即返回；若 `wait` 在同一时刻已自然超时返回，则在 `tool_result` 附加 `additionalContext`。指令要求模型立刻检查，明确指出性能过慢、网络异常与卡死都属于故障。
 - 达限后进入强制检查状态：在至少一次实质检查/处置工具（除 `wait`、`todo`、`think` 外的工具）执行完成、某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩之前，在 `tool_call` 中拦截后续 `wait`（包括与尚未完成检查工具同批并发的 `wait`）。若会话活动工具中除 `wait`/`todo`/`think`/`yield` 外没有任何可用检查工具，则不死锁拦截，而是按新窗口放行。同时向 `_shared/omomp-shared/compact-handoff.ts` 注册 `StatelessNoiseGuard`，将瞬时超时提醒排除出压缩摘要。
-- 检查只开启新的 `maxSeconds` 窗口，不结束这段等待：一段等待从上次清零后的第一次 `wait` 开始，只有某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩才结束。每次触发（打断、自然超时返回，或外部打断使窗口越过上限后的第一次拦截）都记下这段等待第几次触发、自首次 `wait` 起经过的时间和 `wait` 累计时长；第 2 次起，指令与拦截理由以这些累计开头，指出前几次检查都没有让等待结束，要求查清目标为何未完成、催办或缩小范围（必要时终止）、并行推进不依赖它的工作，主会话还要用 `write out://` 告诉用户。渲染头改为「wait-guard：同一段等待第 N 次触发 — 自首次 wait 起已过 <经过>，wait 累计 <累计>（每窗口上限 <上限>）— 必须处置」。
+- 检查只开启新的 `maxSeconds` 窗口，不结束这段等待：一段等待从上次清零后的第一次 `wait` 开始，只有某次 `wait` 返回已结清结果、收到非扩展用户输入或会话重置/压缩才结束。每次触发（打断、自然超时返回，或外部打断使窗口越过上限后的第一次拦截）都记下这段等待第几次触发、自首次 `wait` 起经过的时间和 `wait` 累计时长；第 2 次起，指令与拦截理由以这些累计开头，指出前几次检查都没有让等待结束，要求查清目标为何未完成、催办或缩小范围（必要时终止）、并行推进不依赖它的工作，主会话还要在下一次工具调用前的正文里告诉用户。渲染头改为「wait-guard：同一段等待第 N 次触发 — 自首次 wait 起已过 <经过>，wait 累计 <累计>（每窗口上限 <上限>）— 必须处置」。
 
 ### wt-tool
 

@@ -163,19 +163,6 @@ describe("append-system-model fragment discovery", () => {
 		fragment(repo, "APPEND-SYSTEM-x.md.bak", "target: main", "BACKUP");
 		expect(await startSession({ cwd: repo }).prompt()).toEqual(delivered(block("UPPER\n\nLOWER")));
 	});
-
-	test("the shipped fragment reaches a main session that has task, and no subagent, task-less session or excluded model", async () => {
-		const repo = workspace();
-		const withTask = ["read", "task"];
-		const reached = await startSession({ cwd: repo, model: GPT, tools: withTask }).prompt();
-		expect(reached).toMatchObject({ message: { customType: SOURCE, display: false, attribution: "agent" } });
-		const misses = [
-			await startSession({ cwd: repo, model: GPT, tools: ["read"] }).prompt(),
-			await startSession({ cwd: repo, model: OPUS, tools: withTask }).prompt(),
-			await startSession({ cwd: repo, model: GPT, tools: withTask, agent: EXPLORE }).prompt(),
-		];
-		expect(misses).toEqual([undefined, undefined, undefined]);
-	});
 });
 
 describe("append-system-model frontmatter conditions", () => {
