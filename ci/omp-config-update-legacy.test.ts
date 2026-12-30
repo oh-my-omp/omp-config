@@ -372,9 +372,9 @@ describe("legacy system replacement rule files", () => {
 			};
 			const text = converted(legacy);
 			expect(Bun.YAML.parse(text)).toEqual([
-				{ literal: 'literal `\nquoted" ', replace, mode: "full" },
-				{ regex: "(x)\\n", replace, target: "subagents", mode: "full" },
-				{ literal: "no scope", replace, mode: "full" },
+				{ literal: 'literal `\nquoted" ', replace },
+				{ regex: "(x)\\n", replace, target: "subagents" },
+				{ literal: "no scope", replace },
 			]);
 			expect(converted(legacy)).toBe(text);
 		}
@@ -519,12 +519,11 @@ describe("legacy system replacement rule files", () => {
 		expect(text).toBe(converted(customSection));
 		expect(text).toContain('  model: "^claude-opus-5-5$"\n');
 		const parsed: unknown = Bun.YAML.parse(text);
-		expect(Array.isArray(parsed) && parsed[0]).toEqual({ literal: "HOST first", replace: "custom", mode: "full" });
+		expect(Array.isArray(parsed) && parsed[0]).toEqual({ literal: "HOST first", replace: "custom" });
 		expect(Array.isArray(parsed) && parsed.at(-1)).toEqual({
 			regex: "\\n*# Mandatory decision support\\n\\n[^\\n]+\\n\\n[^\\n]+",
 			replace: "",
 			model: "^claude-opus-5-5$",
-			mode: "full",
 		});
 		expect(host(agentDir, "omomp.yml")).toBe(prefix + suffix);
 		const before = snapshot(agentDir);
@@ -553,7 +552,7 @@ describe("legacy system replacement rule files", () => {
 
 	test("an empty legacy model regex matched every model and converts to a rule without a model condition", () => {
 		const text = converted({ replacements: [{ literal: "x", replace: "y", model: "" }] });
-		expect(Bun.YAML.parse(text)).toEqual([{ literal: "x", replace: "y", mode: "full" }]);
+		expect(Bun.YAML.parse(text)).toEqual([{ literal: "x", replace: "y" }]);
 	});
 
 	const modifiedRules = originalRules.map((rule, index) =>

@@ -1,4 +1,4 @@
-# 插件与运行模式
+# 插件
 
 [返回首页](../README.zh-CN.md) · [English](plugins-and-modes.md) | 简体中文
 
@@ -29,7 +29,7 @@
 
 ### todo-ng
 
-插件运行在原生 Todo 之上，因此 `agent/config.yml` 保持原生 Todo 开启（`todo.enabled: true`）：插件的 `todo` 工具覆盖内置工具，并在进程内关闭原生提醒。仓库自带的轻量模式禁用列表仍保留 `omp-todo-ng` 加载。omp-subagent-ng 的 `task-completion-judge` 通过 `omp-todo-ng:read` 事件请求会话的 Todo 状态。
+插件运行在原生 Todo 之上，因此 `agent/config.yml` 保持原生 Todo 开启（`todo.enabled: true`）：插件的 `todo` 工具覆盖内置工具，并在进程内关闭原生提醒。omp-subagent-ng 的 `task-completion-judge` 通过 `omp-todo-ng:read` 事件请求会话的 Todo 状态。
 
 更新器在安装插件之前，先检查 Todo、ctx 和子代理清理目标的归属。OMP 插件目录确认 `omp-todo-ng` 已启用且 `./index.ts` 存在后，更新器清理 `agent/extensions/omp-config-autoupdate/omp-config-update.ts` 中 `TODO_RETIREMENTS` 列出的本地 Todo 文件；只有就绪插件还包含 `src/ctx` 时，才会清理 `CTX_RETIREMENTS` 列出的文件。OMP 插件目录确认 `omp-subagent-ng` 已启用且 `./extensions/fork-task/index.ts`、`agents/fork-self.md`、五个迁出扩展的 `index.ts` 与八个名册定义都存在（`SUBAGENT_PLUGIN`）后，更新器清理 `SUBAGENT_RETIREMENTS` 列出的文件，并在迁出扩展的目录清空后将其删除。本仓库曾经自带的名册定义改按本机所有的规则处理：`agents/` 中未改的副本被删除，改过的保留并记 note（它会取代插件里的同名 agent），本机删除过的每一个也记 note，说明插件现已重新提供。`/sync-omp-config` 排除相同的路径。
 
@@ -39,22 +39,3 @@
 
 翻译设置见 [omp-thinking-translator README](https://github.com/oh-my-omp/omp-thinking-translator#readme)。其配置通过插件设置与 `config.yml` `modelRoles.omp-thinking-translator` 管理；更新器会自动清理已废弃的 `~/.omp/agent/thinking-translator.json`。
 
----
-
-## 完整模式（`omp`）与轻量模式（`omp-light`）
-
-`omp` 加载全部本地扩展、派发/交付检查与顾问钩子，适合复杂多步任务；日常简单问答或小改动不需要这些额外检查。`omp-light` 在启动进程时叠加 `agent/config-light.yml` 与 `agent/APPEND_SYSTEM_LIGHT.md`，不改动磁盘上的配置文件：
-
-| 配置项 | `omp`（完整模式） | `omp-light`（轻量模式） |
-|---|---|---|
-| 追加系统提示词 | `agent/APPEND_SYSTEM.md` | `agent/APPEND_SYSTEM_LIGHT.md`（空文件） |
-| 环境变量 `OMOMP_MODE` | 未设置（视为 `full`） | `light`；[`append-system-model`](prompts-and-context.zh-CN.md#append-system-model) 片段用 `mode` / `exclude.mode` 按它选择，因此仓库自带的决策支持片段（`mode: full`）不注入 |
-| `task.eager` | `preferred` | `default` |
-| `bashInterceptor.enabled` | `true`（`config.yml` 的规则把 `cat`/`grep`/`find`/`sed -i`/`echo >` 等转向专用工具） | `false`：`bash` 直接执行这些命令，不拦截 |
-| `disabledExtensions` | 无 | 禁用以下扩展：插件 `omp-subagent-ng` 的入口 `fork-task`、`isolation-nudge`、`orchestrator-kb`、`task-completion-judge`、`task-split-check`、`todo-overtime` 与 `user-prompt-inject`，以及本地的 `tool-policy-nag`、`turn-judge`、`user-intent` 与 `watchdog-agent` |
-| `config.yml` 的 `extensions` 路径列表 | 加载 `extensions-last/system-prompt-replace` | `config-light.yml` 用自己的列表覆盖 `extensions`，同样最后加载 `extensions-last/system-prompt-replace`（其 `REPLACE-SYSTEM-*.yml` 规则用 `mode` / `exclude.mode` 区分模式，仓库自带规则写 `mode: full`）；`omp-light.ts` 读取本机 `config.yml`，把不含 `/extensions-last/` 的本机条目（如 `~/.claude`）通过 `-e` 传回 |
-| 其余本地扩展 | 启用 | 保留：`append-system-model`、`ast-top-level`、`child-memory-warning`、`delete-guard`、`harness-restart`、`lang-nag`、`model-compaction`、`omomp-changelog`、`omomp-lang`、`omp-config-autoupdate`、`repo-rules`、`tool-topics`、`wait-guard`、`wt-tool`（轻量模式下 OMP 自有工具的说明同样有表层文本与 `Topics` 索引；插件工具保留自身说明） |
-| 已安装插件 | 全部加载 | 全部加载，除上面 `disabledExtensions` 列出的 `omp-subagent-ng` 扩展入口外；其 `flow`、`swarm`、`subagent-usage`、`role-guard` 与 `delegation-guard` 入口保持加载 |
-| 轻量模式减少的本地工具 | — | 无（`fork_task` 是插件 `omp-subagent-ng` 的工具，其 `fork-task` 扩展入口被 `config-light.yml` 禁用） |
-
-**启动器安装**：`/update-omp` 和启动自动更新会把 `agent/omp-light.ts` 安装到 `PATH` 上 `omp` 所在目录（POSIX/macOS/Linux 为可执行文件 `omp-light`；Windows 为用 `bun build --compile` 从 `omp-light.ts` 编译出的 `omp-light.exe`，所以安装或更新启动器时 `PATH` 上要有 `bun`）。`omp-light` 从 `PI_CODING_AGENT_DIR`（未设置时为 `~/.omp/agent`）读取 `config-light.yml` 和 `APPEND_SYSTEM_LIGHT.md`，任一文件缺失即退出，其余命令行参数原样传给 `omp`。

@@ -51,9 +51,8 @@ flowchart LR
   server["start the model server"] --> install["install latest omp"]
   install --> apply["updater apply (with plugins)"]
   apply --> models["write models.yml, modelRoles and skills off"]
-  models --> full["full-mode session<br/>omp --mode rpc"]
-  full --> light["light-mode session<br/>omp-light --mode rpc"]
-  light --> logs["read omp logs"]
+  models --> full["session<br/>omp --mode rpc"]
+  full --> logs["read omp logs"]
   logs --> report["report and exit code"]
 ```
 
@@ -62,7 +61,7 @@ flowchart LR
 |install|`bun install -g @oh-my-pi/pi-coding-agent@${OMP_VERSION:-latest}`, `omp --version`|Failure is `environment`, and the check ends there|
 |apply|`bun agent/extensions/omp-config-autoupdate/omp-config-update.ts apply --source <repository> --agent-dir … --json`|Every stderr line; the JSON report's `errors`; every `pluginsMissing` entry; a missing JSON report. A missing report or any `errors` entry ends the check there: preflight and plugin errors stop the updater before it writes anything, and a write error leaves a partial cutover, so neither leaves a complete config to run a session on|
 |models|Writes `models.yml` (free model), sets `config.yml`'s `modelRoles` to the free model and `skills.enabled` to `false`|None|
-|full session, light session|Start in RPC mode, send one prompt after `ready`, keep stdin open until `prompt_result`, then close and wait for the process to exit|See the criteria below|
+|session|Start in RPC mode, send one prompt after `ready`, keep stdin open until `prompt_result`, then close and wait for the process to exit|See the criteria below|
 |omp logs|Read the `warn` and `error` records in `$HOME/.omp/logs/*.log`|Every record that is not host noise|
 
 `modelRoles` and `skills` are machine-local fields the updater does not write (`LOCAL_CONFIG_FIELDS`). The check run sets them the way a machine would, so the managed config being checked is not changed. Skills are off because the throwaway HOME has no skill description cache: with skills on, omp would have the free model compress every installed plugin skill's description in the background on every run.
@@ -82,7 +81,7 @@ Each of the following in a session stage is a diagnostic:
 
 In live mode a free model failure brings other diagnostics with it, and those are recorded as `provider` too: when every failed reply in a session meets R3's condition, that session's unfinished `prompt_result` and non-zero exit; when the `error` or `errorMessage` field of an omp log record is a free model service failure (connection, DNS, timeout, rate limit, 5xx), that record. When the model server cannot parse a chat-completions request, it records one `config` diagnostic.
 
-The same fault appears in several places: printed once each in full and light mode, and recorded once more in the omp log. The report does not list diagnostics one by one but by finding, each with its id, category, per-stage counts and normalized text. The following rules give different wordings of the same fault the same id:
+The same fault appears in several places: printed once in the session, and recorded once more in the omp log. The report does not list diagnostics one by one but by finding, each with its id, category, per-stage counts and normalized text. The following rules give different wordings of the same fault the same id:
 
 - An omp log record whose context has only `path` and `error` is written in omp's stderr format, `<message> <path>: <error>`.
 - omp truncates overlong stderr lines and ends them with `…`. When a truncated line, with `…` removed (and, when the cut falls inside an absolute path, with that path removed too), is exactly a prefix of one complete text, it merges into that finding; with several candidates it does not merge.
@@ -99,8 +98,7 @@ flowchart TB
     omp["omp install (BUN_INSTALL)"]
     agent["agent directory and plugins (HOME)"]
     server["model server (127.0.0.1, random port)"]
-    full["full-mode omp process"]
-    light["light-mode omp process"]
+    full["omp session process"]
   end
 ```
 
@@ -121,7 +119,7 @@ flowchart TB
 
 ## Coverage boundary
 
-The check covers: the repository config can be applied by the updater (structured files parse, plugins install); every local extension and plugin loads in full and light mode; hooks such as `session_start`, `before_agent_start` and `context` raise no errors during one real prompt; and every system-prompt-replace rule that applies to that session (its main session and model, in each mode) finds its target, while rules limited to subagents, to other models or to other delegation biases (`delegation`) are not exercised.
+The check covers: the repository config can be applied by the updater (structured files parse, plugins install); every local extension and plugin loads; hooks such as `session_start`, `before_agent_start` and `context` raise no errors during one real prompt; and every system-prompt-replace rule that applies to that session (its main session and model) finds its target, while rules limited to subagents, to other models or to other delegation biases (`delegation`) are not exercised.
 
 The check does not cover:
 
@@ -130,8 +128,7 @@ The check does not cover:
 - the availability and credentials of the paid models themselves;
 - TUI-only behavior (`omp-thinking-translator`'s rendering); the [UI E2E suite](#ui-e2e-suite) drives this repository's UI surfaces;
 - the networked path of automatic update (`auto`, `/omp-config-autoupdate run`) and the maintenance commands (`/update-omp`, `/sync-omp-config`, `/migrate-omp-keys`);
-- skills: the check runs with `skills.enabled: false`, so neither the skills plugins ship nor omp's skill description compression is exercised;
-- `omp-light.exe` on Windows.
+- skills: the check runs with `skills.enabled: false`, so neither the skills plugins ship nor omp's skill description compression is exercised.
 
 ## Running the check
 

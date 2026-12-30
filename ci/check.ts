@@ -46,7 +46,7 @@ const HOST_LOG_WARNINGS: readonly { readonly match: (record: LogRecord) => boole
 
 type Mode = { readonly kind: "local" } | { readonly kind: "live" };
 
-type Phase = "arguments" | "install" | "apply" | "full session" | "light session" | "omp log" | "model server";
+type Phase = "arguments" | "install" | "apply" | "full session" | "omp log" | "model server";
 
 type Diagnostic = { readonly kind: "environment" | "config" | "provider"; readonly phase: Phase; readonly text: string };
 
@@ -637,7 +637,6 @@ async function main(): Promise<number> {
 		);
 		const rpc = ["--mode", "rpc", "--no-ui", "--no-session", "--model", model];
 		await runSession(mode, "full session", ["omp", ...rpc], env, work, diagnostics);
-		await runSession(mode, "light session", ["omp-light", ...rpc], env, work, diagnostics);
 		readLogs(mode, env.HOME, diagnostics, ignored);
 		return finish();
 	} finally {

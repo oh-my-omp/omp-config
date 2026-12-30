@@ -1,6 +1,5 @@
 ---
 target: main
-mode: full
 exclude.model: ^claude-opus-5-5$
 ---
 {% if "task" in tools %}

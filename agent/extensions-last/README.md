@@ -21,6 +21,4 @@ Step 6 still runs after the extensions here; autoresearch rewrites the system pr
 
 There is no ordering inside `extensions/`: the order is whatever the native glob walk returns, not directory-name order. A directory from here placed in `extensions/` would load in step 1, and the `config.yml` entry pointing at the same path would be dropped as a duplicate.
 
-In light mode, `config-light.yml` replaces `extensions` with its own list, which keeps `system-prompt-replace` as the last entry; `omp-light` then passes the entries of the machine's `config.yml` that are not under `extensions-last/` (such as `~/.claude`) back with `-e`, a lane that loads before `config.yml` `extensions`.
-
 This file and `README.zh-CN.md` are never loaded and never synced: the repo → machine updater (automatic update at startup and `/update-omp`) and `/sync-omp-config` sync only the `*.ts` and shipped templates (such as `REPLACE-SYSTEM-*.yml`) in extension directories, the plugin manifest and the structured `config.yml`.

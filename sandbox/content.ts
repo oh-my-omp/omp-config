@@ -30,8 +30,6 @@ const AGENT_EXCLUDES = [
 	"agent/SYSTEM_TEMPLATE.md",
 	"agent/APPEND_SYSTEM*.md",
 	"agent/PERSONALITY.md",
-	"agent/config-light.yml",
-	"agent/omp-light.ts",
 	"agent/.omp-config-base/files",
 	"agent/*.lock",
 	"plugins/node_modules",

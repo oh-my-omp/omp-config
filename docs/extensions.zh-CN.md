@@ -6,27 +6,27 @@
 
 配置文件承载用户可以按自己工作方式调整的选择。仓库随附的规则和值是一组可运行的示例：加载且满足适用条件时，在配置的范围内决定行为，也可以通过支持的配置接口修改或替换。各节说明作用域和加载方式；[更新归属](operations.zh-CN.md#文件归属与同步规则)说明后续更新怎样保留或合并本机修改。子代理扩展 `task-split-check`、`isolation-nudge`、`task-completion-judge`、`user-prompt-inject` 与 `subagent-usage` 随 [omp-subagent-ng](https://github.com/oh-my-omp/omp-subagent-ng#readme) 插件提供，文档见该插件。
 
-| 序号 | 扩展目录 | 所在章节 | 作用域 | 轻量模式 | 配置来源（`omp-config` 插件设置或同目录文件） | 用户可定制内容 |
-|---|---|---|---|---|---|---|
-| 1 | `system-prompt-replace` | [提示词与上下文](prompts-and-context.zh-CN.md#system-prompt-replace) | 按规则（默认主 + 子） | 是 | `REPLACE-SYSTEM-*.yml`（仓库示例、本机或项目文件） | 修改或添加所需的措辞规则及会话条件；OMP 升级后核对匹配原文 |
-| 2 | `append-system-model` | [提示词与上下文](prompts-and-context.zh-CN.md#append-system-model) | 主 + 子 | 是 | `APPEND-SYSTEM-*.md`（仓库示例、本机或项目文件） | 修改或添加指令片段，选择适用会话、项目、模型和模式 |
-| 3 | `repo-rules` | [提示词与上下文](prompts-and-context.zh-CN.md#repo-rules) | 主 + 子 | 是 | 从 `cwd` 向上的 `AGENTS.md` / `CLAUDE.md`，已发现目录中的规则文件 | 为自己的仓库编写 `AGENTS.md` / `CLAUDE.md`，在仓库的 `.claude/rules`、`.agents/rules`、`.pi/rules` 或 OMP 原生用户级规则目录 `~/.omp/agent/rules` 编写自己的规则及 `paths` 条件 |
-| 4 | `model-compaction` | [提示词与上下文](prompts-and-context.zh-CN.md#model-compaction) | 主写 / 子读 | 是 | `model-compaction.json`（本机或项目） | 在它的 `rules` 里按自己的模型和项目列出阈值规则；项目规则在前，本机规则全部在后作回退 |
-| 5 | `tool-policy-nag` | [tool-policy-nag](#tool-policy-nag) | 主会话（`pty` 通道：主 + 子） | 否 | `tool-policy-nag.*` 设置与 `INTENT-policy.md` | 按工作方式调整检测模式、提醒措辞与频率、意图及风险设置和终端路由通道 |
-| 6 | `watchdog-agent` | [watchdog-agent](#watchdog-agent) | 主 + 子，按文件条件 | 否 | `WATCHDOG-*.md`（本机或项目） | 定义审阅内容、目标会话、间隔和投递方式；存在匹配文件后运行 |
-| 7 | `turn-judge` | [turn-judge](#turn-judge) | 主 + 子，按文件条件 | 否 | `TURN-JUDGE-*.md`（仓库示例或本机文件） | 编写判定问题、触发规则、提醒和会话条件，绑定适合的判定或聊天模型 |
-| 8 | `lang-nag` | [lang-nag](#lang-nag) | 主会话 | 是 | `lang-nag.language`、`lang-nag.instruction` | 在本机或项目中选择回复语言与提醒措辞；需要专用聊天判定时绑定 `@lang-nag` |
-| 9 | `child-memory-warning` | [child-memory-warning](#child-memory-warning) | 进程全局，仅 macOS | 是 | `child-memory-warning.thresholdGiB` | 在本机或项目中按自己的硬件和负载选择告警阈值 |
-| 10 | `wt-tool` | [wt-tool](#wt-tool) | 主 TUI | 是 | 无配置文件 | 通过工具选择工作树分支，并核对移除时的状态 |
-| 11 | `harness-restart` | [harness-restart](#harness-restart) | 主 TUI | 是 | 无配置文件 | 带原因请求重启，重启后恢复会话 |
-| 12 | `omp-config-autoupdate` | [安装、同步与维护](operations.zh-CN.md#omp-config-autoupdate) | 根主会话 | 是 | `omp-config-autoupdate.enabled`、`.conflicts`、`.exclude` | 通过 `/omp-config-autoupdate` 选择启动更新及冲突处理方式，按需适配冲突 |
-| 13 | `omomp-lang` | [omomp-lang](#omomp-lang) | 进程全局 | 是 | `omomp-lang.language` 或环境变量 | 在本机设置中选择界面语言，或用 `OMOMP_LANG` 覆盖 |
-| 14 | `tool-topics` | [tool-topics](#tool-topics) | 主 + 子 | 是 | 同目录的 `TOPIC-*.md` 和 `SURFACE-*.md` | 修改或添加 OMP 自有工具的说明、专题与 `inject` 投递规则，重启 OMP 后加载 |
-| 15 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 是 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
-| 16 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 是 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
-| 17 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | 是 | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
-| 18 | `wait-guard` | [wait-guard](#wait-guard) | 主 + 子 | 是 | `wait-guard.enabled`、`wait-guard.maxSeconds`、`wait-guard.instruction` | 在本机或项目中定制连续 `wait` 最长时间与超时后的强制排查指令 |
-| 19 | `user-intent` | [user-intent](#user-intent) | 主会话 | 否 | 共享 `memory`/`smol` 模型策略（支持本机 `modelRoles.user-intent` 覆盖） | 配置 OMP `@memory`/`@smol` 或本机 `modelRoles.user-intent`，用于干净上下文用户意图 reconcile |
+| 序号 | 扩展目录 | 所在章节 | 作用域 | 配置来源（`omp-config` 插件设置或同目录文件） | 用户可定制内容 |
+|---|---|---|---|---|---|
+| 1 | `system-prompt-replace` | [提示词与上下文](prompts-and-context.zh-CN.md#system-prompt-replace) | 按规则（默认主 + 子） | `REPLACE-SYSTEM-*.yml`（仓库示例、本机或项目文件） | 修改或添加所需的措辞规则及会话条件；OMP 升级后核对匹配原文 |
+| 2 | `append-system-model` | [提示词与上下文](prompts-and-context.zh-CN.md#append-system-model) | 主 + 子 | `APPEND-SYSTEM-*.md`（仓库示例、本机或项目文件） | 修改或添加指令片段，选择适用会话、项目与模型 |
+| 3 | `repo-rules` | [提示词与上下文](prompts-and-context.zh-CN.md#repo-rules) | 主 + 子 | 从 `cwd` 向上的 `AGENTS.md` / `CLAUDE.md`，已发现目录中的规则文件 | 为自己的仓库编写 `AGENTS.md` / `CLAUDE.md`，在仓库的 `.claude/rules`、`.agents/rules`、`.pi/rules` 或 OMP 原生用户级规则目录 `~/.omp/agent/rules` 编写自己的规则及 `paths` 条件 |
+| 4 | `model-compaction` | [提示词与上下文](prompts-and-context.zh-CN.md#model-compaction) | 主写 / 子读 | `model-compaction.json`（本机或项目） | 在它的 `rules` 里按自己的模型和项目列出阈值规则；项目规则在前，本机规则全部在后作回退 |
+| 5 | `tool-policy-nag` | [tool-policy-nag](#tool-policy-nag) | 主会话（`pty` 通道：主 + 子） | `tool-policy-nag.*` 设置与 `INTENT-policy.md` | 按工作方式调整检测模式、提醒措辞与频率、意图及风险设置和终端路由通道 |
+| 6 | `watchdog-agent` | [watchdog-agent](#watchdog-agent) | 主 + 子，按文件条件 | `WATCHDOG-*.md`（本机或项目） | 定义审阅内容、目标会话、间隔和投递方式；存在匹配文件后运行 |
+| 7 | `turn-judge` | [turn-judge](#turn-judge) | 主 + 子，按文件条件 | `TURN-JUDGE-*.md`（仓库示例或本机文件） | 编写判定问题、触发规则、提醒和会话条件，绑定适合的判定或聊天模型 |
+| 8 | `lang-nag` | [lang-nag](#lang-nag) | 主会话 | `lang-nag.language`、`lang-nag.instruction` | 在本机或项目中选择回复语言与提醒措辞；需要专用聊天判定时绑定 `@lang-nag` |
+| 9 | `child-memory-warning` | [child-memory-warning](#child-memory-warning) | 进程全局，仅 macOS | `child-memory-warning.thresholdGiB` | 在本机或项目中按自己的硬件和负载选择告警阈值 |
+| 10 | `wt-tool` | [wt-tool](#wt-tool) | 主 TUI | 无配置文件 | 通过工具选择工作树分支，并核对移除时的状态 |
+| 11 | `harness-restart` | [harness-restart](#harness-restart) | 主 TUI | 无配置文件 | 带原因请求重启，重启后恢复会话 |
+| 12 | `omp-config-autoupdate` | [安装、同步与维护](operations.zh-CN.md#omp-config-autoupdate) | 根主会话 | `omp-config-autoupdate.enabled`、`.conflicts`、`.exclude` | 通过 `/omp-config-autoupdate` 选择启动更新及冲突处理方式，按需适配冲突 |
+| 13 | `omomp-lang` | [omomp-lang](#omomp-lang) | 进程全局 | `omomp-lang.language` 或环境变量 | 在本机设置中选择界面语言，或用 `OMOMP_LANG` 覆盖 |
+| 14 | `tool-topics` | [tool-topics](#tool-topics) | 主 + 子 | 同目录的 `TOPIC-*.md` 和 `SURFACE-*.md` | 修改或添加 OMP 自有工具的说明、专题与 `inject` 投递规则，重启 OMP 后加载 |
+| 15 | `delete-guard` | [delete-guard](#delete-guard) | 主 + 子 | 无配置文件或开关 | 选择字面删除路径；默认可恢复，永久删除需要明确确认 |
+| 16 | `ast-top-level` | [ast-top-level](#ast-top-level) | 进程全局 + 主 + 子 | 无扩展配置文件 | 语法工具开关由 OMP 提供；本扩展让启用的工具直接可见，停用后需重启 |
+| 17 | `omomp-changelog` | [omomp-changelog](#omomp-changelog) | 主 TUI | `startup.changelogMode`、`startup.quiet`（OMP 设置）；标记文件 | 选择 `summary`、`expanded` 或 `hidden` 的启动更新说明；用 `/omomp-changelog [full\|last [N]]` 查看历史 |
+| 18 | `wait-guard` | [wait-guard](#wait-guard) | 主 + 子 | `wait-guard.enabled`、`wait-guard.maxSeconds`、`wait-guard.instruction` | 在本机或项目中定制连续 `wait` 最长时间与超时后的强制排查指令 |
+| 19 | `user-intent` | [user-intent](#user-intent) | 主会话 | 共享 `memory`/`smol` 模型策略（支持本机 `modelRoles.user-intent` 覆盖） | 配置 OMP `@memory`/`@smol` 或本机 `modelRoles.user-intent`，用于干净上下文用户意图 reconcile |
 
 ---
 
@@ -53,7 +53,7 @@
   - **terminal**：需要终端或会停在交互提示上：stdin 没有输入的裸 `bash`/`zsh`/`sh`/`fish`/`python`/`python3`/`node`/`irb`/`ghci`；没有查询、文件或 stdin 的 `psql`/`mysql`/`mariadb`/`redis-cli`/`sqlite3`/`mongosh`；`vim`/`vi`/`nvim`/`nano`/`emacs`（`--batch`/`--headless` 除外）、`htop`、`btop`、`top`（`-b`/`-l` 除外）、`lazygit`、`lazydocker`、`tig`、`k9s`；`git rebase -i`、`git add -p`/`-i`、不带 `-m`/`-F`/`-C`/`--no-edit` 的 `git commit`；`expect`、`script`、`unbuffer`；可能要密码的 `sudo`/`doas`/`run0`（`sudo -n`/`-S`、`doas -n` 只判定它们后面的命令）；`passwd`；不带 `--with-token` 的 `gh auth login`；Python cell 里的 `pexpect`、`pty.spawn`/`pty.fork`；
   - **open-ended**：不会自己结束或在等外部条件：`tail -f`/`-F`、`journalctl -f`、`docker`/`podman logs -f`、`docker compose logs -f`、`kubectl logs -f`、`kubectl get -w`、`watch`、`gh run watch`、不带 `-c` 的 `ping`、不带 `-d`/`--wait` 的 `docker compose up`、`nohup`、`setsid`、以单个 `&` 结尾的管道、`while`/`until`/`for` 循环体里的 `sleep`。
 
-  一行里任一简单命令命中即拒绝——管道每段、`$(…)`、`;`/`&&`/`||` 链与 shell 包装器后面的命令——类别取首个命中。eval 只检查自身名字与字面参数的启动：Python `subprocess.run`/`call`/`check_call`/`check_output`/`Popen`、`os.system`、`os.popen`、`!cmd`、`%sx`、`%system`、`%%bash`、`sh`；JS 不含 `${}` 的 `Bun.$`、`Bun.spawn`/`spawnSync`、`sh` 助手（`sh("…")`、`globalThis.sh`、模板标签）、child_process `exec`/`execSync`/`spawn`/`spawnSync`/`execFile`/`execFileSync`。读不出、非字面或改名的启动放行；本通道不检查 `xargs`、`find -exec`、`parallel` 与 shell `eval`。拒绝信息仅含简短原因（程序、类别、规则）与指向 `help://bash/terminal` 的引导，不含插件操作配方。被拒调用不进入其他通道，不计数、提醒、判定或记标记；所有通道都不解析或判定插件调用。闭合规则表是 `pty.ts` 的 `RULES`，命中与不命中样例见 `ci/tool-policy-nag-pty.test.ts`。轻量模式停用整个扩展。
+  一行里任一简单命令命中即拒绝——管道每段、`$(…)`、`;`/`&&`/`||` 链与 shell 包装器后面的命令——类别取首个命中。eval 只检查自身名字与字面参数的启动：Python `subprocess.run`/`call`/`check_call`/`check_output`/`Popen`、`os.system`、`os.popen`、`!cmd`、`%sx`、`%system`、`%%bash`、`sh`；JS 不含 `${}` 的 `Bun.$`、`Bun.spawn`/`spawnSync`、`sh` 助手（`sh("…")`、`globalThis.sh`、模板标签）、child_process `exec`/`execSync`/`spawn`/`spawnSync`/`execFile`/`execFileSync`。读不出、非字面或改名的启动放行；本通道不检查 `xargs`、`find -exec`、`parallel` 与 shell `eval`。拒绝信息仅含简短原因（程序、类别、规则）与指向 `help://bash/terminal` 的引导，不含插件操作配方。被拒调用不进入其他通道，不计数、提醒、判定或记标记；所有通道都不解析或判定插件调用。闭合规则表是 `pty.ts` 的 `RULES`，命中与不命中样例见 `ci/tool-policy-nag-pty.test.ts`。
 - **`detector: heuristic`**：使用 `form.*` 设置，忽略 `intent.*`（不发 JUDGE 请求，不读 `INTENT-policy.md`）。
 - **`detector: jev`**：使用 `intent.*` 设置。`form.*` 设置仅在 `intent` 无法运行时计数并提醒（spec 缺失、无效、停用或没有判定模型）；判定失败或 90 秒超时只按原因警告一次，不触发 `form`。
 - **OMP 的 `bashInterceptor`**：两种 detector 都保持 `config.yml` 设定的 `bashInterceptor.enabled`，主会话与子会话相同。被 OMP 审批拒绝的调用（拦截器路由或 `tools.approval` 的 deny）不执行，也不进入 `tool_result`：`intent` 通道在 `tool_call` 不为它发 JUDGE 请求，`form` 与 `risk` 通道看不到它，宿主的拒绝是模型得到的唯一反馈。其余 `bash` 调用和所有 `eval` cell 经过全部通道。`pty` 通道在两种情况下都在 `tool_call` 最先运行。
@@ -132,7 +132,7 @@ cwd: /absolute/path/to/leader-checkout
 
 ### delete-guard
 
-源码：`agent/extensions/delete-guard/`。主会话与子会话、完整模式与轻量模式均启用；无配置、无开关，与 `tools.approvalMode`、`bashInterceptor` 无关。
+源码：`agent/extensions/delete-guard/`。主会话与子会话均启用；无配置、无开关，与 `tools.approvalMode`、`bashInterceptor` 无关。
 
 **拦截。** `tool_call` 钩子判定每次 `bash` 调用。bash 工具在所有平台都运行于 omp 内置的 pi-shell 引擎（Bash 5.3 语义），因此按 posix 方言加上该引擎支持的 Bash 语法分类。被拦的调用不执行，返回 `delete-guard: …`，写明规则类别（删除命令或非字面命令）与命令原文；当前会话的活动工具含 `delete` 时指向它，否则写明本会话不能删除，结尾是 `Rules: help://bash/policy`。钩子自身出错时记一条 warning 并拦截该调用。
 
@@ -167,7 +167,7 @@ cwd: /absolute/path/to/leader-checkout
 
 ### child-memory-warning
 
-源码：`agent/extensions/child-memory-warning/`。仅 macOS（Darwin），完整模式与轻量模式均启用。
+源码：`agent/extensions/child-memory-warning/`。仅 macOS（Darwin）。
 
 首个主会话在 `session_start` 启动一个 Bun worker 线程，由它通过 Bun FFI 打开系统 `libproc`/`sysctl`，此后每 2 秒请它扫描一次。进程枚举、归属追踪以及 footprint 与命令行读取都在该 worker 中进行，主线程只发送阈值并投递返回的告警（非 Darwin 平台记一条 `disabled (darwin only)` info 日志；主会话关闭时先清定时器再结束 worker）：
 
@@ -177,7 +177,7 @@ cwd: /absolute/path/to/leader-checkout
 
 ### wait-guard
 
-源码：`agent/extensions/wait-guard/`。主会话与子代理、完整模式与轻量模式均启用。
+源码：`agent/extensions/wait-guard/`。主会话与子代理均启用。
 
 限制单次或多次连续 `wait` 的累计最长等待时间，避免模型在长缓存窗口（如主会话 30 分钟）或连续超时循环中面对性能过慢、网络异常或卡死任务一直死等：
 
@@ -205,7 +205,7 @@ OMP 的 `/wt` 与 `/move` 会中断正在运行的回合，发起它们的工具
 
 ### harness-restart
 
-源码：`agent/extensions/harness-restart/`。仅在主会话交互式 TUI 启用（轻量模式同样启用）。
+源码：`agent/extensions/harness-restart/`。仅在主会话交互式 TUI 启用。
 
 使用与 `wt-tool` 相同的空闲队列机制与武装条件触发 `InteractiveMode.restart()`。在调用 `restart()` 前向当前分支写入自定义条目 `mouriya.omp.harness-restart.request`（记录 `reason` 与时间戳）；新进程恢复会话时，在 `session_start` 读到该条目并发送 `"Harness restart completed（<时间>）。Reason was: <原因>。Continue what you were doing."`（`attribution: "agent"`）。`reason` 写成空白或 `null` 时记录与复述都没有原因，与没传相同。只有 OMP 受理该消息之后（该消息引发的回合结束时这次发送才结清）才写入该请求的 `consumed` 标记，写入前重新读取当前分支，待报请求已不是这一个时跳过；消息未被受理时记一条 `harness-restart:` 日志且不写标记，请求保持待报，下一次 `session_start` 或 `session_switch` 再发一次。本扩展发出的每条通知都走同一个发送入口，被拒绝时都会留下日志。
 
@@ -213,7 +213,7 @@ OMP 的 `/wt` 与 `/move` 会中断正在运行的回合，发起它们的工具
 
 ### ast-top-level
 
-源码：`agent/extensions/ast-top-level/`。主会话与子代理、完整与轻量模式都加载；无配置。
+源码：`agent/extensions/ast-top-level/`。主会话与子代理都加载；无配置。
 
 OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的已启用工具都挂成内置 `bash` 引擎的命令：它的 schema 不进请求的工具列表，模型要在 `bash` 调用里以 `<tool> args…` 运行它。内置 `ast_grep` 与 `ast_edit` 都是 discoverable，OMP 也没有让单个工具留在顶层的设置；唯一的豁免是 `@oh-my-pi/pi-coding-agent/tools/tool-commands` 里 OMP 进程全局的 `TOOL_COMMAND_KEEP_TOP_LEVEL` 表（`todo`、`yield`、`ask`、`grep`、`web_search`），每次分区都经 `isMountableAsToolCommand` 查询它：
 
@@ -230,7 +230,7 @@ OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的
 
 - **文件**：`TOPIC-<tool>-<name>.md` 带严格 YAML 头（`tool`、`name`、`title`、`when`、`upstream`，可选 `hiddenFromIndex`、`inject`）和 Markdown 正文；`SURFACE-<tool>.md`（头为 `tool`、`upstream`）代替该工具的整段说明，正文是 OMP 提示词引擎的模板，渲染时传入当前会话的活动工具名 `tools`，`{% if "<tool>" in tools %}…{% endif %}` 包住的段落只在该工具启用时保留。专题写调用说明——参数、语法、取值、前置条件、结果、出错后的改法——不写实现细节。`when` 是索引显示的一行（“before …”“when …”）。`upstream` 记录核对时依据的 OMP 版本与来源。
 - **覆盖范围**：`read`、`bash`（未装 `omp-actual-terminal` 时覆盖非交互 `bash` / `proc://`；插件从文件重新注册 `bash` 时，`tool-topics` 将 `bash` 的说明与 `help://bash/terminal` 留给插件自身）、`task`（每个条目只问一个问题或做一处改动，结果经类型化 `outputSchema` 配合 `schemaMode: "strict"` 返回；`fork_task` 指导与 `eval` 注册函数的 `tools` 参数说明只在 `fork_task` / `eval` 启用时出现；`{{native:Available Agents}}`、`{{native?:Results}}` 与 `{{native-bullet?:...}}` 转发原生段与参数说明，包括 `task.steps` 设置让 schema 采用的 `task` 或 `steps` 参数）有表层文件；`ast_grep`、`ast_edit`（经 [ast-top-level](#ast-top-level) 留在顶层）也有表层文件，只写哪类代码工作该交给它们而不是 `grep` 或 `edit`，以及路径要写成代码 glob（裸目录会把 Markdown 文件也带进来，其段落会匹配代码 pattern 并被改写）；pattern 语法在各自的 `patterns` 专题。内置工具专题经 `addSessionToolTopics` 加到当前会话的工具上，排在工具已有的 OMP 或插件专题之后，由 OMP 自己的 `help://` 提供；与已有专题重名的不提供，并记入日志；恢复/截断类专题通过 `hiddenFromIndex: true` 隐藏出静态索引，并在 `onError` / `resultPattern` 命中时自动注入。简单工具 `wait`、`glob`、`web_search`、`wt`、`wt_remove`、`harness_restart` 不拆专题：原生说明已写全调用契约。从扩展或插件文件注册的工具保留自己的说明，专题由它们自己的 `docTopics()` 提供，全部经 `help://<tool>/<topic>` 读取。
-- **生命周期**：扩展加载时读取一次文件，改文件需重启。主会话与子代理各自在 `session_start` 把专题加到自己的工具上，并在每次 `before_agent_start` 再加一次，以覆盖之后才加入的工具；重复添加会替换上一次的专题。每条 prompt 开始时，在主会话与子代理、完整与轻量模式下，扩展在传入的 system prompt 里按工具名、按 OMP 渲染格式找到所覆盖的 OMP 自有工具——inline 工具是 `type <tool> =` 上方的 `//` 注释行（工具的 `@example` 行不属于说明，原样保留），设备是 `### Schema` 之前的 `## <tool>` 段——把找到的说明逐个改写：有表层文本的工具用表层文本替换说明，随后是索引，每行一个可见专题及其完整 `help://` URL。先渲染表层文本的模板条件，再把其中的 `{{native:<Heading>}}` 换成原生说明中的该段。改写只取决于传入的 prompt、会话的活动工具和已加载的文件，因此 OMP 渲染出的基础 prompt 一变，结果也随之改变；扩展把改写登记给[共享模块](prompts-and-context.zh-CN.md#提示词文件)，由它保持已经发出的 system prompt 不变、把差异作为消息送达，并把改写同样用在 OMP 运行中途渲染的基础 prompt、代理发起轮（IRC 唤醒、异步结果）和被 revive 的子代理上。本扩展自己不投递消息。没有 `read` 的会话保留原生说明。工具说明写进 system prompt 靠 `config.yml` 的 `inlineToolDescriptors: "on"`；说明只在 provider 工具 schema 里时，所有工具保留原生说明。
+- **生命周期**：扩展加载时读取一次文件，改文件需重启。主会话与子代理各自在 `session_start` 把专题加到自己的工具上，并在每次 `before_agent_start` 再加一次，以覆盖之后才加入的工具；重复添加会替换上一次的专题。每条 prompt 开始时，在主会话与子代理中，扩展在传入的 system prompt 里按工具名、按 OMP 渲染格式找到所覆盖的 OMP 自有工具——inline 工具是 `type <tool> =` 上方的 `//` 注释行（工具的 `@example` 行不属于说明，原样保留），设备是 `### Schema` 之前的 `## <tool>` 段——把找到的说明逐个改写：有表层文本的工具用表层文本替换说明，随后是索引，每行一个可见专题及其完整 `help://` URL。先渲染表层文本的模板条件，再把其中的 `{{native:<Heading>}}` 换成原生说明中的该段。改写只取决于传入的 prompt、会话的活动工具和已加载的文件，因此 OMP 渲染出的基础 prompt 一变，结果也随之改变；扩展把改写登记给[共享模块](prompts-and-context.zh-CN.md#提示词文件)，由它保持已经发出的 system prompt 不变、把差异作为消息送达，并把改写同样用在 OMP 运行中途渲染的基础 prompt、代理发起轮（IRC 唤醒、异步结果）和被 revive 的子代理上。本扩展自己不投递消息。没有 `read` 的会话保留原生说明。工具说明写进 system prompt 靠 `config.yml` 的 `inlineToolDescriptors: "on"`；说明只在 provider 工具 schema 里时，所有工具保留原生说明。
 - **注入**：`TOPIC` 头（或共享专题总线中的插件专题）可列 `inject` 条目（`{id, tool, parameter?, pattern?, onError?, resultPattern?}`）：某次 `tool_result` 命中规则后，对应 `help://<tool>/<name>` 的内容在每个真实上下文中作为可信 `additionalContext` 投递一次（主会话与子会话、含失败的调用，在工具批次结束后、下一次模型调用前）。因 turn 中止或打断而取消的调用（`Aborted: The operation was aborted.`、`Aborted: Cancelled`）不算失败：`onError` 条目跳过它，取消既不注入专题，也不占用该专题的投递。投递身份是 `omp-config/tool-topic-injection` + 条目 id；id 在整个目录内唯一，规则不变时保持稳定，因此会话里已送达的标记仍能去重。compact 移除标记后该规则可再次注入；共享 `_shared/context-delivery.ts` 守卫在活动叶节点重建的真实模型上下文里检查 developer 消息，压缩摘要与兄弟分支不会被误认为已送达。扩展在 `tool_call` 拦下的调用、被 OMP 审批拒绝的调用（含 `bashInterceptor` 的路由）都不会产生 `tool_result`，任何规则都无法对它们触发：`help://bash/policy` 因此列在 `help://bash` 的索引里，并由 `delete-guard` 的拒绝文字点名。
 - **失败处理**：逐个跳过格式错误或不可读的文件并记 warning，其他文件仍继续加载。处于启用状态的工具在上述格式中找不到说明、表层模板无法解析，或必需的 `{{native:…}}` 段不恰好出现一次时，该工具保留原生说明、不带索引，记 warning，主会话按工具与原因各提示一次。读 `help://<tool>/<topic>` 时，若该工具没有这个专题，返回 OMP 的 `Unknown topic` 错误，列出该工具的全部专题；不带工具名的 `help://` 会被拒绝。
 
@@ -267,4 +267,3 @@ OMP 的 tool command 通道启用时，OMP 把 `loadMode` 为 `discoverable` 的
 
 - 通过 `omomp-shared/model-policy.ts` 解析模型（`[role, "memory", "smol"]`：支持本机 `modelRoles.user-intent` 覆盖，否则走 OMP `@memory` → `@smol`，不再静默回退至 `default`）。
 - 向 `_shared/omomp-shared/compact-handoff.ts` 注册交接，使主会话压缩不再重复总结 `## User Intent & Session Rulings`，并在压缩后仅补注快照与未被 kept tail 覆盖的尾部。
-- 在 `agent/config-light.yml` 中以 `extension-module:user-intent` 关闭。
