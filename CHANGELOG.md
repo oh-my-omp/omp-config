@@ -4,7 +4,6 @@
 
 ### Changed
 
-- Write errors on `out://` paths now receive the write-refusal guidance instead of skipping it
 - The descriptions and `help://` topics that omp-config supplies for OMP's built-in tools now match omp 19.9.0: `read` covers audio, clips and `:transcript`, `bash` no longer describes the removed `async` parameter for plain commands and explains `cmd &`, `task` explains `wake`, and mentions of the removed `out://` channel are gone
 - For items that each need a subagent, `eval` guidance points to `workpool()` and `help://eval/agents` instead of the missing `help://flow/eval`
 - `wait-guard` asks the main agent to tell the user about a long wait in its reply text instead of through the removed `out://` channel
