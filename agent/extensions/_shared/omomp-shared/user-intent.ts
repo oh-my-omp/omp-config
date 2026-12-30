@@ -10,19 +10,24 @@ import {
 	type zod,
 } from "@oh-my-pi/pi-coding-agent";
 import { journalCompletion } from "@oh-my-pi/pi-coding-agent/session/model-usage-journal";
-import { defineStatefulHarnessHandoff, getSharedCompactCoordinator, registerCompactHandoff, sessionOf } from "./compact-handoff.ts";
+import {
+	defineStatefulHarnessHandoff,
+	getSharedCompactCoordinator,
+	hostKeyOf,
+	registerCompactHandoff,
+	sessionOf,
+} from "./compact-handoff.ts";
 import { resolveOnlineRoleModels } from "./model-policy.ts";
 
 export const USER_INTENT_SYMBOL = Symbol.for("omomp.shared.userIntent");
-export const USER_INTENT_REVISION = 2;
+export const USER_INTENT_REVISION = 3;
 export const USER_INTENT_ENTRY = "omomp.shared/user-intent";
 export const USER_INTENT_SOURCE = "omomp.shared/user-intent";
 export const USER_INTENT_ROLE = "user-intent";
 export const USER_INTENT_SCHEMA_VERSION = 1;
 
 export type UserIntentExtensionAPI = Pick<ExtensionAPI, "on" | "appendEntry"> &
-	Partial<Pick<ExtensionAPI, "sendMessage">> & {
-		readonly events?: unknown;
+	Partial<Pick<ExtensionAPI, "sendMessage" | "events">> & {
 		readonly logger?: {
 			readonly warn?: (message: string, context?: Record<string, unknown>) => void;
 			readonly info?: (message: string, context?: Record<string, unknown>) => void;
@@ -971,10 +976,6 @@ function createStore(): UserIntentStore {
 	};
 }
 
-function hostKeyOf(pi: UserIntentExtensionAPI): object {
-	return typeof pi.events === "object" && pi.events !== null ? pi.events : pi;
-}
-
 export class SharedUserIntentCoordinator {
 	readonly revision: number = USER_INTENT_REVISION;
 	readonly store: UserIntentStore;
@@ -1116,7 +1117,6 @@ export class SharedUserIntentCoordinator {
 					}
 				},
 			}),
-			key,
 		);
 
 		pi.on("agent_end", (_event, ctx) => {
@@ -1137,7 +1137,10 @@ export class SharedUserIntentCoordinator {
 		pi.on("session_switch", (_event, ctx) => this.abortSession(ctx.sessionManager));
 		pi.on("session_branch", (_event, ctx) => this.abortSession(ctx.sessionManager));
 		pi.on("session_tree", (_event, ctx) => this.abortSession(ctx.sessionManager));
-		pi.on("session_shutdown", (_event, ctx) => this.abortSession(ctx.sessionManager));
+		pi.on("session_shutdown", (event, ctx) => {
+			this.abortSession(ctx.sessionManager);
+			if (event.reason === "reload") this.store.attachedHosts.delete(key);
+		});
 	}
 }
 

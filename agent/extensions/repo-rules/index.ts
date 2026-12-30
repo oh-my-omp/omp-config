@@ -244,7 +244,7 @@ export default function repoRules(pi: ExtensionAPI): void {
 			renderPostCompactInjection: () => ({ source: SOURCE, delivery: "plugin-managed" }),
 		}),
 	);
-	deliverAfterCompaction(pi, SOURCE, dueAfterCompaction, pi.events);
+	deliverAfterCompaction(pi, SOURCE, dueAfterCompaction);
 	pi.on("turn_start", () => {
 		deltas.turnStarted();
 		view = undefined;
