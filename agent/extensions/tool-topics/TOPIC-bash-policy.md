@@ -3,7 +3,7 @@ tool: bash
 name: policy
 title: Blocked commands, deletion and approval
 when: after a call was blocked or denied (`Blocked:`, an intercepted command, a `delete-guard:` error), or before deleting files or running a destructive command
-upstream: pi-coding-agent@19.1.1 src/tools/bash.ts, src/tools/bash-interceptor.ts, src/tools/shell-tokenize.ts, src/tools/approval.ts, src/tools/settings.ts, src/exec/settings.ts; agent/config.yml bashInterceptor; agent/extensions/delete-guard
+upstream: pi-coding-agent@19.9.0 src/tools/bash.ts, src/tools/bash-interceptor.ts, src/tools/shell-tokenize.ts, src/tools/approval.ts, src/tools/settings.ts, src/exec/settings.ts; agent/config.yml bashInterceptor; agent/extensions/delete-guard
 ---
 # Blocked commands, deletion and approval
 
