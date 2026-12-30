@@ -1,6 +1,6 @@
 ---
 tool: task
-upstream: pi-coding-agent@19.4.5 src/prompts/tools/task.md, src/prompts/tools/task-async-contract.md, src/task/types.ts, src/task/settings.ts
+upstream: pi-coding-agent@19.9.0 src/prompts/tools/task.md, src/prompts/tools/task-async-contract.md, src/task/types.ts, src/task/settings.ts
 ---
 Spawn `tasks[]` concurrently; IDs return immediately. Results auto-deliver; NEVER poll. Completely blocked? Call `wait`. Coordinate while peers run via `write agent://<id>` (`agent://all` broadcasts; main agent only).
 {% if "fork_task" in tools %}
@@ -16,7 +16,7 @@ Put `agent` inside each `tasks[]` item (never at the top level), or omit it only
 Every agent that can write MUST use `isolated: true`, a lone writer included; give concurrent writers non-overlapping file/state ownership and one integration owner. Read-only agents stay shared so they remain reachable. Use repository-relative paths for isolated assignments; identify pre-existing parent changes. Siblings coordinate via `write agent://<id>`. Set interfaces in `context`.
 Tasks NEVER run full builds or whole test suites mid-flight; you run those once at the join. A check scoped to the task's own files that finishes in seconds is fine.
 Give each item one question or one change and a typed `outputSchema`; a later question goes to a new narrow call, not to a finished agent as more work (`help://task/follow-up`).
-User-tagged model agents `m<N>` (`<model agent="m<N>" name="…"/>`) are pinned models, not specialists; spawn one only when the user names it.
+User-tagged model agents `m<N>` (`<MDL id="<N>" agent="m<N>" name="…"/>`) are pinned models, not specialists; spawn one only when the user names it.
 
 # Inputs
 `name`: CamelCase ≤32, unique within the call, auto-generated if omitted; address the agent by name.
@@ -26,6 +26,7 @@ User-tagged model agents `m<N>` (`<model agent="m<N>" name="…"/>`) are pinned 
 {% if "eval" in tools %}
 `tools`: only names of functions you registered in an `eval` cell with `@tool` (Python) or `tool(fn, {…})` (JS); the child may call them and they run in your kernel (`help://eval/tools`). NEVER list built-in tools (`read`, `grep`, `glob`, `bash`, `ast_grep`, …): a child's built-in tools come from its agent definition, not from `tools`.
 {% endif %}
+{{native-bullet?:wake}}
 {{native-bullet?:effort}}
 {{native-bullet?:model}}
 {{native-bullet?:schemaMode}}

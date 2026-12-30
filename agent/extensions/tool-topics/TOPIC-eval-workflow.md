@@ -3,7 +3,7 @@ tool: eval
 name: workflow
 title: Program-driven model work over many items
 when: before handling a list of values in hand where each item needs model judgment, extraction or transformation and code merges the results
-upstream: pi-coding-agent@19.1.1 src/prompts/tools/eval-judge.md, src/tools/eval-doc-topics.ts
+upstream: pi-coding-agent@19.9.0 src/prompts/tools/eval-judge.md, src/prompts/tools/eval-agents.md, src/eval/completion-bridge.ts, src/tools/eval-doc-topics.ts
 ---
 # Program-driven model work over many items
 
@@ -12,9 +12,9 @@ The cell, JavaScript or Python, owns the item list and the merge; a model handle
 | Each item needs | Use | The cell gets |
 |---|---|---|
 | The same classification, yes/no or score question | `judgeBatch(states, questions)` (`judge_batch` in Python) | answers per key from `drain` |
-| A tool-free extraction or rewrite | one `completion(prompt, { model: "smol"\|"m<N>"\|"@role"\|"provider/model-id", schema })` (Python `completion(prompt, model=..., schema=...)`) per item | schema-parsed objects from `wait` |
+| A tool-free extraction or rewrite | one `completion(prompt, { model: "smol"\|"m<N>"\|"@role", schema })` (Python `completion(prompt, model=..., schema=...)`) per item | schema-parsed objects from `wait` |
 
-Items that each need a subagent: `help://flow/eval`.
+Items that each need a subagent: a named `workpool()` (`help://eval/agents`).
 
 ```js
 const schema = { type: "object", additionalProperties: false, required: ["id", "label"],
@@ -26,7 +26,7 @@ const byLabel = Object.groupBy(out.filter((o) => !(o instanceof Error)), (o) => 
 ```
 
 - Put the item's own id in the prompt and in the schema, and merge on it.
-- Pass a configured role from `modelRoles` (`"smol"`, `"@<role>"`), `"m<N>"`, or an approved exact `provider/model-id`. Never write `"@task:low"` (colon form): OMP parses `:low` as a thinking suffix on built-in `@task`.
+- Pass a configured role from `modelRoles` (`"smol"`, `"@<role>"`) or `"m<N>"`; an exact `provider/model-id` is rejected. Never write `"@task:low"` (colon form): OMP parses `:low` as a thinking suffix on built-in `@task`.
 - Send long lists in waves and `wait` each wave.
 - `raiseErrors: false` (`raise_errors=False` in Python) keeps a failure in its slot; resend only the failed items.
 - Results you only read, never compute on: `tool.task` (`help://task/batch`).
