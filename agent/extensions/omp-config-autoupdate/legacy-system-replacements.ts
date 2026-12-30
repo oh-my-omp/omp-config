@@ -2,7 +2,7 @@ import { parseSessionConditions } from "../_shared/prompt-conditions.ts";
 import { isMapping } from "./merge.ts";
 
 type Match = { readonly literal: string } | { readonly regex: string };
-type Rule = Match & { readonly replace: string; readonly target?: "subagents"; readonly model?: string; readonly mode: "full" };
+type Rule = Match & { readonly replace: string; readonly target?: "subagents"; readonly model?: string };
 type Conversion = { readonly kind: "ok"; readonly text: string } | { readonly kind: "invalid"; readonly reason: string };
 
 function scalar(value: string): string {
@@ -36,7 +36,7 @@ export function convertLegacySystemReplacements(value: unknown): Conversion {
 		if (input.scope !== undefined && input.scope !== "all" && input.scope !== "sub") return invalid("scope must be all or sub");
 		if (input.model !== undefined && typeof input.model !== "string") return invalid("model must be a string");
 		const model = input.model === "" ? undefined : input.model;
-		const conditions: Record<string, string> = { mode: "full" };
+		const conditions: Record<string, string> = {};
 		if (input.scope === "sub") conditions.target = "subagents";
 		if (model !== undefined) conditions.model = model;
 		const parsed = parseSessionConditions(conditions, { kind: "default", targets: [{ kind: "all" }] }, "yaml");
@@ -55,7 +55,6 @@ export function convertLegacySystemReplacements(value: unknown): Conversion {
 			replace: input.replace,
 			...(input.scope === "sub" ? { target: "subagents" as const } : {}),
 			...(model !== undefined ? { model } : {}),
-			mode: "full",
 		});
 	}
 	const text =

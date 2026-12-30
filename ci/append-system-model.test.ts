@@ -38,18 +38,14 @@ const OPUS = getBundledModel("anthropic", "claude-opus-5-5");
 const BIASES: readonly DelegationBias[] = ["eager", "balanced", "restrained", "gated"];
 
 const roots: string[] = [];
-const savedEnv = { lang: process.env.OMOMP_LANG, mode: process.env.OMOMP_MODE };
+const savedEnv = { lang: process.env.OMOMP_LANG };
 
 beforeAll(() => {
 	process.env.OMOMP_LANG = "en";
-	delete process.env.OMOMP_MODE;
 });
 
 afterAll(() => {
-	for (const [key, value] of [
-		["OMOMP_LANG", savedEnv.lang],
-		["OMOMP_MODE", savedEnv.mode],
-	] as const) {
+	for (const [key, value] of [["OMOMP_LANG", savedEnv.lang]] as const) {
 		if (value === undefined) delete process.env[key];
 		else process.env[key] = value;
 	}
@@ -168,7 +164,7 @@ describe("append-system-model fragment discovery", () => {
 		expect(await startSession({ cwd: repo }).prompt()).toEqual(delivered(block("UPPER\n\nLOWER")));
 	});
 
-	test("the shipped fragment reaches a full-mode main session that has task, and no subagent, light-mode session, task-less session or excluded model", async () => {
+	test("the shipped fragment reaches a main session that has task, and no subagent, task-less session or excluded model", async () => {
 		const repo = workspace();
 		const withTask = ["read", "task"];
 		const reached = await startSession({ cwd: repo, model: GPT, tools: withTask }).prompt();
@@ -178,18 +174,12 @@ describe("append-system-model fragment discovery", () => {
 			await startSession({ cwd: repo, model: OPUS, tools: withTask }).prompt(),
 			await startSession({ cwd: repo, model: GPT, tools: withTask, agent: EXPLORE }).prompt(),
 		];
-		process.env.OMOMP_MODE = "light";
-		try {
-			misses.push(await startSession({ cwd: repo, model: GPT, tools: withTask }).prompt());
-		} finally {
-			delete process.env.OMOMP_MODE;
-		}
-		expect(misses).toEqual([undefined, undefined, undefined, undefined]);
+		expect(misses).toEqual([undefined, undefined, undefined]);
 	});
 });
 
 describe("append-system-model frontmatter conditions", () => {
-	test("target, cwd, model, provider, exclusion, delegation and mode decide which fragments a session gets", async () => {
+	test("target, cwd, model, provider, exclusion and delegation decide which fragments a session gets", async () => {
 		const repo = workspace();
 		const bias = resolveDelegationBias(GPT);
 		const otherBias = BIASES.find((candidate) => candidate !== bias) ?? "gated";
@@ -204,7 +194,6 @@ describe("append-system-model frontmatter conditions", () => {
 			["08-not-opus", "exclude.model: ^claude-opus", "NOT-OPUS"],
 			["09-bias", `delegation: ${bias}`, "BIAS"],
 			["10-other-bias", `delegation: ${otherBias}`, "OTHER-BIAS"],
-			["11-light", "mode: light", "LIGHT"],
 		];
 		for (const [name, frontmatter, body] of fragments) fragment(repo, `APPEND-SYSTEM-${name}.md`, frontmatter, body);
 		const bodies = async (options: Omit<SessionOptions, "cwd">): Promise<unknown> =>
@@ -215,17 +204,12 @@ describe("append-system-model frontmatter conditions", () => {
 			noModel: await bodies({}),
 			explore: await bodies({ model: GPT, agent: EXPLORE }),
 		};
-		process.env.OMOMP_MODE = "light";
-		const light = await bodies({ model: GPT }).finally(() => {
-			delete process.env.OMOMP_MODE;
-		});
 		const opusBias = resolveDelegationBias(OPUS) === bias ? "\n\nBIAS" : "";
-		expect({ ...full, light }).toEqual({
+		expect(full).toEqual({
 			gpt: delivered(block("MAIN\n\nCWD-HIT\n\nGPT\n\nNOT-OPUS\n\nBIAS")),
 			opus: delivered(block(`MAIN\n\nCWD-HIT\n\nANTHROPIC${opusBias}`)),
 			noModel: delivered(block("MAIN\n\nCWD-HIT\n\nNOT-OPUS")),
 			explore: delivered(block("SUBS\n\nEXPLORE")),
-			light: delivered(block("MAIN\n\nCWD-HIT\n\nGPT\n\nNOT-OPUS\n\nBIAS\n\nLIGHT")),
 		});
 	});
 
@@ -254,7 +238,6 @@ describe("append-system-model frontmatter conditions", () => {
 				/^cwd pattern "src\/\*\*" must be absolute or start with ~\/$/,
 			],
 			[fragment(repo, "APPEND-SYSTEM-e-bad-regex.md", "model: (", "REGEX"), /^model is not a valid regex: .+/],
-			[fragment(repo, "APPEND-SYSTEM-f-bad-mode.md", "mode: turbo", "MODE"), /^mode may list only full, light, not "turbo"$/],
 			[fragment(repo, "APPEND-SYSTEM-g-template.md", "target: main", "{% if x %}open"), /^template error: .+/],
 			[unreadable, /^unreadable: .+/],
 		] as const;

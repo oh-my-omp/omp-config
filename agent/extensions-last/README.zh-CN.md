@@ -21,6 +21,4 @@
 
 `extensions/` 目录内部不排序，顺序取决于 native glob 的遍历结果，不是目录名顺序。这里的目录如果放进 `extensions/`，会在第 1 步加载，`config.yml` 里指向同一路径的条目会被当成重复而丢弃。
 
-轻量模式下，`config-light.yml` 用自己的列表覆盖 `extensions`，其中 `system-prompt-replace` 仍是最后一项；`omp-light` 再用 `-e` 把本机 `config.yml` 里不在 `extensions-last/` 下的条目（如 `~/.claude`）传回去，这条加载通道早于 `config.yml` 的 `extensions`。
-
 本文件和 `README.md` 不会被加载，也不同步：仓库 → 本机的更新器（启动时自动更新和 `/update-omp`）与 `/sync-omp-config` 只同步扩展目录里的 `*.ts`、仓库自带的模板（如 `REPLACE-SYSTEM-*.yml`）、插件 manifest 和结构化配置 `config.yml`。

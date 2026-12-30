@@ -24,7 +24,7 @@ import { BASE_DIR, type BaseChange, BaseRecord, git, type PlainBase, RepoHistory
 import { settleCompactionRules } from "./compaction-rules.ts";
 import { conflictsText, type ResolveOutcome, resolveConflicts } from "./conflicts.ts";
 import { atomicWrite, errnoIs, isAppManaged, lexists } from "./files.ts";
-import { installLauncher } from "./launcher.ts";
+import { removeLauncher } from "./launcher.ts";
 import {
 	type DataMove,
 	groupReplacementMigration,
@@ -211,7 +211,13 @@ const SUBAGENT_RETIREMENTS: readonly string[] = [
 	"extensions/_shared/omomp-shared/todo-read.ts",
 ];
 
-const LEGACY_RETIREMENTS: readonly string[] = ["thinking-translator.json", "extensions/task-tool-trim/index.ts"];
+const LEGACY_RETIREMENTS: readonly string[] = [
+	"thinking-translator.json",
+	"extensions/task-tool-trim/index.ts",
+	"APPEND_SYSTEM_LIGHT.md",
+	"config-light.yml",
+	"omp-light.ts",
+];
 
 const LEGACY_RETIRED_DIRS: readonly string[] = [
 	"extensions/task-tool-trim",
@@ -281,8 +287,7 @@ const MACHINE_OWNED_PLAIN = /^agent\/agents\/[^/]+\.md$/;
 function managedPlain(rel: string): boolean {
 	if (rel.split("/").some((part) => part.startsWith("."))) return false;
 	return (
-		/^agent\/(SYSTEM_TEMPLATE|APPEND_SYSTEM|APPEND_SYSTEM_LIGHT|PERSONALITY)\.md$/.test(rel) ||
-		/^agent\/(config-light\.yml|omp-light\.ts)$/.test(rel) ||
+		/^agent\/(SYSTEM_TEMPLATE|APPEND_SYSTEM|PERSONALITY)\.md$/.test(rel) ||
 		/^agent\/agents\/.+$/.test(rel) ||
 		/^agent\/(extensions|extensions-last)\/[^/]+\/[^/]+\.ts$/.test(rel) ||
 		/^agent\/extensions\/_shared\/omomp-shared\/[^/]+\.ts$/.test(rel) ||
@@ -627,14 +632,6 @@ function parseSources(opts: ApplyOptions, report: ApplyReport): StructuredSource
 			sources.push({ item, text, repo: parseStructured(text, item.format) });
 		} catch (error) {
 			throw new Error(`${item.rel}: invalid ${item.format} (${errorText(error)}); nothing applied`);
-		}
-	}
-	const lightPath = join(opts.source, "agent/config-light.yml");
-	if (existsSync(lightPath)) {
-		try {
-			parseStructured(readFileSync(lightPath, "utf8"), "yaml");
-		} catch (error) {
-			throw new Error(`agent/config-light.yml: invalid yaml (${errorText(error)}); nothing applied`);
 		}
 	}
 	return sources;
@@ -1042,7 +1039,7 @@ function settleApply(state: ApplyState, accepted: readonly BaseChange[]): void {
 			report.errors.push(`model-compaction rules: ${errorText(error)}`);
 		}
 	}
-	installLauncher(opts, report);
+	removeLauncher(opts, report);
 	if (report.errors.length > 0 && !opts.check && (state.todoRequired || state.subagentRequired || report.restartNeeded))
 		report.notes.push(CUTOVER_NOTE);
 }

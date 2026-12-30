@@ -10,7 +10,7 @@ description: 把本机 ~/.omp/agent 配置同步进本仓库快照（单向）
 
 本机 `~/.omp/agent` 与仓库 `agent/` 按同名一一对应，范围与更新器 `agent/extensions/omp-config-autoupdate/omp-config-update.ts` 的 `managedPlain` 和 `STRUCTURED` 一致，改一边就要改另一边：
 
-- 根目录：`config.yml`、`SYSTEM_TEMPLATE.md`、`APPEND_SYSTEM.md`、`PERSONALITY.md`、`config-light.yml`、`APPEND_SYSTEM_LIGHT.md`、`omp-light.ts`。
+- 根目录：`config.yml`、`SYSTEM_TEMPLATE.md`、`APPEND_SYSTEM.md`、`PERSONALITY.md`。
 - 扩展目录里只有这些属于仓库：`extensions/<名字>/*.ts`（含 `extensions/_shared/*.ts`、`extensions/_shared/omomp-shared/*.ts`（oh-my-omp/shared 公共文件的字节级副本，由 `omomp-shared.json` 声明）和更新器 `extensions/omp-config-autoupdate/omp-config-update.ts`）、`extensions/_shared/package.json`（`omp-config` 插件 manifest，`omp.settings` 声明全部扩展设置及默认值）、`extensions-last/<名字>/*.ts`、`extensions/turn-judge/TURN-JUDGE-*.md`、`extensions/tool-policy-nag/INTENT-*.md`、`extensions/tool-topics/TOPIC-*.md`、`extensions/tool-topics/SURFACE-*.md`、`extensions/append-system-model/APPEND-SYSTEM-*.md`、`extensions-last/system-prompt-replace/REPLACE-SYSTEM-*.yml` / `REPLACE-SYSTEM-*.yaml`。
 - 扩展的实际设置值是本机状态，不进仓库也不收回：它们是 `omp-config` 插件设置（`/settings → Plugins → omp-config` 或 `omp plugin config` 读写，项目级覆盖在 `<项目>/.omp/plugin-overrides.json`），以及各对象的自有数据（`agents/*.md` frontmatter、`TOPIC-*.md` 的 `inject:`、`model-compaction.json`）。本机还留有 `omomp.*` 文件或旧独立 JSON 时不收回；先执行 `/update-omp`，更新器把其中 omp-config 拥有的段一次性迁入插件设置，无法迁入的保留并记 note。
 - 扩展目录里的其他文件属于本机，不收回：`extensions/watchdog-agent/WATCHDOG-*.md`、由 omp-subagent-ng 的 user-prompt-inject 读取的 `extensions/user-prompt-inject/PROMPT-INJECT-*.md`，以及仓库没有的同名模式模板（如本机自建或由旧 `APPEND_SYSTEM_MODEL.md` 拆出的 `APPEND-SYSTEM-*.md`）。omp-subagent-ng 的 `subagent-usage` 的本机数据（`subagent-usage/calibration.json` 与 `cache/subagent-usage/`）和 `omomp-changelog` 的标记文件（`omomp-changelog/seen.json`）同样属于本机，不收回。
@@ -23,7 +23,6 @@ description: 把本机 ~/.omp/agent 配置同步进本仓库快照（单向）
 
 不进仓库：
 - 运行时文件：`*.db*`、`*-wal`、`*-shm`、`*.lock`、`models.yml`、`models.yml.bak-*`、`last-changelog-version`、`sessions/`、`terminal-sessions/`、`blobs/`、`cache/`、`logs/`，以及更新器的记录 `.omp-config-applied` 和基准目录 `.omp-config-base/`。本机开关是 `omp-config` 插件的 `omp-config-autoupdate.enabled` 设置，同样不收回。
-- `omp` 安装目录里的 `omp-light`、`omp-light.ts`、`omp-light.exe`；light 文件只从 `~/.omp/agent` 取。
 - 应用托管的扩展：首行为 `// @orca-managed-pi-extension`，或任意位置含 `marker: _otty`。以标记为准，不凭文件名判断。
 - 结构化配置中的本机路径与播种路径，仓库保留原值：即更新器的 `LOCAL_CONFIG_FIELDS`、`SEED_CONFIG_FIELDS`（`config.yml`）。更新器从不写本机路径；播种路径只在本机缺少时写入一次，之后归本机，所以本机的值不代表仓库默认值。要改仓库默认值，直接改仓库。
 - `config.yml` 中本机列表的本机条目：更新器的 `MACHINE_LIST_FIELDS`（`extensions`、`disabledProviders`）里，仓库列表没有的条目（例如 `~/.claude`）属于本机，不写进仓库。这类列表只比对仓库已有的条目：本机删掉的，从仓库删除。要给仓库加新条目，直接改仓库。
@@ -37,7 +36,7 @@ description: 把本机 ~/.omp/agent 配置同步进本仓库快照（单向）
 3. `~/.omp/plugins/package.json` 的依赖与 `install-plugins.sh` 的列表不一致时，重写列表：URL/Git 依赖原样保留，npm 依赖去掉版本号。列表里注释掉的条目是可选插件，本机装了也保持注释、不改成有效条目，也不算差异。
 4. 校验：
    - 普通文件与本机 `cmp` 一致；结构化配置除本机路径、播种路径和本机列表条目外，与本机逐字段一致。
-   - `config.yml`、`config-light.yml` 能用 `Bun.YAML.parse` 解析；`bun run check` 通过（收回的扩展代码要能过格式、lint 和类型检查）。
+   - `config.yml` 能用 `Bun.YAML.parse` 解析；`bun run check` 通过（收回的扩展代码要能过格式、lint 和类型检查）。
    - 仓库里没有明文凭据：`sk-`、`ghp_`、超长的 `apiKey:` 值。
    - `git status --short` 里没有运行时文件、插件运行时文件或已安装入口。
 5. 用 lgit 提交并推送：`git add` 差异文件后运行 `uvx --from lgit-cli lgit`，它写提交说明，并把会到达客户机的变化写进仓库根目录 `CHANGELOG.md` 的 `## [Unreleased]`；不改 `agent/extensions/_shared/package.json` 的版本。

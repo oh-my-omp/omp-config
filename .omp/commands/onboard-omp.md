@@ -52,7 +52,7 @@ argument-hint: "[check|<plane>]"
 
 主线讲清后，再调查并解释尚未涉及的配置、提示词、子代理、扩展和插件。已有故事里讲透的部分只补新信息；其余部分解释用途、采用原因、用户会感受到的变化和可配置方式。这些介绍是主线之外的补充，不反过来用组件清单组织开场。
 
-完整路径用 `README.md` 或中文版本理解设计出发点，结合 `agent/config.yml`、`agent/config-light.yml`、`agent/extensions/_shared/package.json`（`omp-config` 插件的设置 manifest）和 `install-plugins.sh` 核对组合。用 `glob` 发现 `agent/extensions/*/index.ts`、`agent/extensions-last/*/index.ts` 和 `agent/agents/*.md`，将提示词模板、主会话追加规则、`omp-light` 启动器纳入理解。插件范围取安装脚本的实际声明，包括注释的可选插件。`_shared` 是实现辅助，不是另外一组用户组件。
+完整路径用 `README.md` 或中文版本理解设计出发点，结合 `agent/config.yml`、`agent/extensions/_shared/package.json`（`omp-config` 插件的设置 manifest）和 `install-plugins.sh` 核对组合。用 `glob` 发现 `agent/extensions/*/index.ts`、`agent/extensions-last/*/index.ts` 和 `agent/agents/*.md`，将提示词模板、主会话追加规则纳入理解。插件范围取安装脚本的实际声明，包括注释的可选插件。`_shared` 是实现辅助，不是另外一组用户组件。
 
 点名单项时，从该项自己的入口、配置和说明开始，只调查理解它所必需的关联及相关外部要求。全组合发现与全局资产盘点不是单项介绍的前置作业。账号与安装健康诊断留到 `check` 或实际适配阶段。
 
@@ -86,6 +86,6 @@ omomp 通常把某种行为做成配置文件，就是为了让用户按自己�
 
 写入前读 `agent/extensions/omp-config-autoupdate/omp-config-update.ts` 的归属清单，确定本机项、首次播种项、可合并受管项和仓库代码如何处理。本机定制写在本机副本，保留其他已有内容；凭据由既有登录或 secret-store 注入路径处理，只读必要的非敏感设置，不回显凭据、不解密 SOPS、不访问 macOS Keychain。
 
-安装复用 `.omp/commands/update-omp.md` 的完整流程，包括错误、冲突、插件审计和验证。当前更新器是全量安装，完整或轻量是使用入口的选择，差异从当前模式配置调查。用户要求写入前不创建 Todo；进入工作阶段后使用当前可用的工作记录工具。
+安装复用 `.omp/commands/update-omp.md` 的完整流程，包括错误、冲突、插件审计和验证。当前更新器是全量安装。用户要求写入前不创建 Todo；进入工作阶段后使用当前可用的工作记录工具。
 
 交付时说明实际写入的定制、安装结果、待处理事项和生效时机。配置落盘、当前会话生效、重启加载分别核对；安装错误按更新流程解决后再重启。仓库工作树与操作前基线比较，保持用户原有改动不变。

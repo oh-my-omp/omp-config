@@ -19,16 +19,12 @@ import { unquote } from "./spec-files.ts";
  * outside omp) loads this module through `legacy-system-replacements.ts`, and
  * a runtime host import fails to load there.
  */
-type Mode = "full" | "light";
-
 type Choices<T extends string> = Readonly<Record<T, true>>;
 
-const MODES: Choices<Mode> = { full: true, light: true };
 const DELEGATION_BIASES: Choices<DelegationBias> = { eager: true, balanced: true, restrained: true, gated: true };
 
 interface Side {
 	readonly filter: SessionFilter;
-	readonly modes: readonly Mode[] | null;
 	readonly delegations: readonly DelegationBias[] | null;
 }
 
@@ -43,14 +39,13 @@ export type ConditionProblem =
 	| FilterProblem
 	| { readonly kind: "badChoice"; readonly key: string; readonly value: string; readonly allowed: readonly string[] };
 
-type SideKeys = FilterKeys & { readonly mode: string; readonly delegation: string };
+type SideKeys = FilterKeys & { readonly delegation: string };
 
 const INCLUDE_KEYS: SideKeys = {
 	target: "target",
 	cwd: "cwd",
 	model: "model",
 	provider: "provider",
-	mode: "mode",
 	delegation: "delegation",
 };
 const EXCLUDE_KEYS: SideKeys = {
@@ -58,7 +53,6 @@ const EXCLUDE_KEYS: SideKeys = {
 	cwd: "exclude.cwd",
 	model: "exclude.model",
 	provider: "exclude.provider",
-	mode: "exclude.mode",
 	delegation: "exclude.delegation",
 };
 
@@ -86,11 +80,9 @@ function parseChoices<T extends string>(raw: string | undefined, key: string, ch
 function parseSide(fields: Readonly<Record<string, string>>, keys: SideKeys, fallback: TargetDefault, syntax: ValueSyntax): Parsed<Side> {
 	const filter = parseSessionFilter(fields, keys, fallback, syntax);
 	if (filter.kind === "invalid") return filter;
-	const modes = parseChoices(fields[keys.mode], keys.mode, MODES);
-	if (modes.kind === "invalid") return modes;
 	const delegations = parseChoices(fields[keys.delegation], keys.delegation, DELEGATION_BIASES);
 	if (delegations.kind === "invalid") return delegations;
-	return { kind: "ok", value: { filter: filter.value, modes: modes.value, delegations: delegations.value } };
+	return { kind: "ok", value: { filter: filter.value, delegations: delegations.value } };
 }
 
 export function parseSessionConditions(
@@ -108,8 +100,7 @@ export function parseSessionConditions(
 	return { kind: "ok", value: { include: include.value, exclusion: { kind: "side", side: exclude.value } } };
 }
 
-function sideMatches(side: Side, ctx: ExtensionContext, mode: Mode, delegation: DelegationBias | undefined): boolean {
-	if (side.modes !== null && !side.modes.includes(mode)) return false;
+function sideMatches(side: Side, ctx: ExtensionContext, delegation: DelegationBias | undefined): boolean {
 	if (!targetsSession(side.filter, ctx.agent, ctx.cwd)) return false;
 	if (side.delegations !== null && (delegation === undefined || !side.delegations.includes(delegation))) return false;
 	if (side.filter.models.length === 0) return true;
@@ -119,13 +110,12 @@ function sideMatches(side: Side, ctx: ExtensionContext, mode: Mode, delegation: 
 }
 
 export function conditionsApply(conditions: SessionConditions, ctx: ExtensionContext, delegation: DelegationBias | undefined): boolean {
-	const mode: Mode = process.env.OMOMP_MODE === "light" ? "light" : "full";
-	if (!sideMatches(conditions.include, ctx, mode, delegation)) return false;
+	if (!sideMatches(conditions.include, ctx, delegation)) return false;
 	switch (conditions.exclusion.kind) {
 		case "none":
 			return true;
 		case "side":
-			return !sideMatches(conditions.exclusion.side, ctx, mode, delegation);
+			return !sideMatches(conditions.exclusion.side, ctx, delegation);
 		default: {
 			const unreachable: never = conditions.exclusion;
 			return unreachable;

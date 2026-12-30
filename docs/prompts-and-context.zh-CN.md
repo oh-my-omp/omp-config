@@ -10,11 +10,11 @@
 |---|---|---|
 | `agent/SYSTEM_TEMPLATE.md` | 主会话 + 子代理 | OMP 内置的提示词模板 `packages/coding-agent/src/prompts/system/system-prompt.md`，除这里列出的定制外照用原文（纯文本 `SYSTEM.md` 不解析模板表达式）。负责工作流规范，并渲染当前工具/技能/规则列表。`# Delegation` 在会话持有 `task` 或 `subagent_swarm` 时渲染，因此经 `subagent_swarm` 委派的 swarm 主会话也保留何时委派的规则，文中的 `task` 换成 `subagent_swarm`；关于 `tasks[]` 批次、`scout` 代理和子代理互相发消息的文字只在持有 `task` 时渲染。`# Tool I/O` 多一行，要求按工具说明里的 `Topics` 索引读取 `help://<tool>/<topic>`；todo 那一行不豁免琐碎请求，因为 omp-todo-ng 要求任何改动前先有 todo。不重复打印单个工具的调用说明。唯一的工具路由段是 `# Code by Syntax Shape`，每一行只在会话有对应工具时渲染（`{% if "ast_grep" in tools %}`、`{% if "ast_edit" in tools %}`）：按参数找调用、找声明、import 或多行结构交给 `ast_grep` 而不是 `grep` 正则；同一处结构改动出现在多个位置时交给 `ast_edit` 而不是反复调用 `edit`。它放在模板里，是因为模型在读到任何设备说明之前就已决定用哪个工具。定制直接写在这里；[system-prompt-replace](#system-prompt-replace) 规则只留给 OMP 拥有的文字。 |
 | `agent/PERSONALITY.md` | 仅主会话（子代理固定 `personality: none`） | 填充 `# Personality` 下的 `{{personality}}`。前半部分保留 OMP `personality: default` 原文（`Evidence-first terse engineer`）；后半部分定义 `# Writing` 分析与研究写作规范：结论、数字或机制直接开篇，一句话写清时间、主体、动作、规模与来源，多项对象或指标合并进一张表且不在正文逐行复述，删去过程自述、重复解释、叠加免责声明与文末总结。 |
-| `agent/APPEND_SYSTEM.md`（轻量模式为空文件 `APPEND_SYSTEM_LIGHT.md`） | 仅主会话 | 增加主会话默认规则：用户的明确指令优先于默认规则；最终回复使用带主语的完整句子、首次提及时指认对象、结论旁附 `path:line` 或实测输出、不用类比；不为省 token 跳过必读文件或截断内容（改设计文档前先通读全文及关联文档）。 |
+| `agent/APPEND_SYSTEM.md` | 仅主会话 | 增加主会话默认规则：用户的明确指令优先于默认规则；最终回复使用带主语的完整句子、首次提及时指认对象、结论旁附 `path:line` 或实测输出、不用类比；不为省 token 跳过必读文件或截断内容（改设计文档前先通读全文及关联文档）。 |
 | [repo-rules](#repo-rules) | 主会话 + 子代理（子代理不含 AGENTS.md） | 以相对仓库根的路径投递工作目录的 `AGENTS.md` / `CLAUDE.md`，取代 OMP 原生的上下文文件注入；加载 `.claude/rules`、`.agents/rules`、`.pi/rules` 中的规则文件；二者合为一条增量消息，并处理所有规则来源的 `paths` 按路径触发。 |
-| [tool-topics](extensions.zh-CN.md#tool-topics) | 主会话 + 子代理（完整与轻量模式） | 只把 system prompt 中 OMP 自己的工具实例的说明改写为 surface 加 `Topics` 索引；由插件或扩展注册的工具保留自己的说明与专题，包括以相同名称替换内置工具的情况，例如 `omp-ask-ng` 的 `ask`。详细调用说明按需读取 `help://<tool>/<topic>`，`SYSTEM_TEMPLATE.md` 要求调用前先读条件命中的专题。 |
-| [system-prompt-replace](#system-prompt-replace) | 按规则（默认所有会话；完整与轻量模式） | 按 `REPLACE-SYSTEM-*.yml` 规则文件对渲染出的 system prompt 给出措辞级修改，直接发送修改好的 system prompt；每条规则可以全局生效，也可以限定会话、cwd、模型、provider、当前模型的委派倾向（delegation bias）或模式，并用 `exclude.*` 写明何时不生效。 |
-| [append-system-model](#append-system-model) | 按片段（默认仅主会话） | 把 frontmatter 条件（会话、cwd、模型、provider、当前模型的委派倾向、完整/轻量模式，以及表示何时不注入的 `exclude.*`）命中的 `APPEND-SYSTEM-*.md` 片段作为一条增量消息送达。仓库自带 `APPEND-SYSTEM-decision-support.md`：完整模式的主会话持有 `task` 时，重大决策询问 `discuss:steady` 与 `discuss:divergent`，长调查在开始前与交付前会商 `mentor:default`（持有 `subagent_swarm` 而没有 `task` 的 swarm 主会话不注入）；主模型为 `claude-opus-5-5` 时不注入。 |
+| [tool-topics](extensions.zh-CN.md#tool-topics) | 主会话 + 子代理 | 只把 system prompt 中 OMP 自己的工具实例的说明改写为 surface 加 `Topics` 索引；由插件或扩展注册的工具保留自己的说明与专题，包括以相同名称替换内置工具的情况，例如 `omp-ask-ng` 的 `ask`。详细调用说明按需读取 `help://<tool>/<topic>`，`SYSTEM_TEMPLATE.md` 要求调用前先读条件命中的专题。 |
+| [system-prompt-replace](#system-prompt-replace) | 按规则（默认所有会话） | 按 `REPLACE-SYSTEM-*.yml` 规则文件对渲染出的 system prompt 给出措辞级修改，直接发送修改好的 system prompt；每条规则可以全局生效，也可以限定会话、cwd、模型、provider、当前模型的委派倾向（delegation bias），并用 `exclude.*` 写明何时不生效。 |
+| [append-system-model](#append-system-model) | 按片段（默认仅主会话） | 把 frontmatter 条件（会话、cwd、模型、provider、当前模型的委派倾向，以及表示何时不注入的 `exclude.*`）命中的 `APPEND-SYSTEM-*.md` 片段作为一条增量消息送达。仓库自带 `APPEND-SYSTEM-decision-support.md`：主会话持有 `task` 时，重大决策询问 `discuss:steady` 与 `discuss:divergent`，长调查在开始前与交付前会商 `mentor:default`（持有 `subagent_swarm` 而没有 `task` 的 swarm 主会话不注入）；主模型为 `claude-opus-5-5` 时不注入。 |
 | [tool-topics](extensions.zh-CN.md#tool-topics) | 主会话 + 子代理 | `TOPIC` frontmatter 的 `inject:` 规则在命中的只读工具调用后，把专题在每个真实上下文中投递一次；追加 developer 上下文，而不是扩大常驻工具说明。 |
 
 OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把模型选择子串映射到模板文件，最长命中优先；选择键只有模型，命中的文件为该模型整份替换内置基础提示词。OMP 只在没有显式或已发现的提示词时读取它，而本仓库安装的 `agent/SYSTEM_TEMPLATE.md` 就是已发现的 `SYSTEM_TEMPLATE.md`，所以 omomp 会话里按模型选的模板文件从不被读取。采用它还意味着每个模型各维护一份完整模板，并在每次 OMP 升级后逐份对照内置模板。因此按会话或按模型增补的文字仍写成 [append-system-model](#append-system-model) 片段，对 OMP 自己文字（内置工具说明与子代理段）的措辞修改仍写成 [system-prompt-replace](#system-prompt-replace) 规则。
@@ -23,9 +23,9 @@ OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把�
 
 ### system-prompt-replace
 
-源码：`agent/extensions-last/system-prompt-replace/`，登记在 `agent/config.yml` 与 `agent/config-light.yml` 的 `extensions` 列表最后一项。
+源码：`agent/extensions-last/system-prompt-replace/`，登记在 `agent/config.yml` 的 `extensions` 列表最后一项。
 
-`before_agent_start` 处理器按扩展加载顺序串行执行：native 发现（`~/.omp/agent/extensions/` 与 `settings.json` 模块）→ hooks → 插件扩展 → `-e` 路径 → `config.yml` `extensions` → OMP 内置 inline 扩展。把该扩展放在 `extensions/` 之外的 `extensions-last/` 并排在 `extensions` 列表末项，可使它在两种模式下都在所有按路径加载的扩展之后登记改写，它的规则匹配的就是其他扩展留下的文本（详见 [`agent/extensions-last/README.zh-CN.md`](../agent/extensions-last/README.zh-CN.md)）。
+`before_agent_start` 处理器按扩展加载顺序串行执行：native 发现（`~/.omp/agent/extensions/` 与 `settings.json` 模块）→ hooks → 插件扩展 → `-e` 路径 → `config.yml` `extensions` → OMP 内置 inline 扩展。把该扩展放在 `extensions/` 之外的 `extensions-last/` 并排在 `extensions` 列表末项，可使它在所有按路径加载的扩展之后登记改写，它的规则匹配的就是其他扩展留下的文本（详见 [`agent/extensions-last/README.zh-CN.md`](../agent/extensions-last/README.zh-CN.md)）。
 
 每条 prompt 时，以及运行中途 OMP 渲染出不同的基础提示或换了模型时（主会话与每个子代理各自处理），扩展用同目录下的全部 `REPLACE-SYSTEM-<label>.yml`（仓库自带与本机自建文件放在同一目录），以及从会话 cwd 向上至 git 根或家目录先到者（含）每层目录及其 `.omp/` 中的同名模式文件（向上未遇边界即达文件系统根时只扫 `cwd`）中的规则匹配；文件只在异步 `stat` 显示变化时重新读取解析，修改、新增或删除的文件从下一条 prompt 起生效；`config.yml` 的 `inlineToolDescriptors: "on"` 把工具说明内联渲染进 system prompt，规则才能匹配到其中的句子。一个文件是一个由规则组成的 YAML 序列：
 
@@ -39,13 +39,13 @@ OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把�
   exclude.target: "mentor:default"
 ```
 
-不写条件键的规则对所有会话生效。条件键与 [append-system-model](#append-system-model) 相同（`target`、`cwd`、`model`、`provider`、`mode`、`delegation` 以及 `exclude.` 下的同名键），但这里的默认 target 是所有会话，而不是 `main`。在 `REPLACE-SYSTEM-*.yml` 中，`model` 与 `provider` 字符串以 YAML 解码后的原值作为正则源码，包括解码后字符串内部的引号字符，不会再去掉引号。文件按发现顺序生效，文件内规则按顺序生效，每条匹配前一条替换后的文本。未知键或取值错误时只跳过该文件，并按原因警告一次，其他文件照常生效。
+不写条件键的规则对所有会话生效。条件键与 [append-system-model](#append-system-model) 相同（`target`、`cwd`、`model`、`provider`、`delegation` 以及 `exclude.` 下的同名键），但这里的默认 target 是所有会话，而不是 `main`。在 `REPLACE-SYSTEM-*.yml` 中，`model` 与 `provider` 字符串以 YAML 解码后的原值作为正则源码，包括解码后字符串内部的引号字符，不会再去掉引号。文件按发现顺序生效，文件内规则按顺序生效，每条匹配前一条替换后的文本。未知键或取值错误时只跳过该文件，并按原因警告一次，其他文件照常生效。
 
 每条 prompt 把规则套用到之前各扩展留下的提示。结果交给[提示词文件](#提示词文件)一节所述的模块，由它直接发出，或再次发送已发出的 system prompt，并逐项列出现在应当改读的段落及其新文本，被删掉的段落则写明不适用于本会话。规则文件的修改从下一条 prompt 开始生效。
 
 每批工具调用之后，该模块重新比对一次：一边是已发出的内容，另一边是当前的基础提示经 `tool-topics` 与规则改写后的结果。缓存还有效时，OMP 会把变化后的基础提示压着不用；该模块让 OMP 立即渲染，因为实际发出的内容不变。
 
-仓库自带的 `REPLACE-SYSTEM-default.yml` 当前包含的替换规则，每条都限定 `mode: full`（其中文件检索与编辑固定使用 `read` + hashline `edit` 并禁止在 `eval` 中查文件，以要求模型在读取目标行邻近上下文后再做修改，避免在缺少编译器与测试保护的脚本、配置或命令行操作中脱离上下文直接修改）：
+仓库自带的 `REPLACE-SYSTEM-default.yml` 当前包含的替换规则（其中文件检索与编辑固定使用 `read` + hashline `edit` 并禁止在 `eval` 中查文件，以要求模型在读取目标行邻近上下文后再做修改，避免在缺少编译器与测试保护的脚本、配置或命令行操作中脱离上下文直接修改）：
 
 | 目标 | 修改内容 |
 |---|---|
@@ -70,14 +70,13 @@ OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把�
 ```markdown
 ---
 target: main
-mode: full
 exclude.model: ^claude-opus-5-5$
 ---
 # Mandatory decision support
 …
 ```
 
-注入条件键 `target`（默认 `main`；也可写 `subagents`、`*` 或代理名）、`cwd`、`model` 与 `provider` 沿用 `turn-judge` 与 `watchdog-agent` 的语法；`mode` 列出 `full` 和/或 `light`；`delegation` 列出 `eager`、`balanced`、`restrained` 和/或 `gated`。同一键内多项为“或”，不同键为“且”。`exclude.target`、`exclude.cwd`、`exclude.model`、`exclude.provider`、`exclude.mode` 与 `exclude.delegation` 描述何时不注入：片段设置的 `exclude.*` 键全部命中时跳过；未写 `exclude.target` 时排除覆盖所有会话。`model` 与 `provider` 是匹配会话当前模型 id 与 provider 的正则；`delegation` 匹配 OMP 为该模型解析出的委派倾向（`resolveDelegationBias`），OMP 按这个值渲染 `eval`、`glob`、`grep`、`ast_grep` 等工具说明里的委派措辞。OMP 另给 system prompt 模板传入 `delegationTier`，用于渲染委派段落；`task.eager` 开启时它可能与委派倾向不同：主会话中，`task.eager` 不是 `default` 且委派倾向不是 `gated` 时为 `eager`，其余情况等于委派倾向。因此在本仓库 `task.eager: preferred` 下，模型解析为 `balanced` 或 `restrained` 的主会话不会注入 `delegation: eager` 片段，尽管它的 system prompt 是 eager 档措辞。没有当前模型时，`model`、`provider` 与 `delegation` 在注入与排除两侧都不命中。`omp-light` 以 `OMOMP_MODE=light` 启动 omp，其余情况为 `full`。`enabled: false` 关闭该文件。未知键、正文为空或取值错误时只跳过该文件，并按原因警告一次，其他文件照常生效。
+注入条件键 `target`（默认 `main`；也可写 `subagents`、`*` 或代理名）、`cwd`、`model` 与 `provider` 沿用 `turn-judge` 与 `watchdog-agent` 的语法；`delegation` 列出 `eager`、`balanced`、`restrained` 和/或 `gated`。同一键内多项为“或”，不同键为“且”。`exclude.target`、`exclude.cwd`、`exclude.model`、`exclude.provider` 与 `exclude.delegation` 描述何时不注入：片段设置的 `exclude.*` 键全部命中时跳过；未写 `exclude.target` 时排除覆盖所有会话。`model` 与 `provider` 是匹配会话当前模型 id 与 provider 的正则；`delegation` 匹配 OMP 为该模型解析出的委派倾向（`resolveDelegationBias`），OMP 按这个值渲染 `eval`、`glob`、`grep`、`ast_grep` 等工具说明里的委派措辞。OMP 另给 system prompt 模板传入 `delegationTier`，用于渲染委派段落；`task.eager` 开启时它可能与委派倾向不同：主会话中，`task.eager` 不是 `default` 且委派倾向不是 `gated` 时为 `eager`，其余情况等于委派倾向。因此在本仓库 `task.eager: preferred` 下，模型解析为 `balanced` 或 `restrained` 的主会话不会注入 `delegation: eager` 片段，尽管它的 system prompt 是 eager 档措辞。没有当前模型时，`model`、`provider` 与 `delegation` 在注入与排除两侧都不命中。`enabled: false` 关闭该文件。未知键、正文为空或取值错误时只跳过该文件，并按原因警告一次，其他文件照常生效。
 
 `APPEND-SYSTEM-*.md`、`WATCHDOG-*.md` 与 `TURN-JUDGE-*.md` 的 frontmatter 中，模型/provider 正则字段在编译前会去掉包围值的一对引号；这与 `REPLACE-SYSTEM-*.yml` 中已经过 YAML 解码的字符串不同。
 

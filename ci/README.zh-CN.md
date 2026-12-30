@@ -51,9 +51,8 @@ flowchart LR
   server["启动模型服务器"] --> install["安装 omp latest"]
   install --> apply["更新器 apply（含插件）"]
   apply --> models["写 models.yml、modelRoles 并关闭 skills"]
-  models --> full["完整模式 session<br/>omp --mode rpc"]
-  full --> light["轻量模式 session<br/>omp-light --mode rpc"]
-  light --> logs["读 omp 日志"]
+  models --> full["session<br/>omp --mode rpc"]
+  full --> logs["读 omp 日志"]
   logs --> report["报告与退出码"]
 ```
 
@@ -62,7 +61,7 @@ flowchart LR
 |install|`bun install -g @oh-my-pi/pi-coding-agent@${OMP_VERSION:-latest}`，`omp --version`|失败为 `environment`，检查就此结束|
 |apply|`bun agent/extensions/omp-config-autoupdate/omp-config-update.ts apply --source <仓库> --agent-dir … --json`|stderr 每行；JSON 报告的 `errors`；`pluginsMissing` 每项；没有 JSON 报告。没有报告或存在任何 `errors` 条目时检查就此结束：预检与插件错误会让更新器在写入任何文件之前停止，写入错误则留下未完成的切换，两者都不会留下可供 session 运行的完整配置|
 |models|写 `models.yml`（免费模型），把 `config.yml` 的 `modelRoles` 设为免费模型，`skills.enabled` 设为 `false`|无|
-|full session、light session|RPC 模式启动，等 `ready` 后发一条 prompt，保持 stdin 直到 `prompt_result`，再关闭并等进程退出|见下方判据|
+|session|RPC 模式启动，等 `ready` 后发一条 prompt，保持 stdin 直到 `prompt_result`，再关闭并等进程退出|见下方判据|
 |omp 日志|读 `$HOME/.omp/logs/*.log` 的 `warn`、`error` 记录|不属于主机噪声的每条记录|
 
 `modelRoles` 与 `skills` 是更新器不写的本机字段（`LOCAL_CONFIG_FIELDS`）。检查运行像一台机器那样设置它们，因此不改变被检查的托管配置。关闭 skills 是因为一次性 HOME 没有 skill 描述缓存：开启时，omp 会在每次运行中让免费模型在后台压缩每个已安装插件的 skill 描述。
@@ -82,7 +81,7 @@ session 阶段的每一项都是一条诊断：
 
 live 模式下免费模型失败会连带产生别的诊断，它们也记为 `provider`：session 中所有失败回复都符合 R3 条件时，该 session 的 `prompt_result` 未完成和非零退出；omp 日志记录的 `error` 或 `errorMessage` 字段是免费模型服务失败（连接、DNS、超时、限流、5xx）时，该记录。模型服务器无法解析某个 chat-completions 请求时，记一条 `config` 诊断。
 
-同一个故障会在多处出现：完整模式和轻量模式各打印一次，omp 日志里再记一次。报告不逐条列诊断，而是按发现列出，每条发现写明标识、类别、各阶段出现次数和归一化文本。以下规则让同一故障的不同表述得到同一标识：
+同一个故障会在多处出现：会话里打印一次，omp 日志里再记一次。报告不逐条列诊断，而是按发现列出，每条发现写明标识、类别、各阶段出现次数和归一化文本。以下规则让同一故障的不同表述得到同一标识：
 
 - omp 日志中上下文只有 `path`、`error` 的记录，按 omp 在 stderr 上的格式写成 `<message> <path>: <error>`。
 - omp 会把过长的 stderr 行截断并以 `…` 结尾。截断行去掉 `…` 后（截断点落在绝对路径中时，再去掉这段路径）恰好是一条完整文本的前缀时，并入那条发现；有多条候选时不合并。
@@ -99,8 +98,7 @@ flowchart TB
     omp["omp 安装（BUN_INSTALL）"]
     agent["agent 目录与插件（HOME）"]
     server["模型服务器（127.0.0.1 随机端口）"]
-    full["完整模式 omp 进程"]
-    light["轻量模式 omp 进程"]
+    full["omp 会话进程"]
   end
 ```
 
@@ -121,7 +119,7 @@ flowchart TB
 
 ## 覆盖边界
 
-检查覆盖：仓库配置能被更新器应用（结构化文件可解析、插件可安装）；完整模式和轻量模式下全部本地扩展与插件能加载；一次真实 prompt 期间 `session_start`、`before_agent_start`、`context` 等钩子不报错；适用于该会话（每种模式下它的主会话与模型）的 system-prompt-replace 规则全部找到目标，限定子代理、其他模型或其他委派倾向（`delegation`）的规则不在覆盖范围。
+检查覆盖：仓库配置能被更新器应用（结构化文件可解析、插件可安装）；全部本地扩展与插件能加载；一次真实 prompt 期间 `session_start`、`before_agent_start`、`context` 等钩子不报错；适用于该会话（它的主会话与模型）的 system-prompt-replace 规则全部找到目标，限定子代理、其他模型或其他委派倾向（`delegation`）的规则不在覆盖范围。
 
 检查不覆盖：
 
@@ -130,8 +128,7 @@ flowchart TB
 - 付费模型本身的可用性和凭据；
 - TUI 专属行为（`omp-thinking-translator` 的渲染）；本仓库的 UI 表面由 [UI E2E 套件](#ui-e2e-套件) 驱动；
 - 自动更新的联网路径（`auto`、`/omp-config-autoupdate run`）和维护命令（`/update-omp`、`/sync-omp-config`、`/migrate-omp-keys`）；
-- skills：检查以 `skills.enabled: false` 运行，插件自带的 skills 与 omp 的 skill 描述压缩都不经过；
-- Windows 的 `omp-light.exe`。
+- skills：检查以 `skills.enabled: false` 运行，插件自带的 skills 与 omp 的 skill 描述压缩都不经过。
 
 ## 运行检查
 
