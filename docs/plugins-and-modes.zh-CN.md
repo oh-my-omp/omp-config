@@ -31,7 +31,7 @@
 
 插件运行在原生 Todo 之上，因此 `agent/config.yml` 保持原生 Todo 开启（`todo.enabled: true`）：插件的 `todo` 工具覆盖内置工具，并在进程内关闭原生提醒。omp-subagent-ng 的 `task-completion-judge` 通过 `omp-todo-ng:read` 事件请求会话的 Todo 状态。
 
-更新器在安装插件之前，先检查 Todo、ctx 和子代理清理目标的归属。OMP 插件目录确认 `omp-todo-ng` 已启用且 `./index.ts` 存在后，更新器清理 `agent/extensions/omp-config-autoupdate/omp-config-update.ts` 中 `TODO_RETIREMENTS` 列出的本地 Todo 文件；只有就绪插件还包含 `src/ctx` 时，才会清理 `CTX_RETIREMENTS` 列出的文件。OMP 插件目录确认 `omp-subagent-ng` 已启用且 `./extensions/fork-task/index.ts`、`agents/fork-self.md`、五个迁出扩展的 `index.ts` 与八个名册定义都存在（`SUBAGENT_PLUGIN`）后，更新器清理 `SUBAGENT_RETIREMENTS` 列出的文件，并在迁出扩展的目录清空后将其删除。本仓库曾经自带的名册定义改按本机所有的规则处理：`agents/` 中未改的副本被删除，改过的保留并记 note（它会取代插件里的同名 agent），本机删除过的每一个也记 note，说明插件现已重新提供。`/sync-omp-config` 排除相同的路径。
+更新器在安装插件之前，先检查 Todo、ctx 和子代理清理目标的归属。OMP 插件目录确认 `omp-todo-ng` 已启用且 `./index.ts` 存在后，更新器清理 `agent/extensions/omp-config-autoupdate/omp-config-update.ts` 中 `TODO_RETIREMENTS` 列出的本地 Todo 文件；只有就绪插件还包含 `src/ctx` 时，才会清理 `CTX_RETIREMENTS` 列出的文件。OMP 插件目录确认 `omp-subagent-ng` 已启用且 `./extensions/fork-task/index.ts`、`internal/agents/fork-self.md`、五个迁出扩展的 `index.ts` 与七个名册定义都存在（`SUBAGENT_PLUGIN`）后，更新器清理 `SUBAGENT_RETIREMENTS` 列出的文件，并在迁出扩展的目录清空后将其删除。本仓库曾经自带的名册定义改按本机所有的规则处理：`agents/` 中未改的副本被删除，改过的保留并记 note（它会取代插件里的同名 agent），本机删除过的每一个也记 note，说明插件现已重新提供。`/sync-omp-config` 排除相同的路径。
 
 插件工具文档：`help://todo/lifecycle`（调用 `todo({})` 直接读取实时计划状态）。
 

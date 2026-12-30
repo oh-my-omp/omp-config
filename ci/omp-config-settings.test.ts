@@ -375,12 +375,12 @@ describe("plugin refresh", () => {
 	const SUBAGENT_FILES = Object.fromEntries(
 		[
 			"extensions/fork-task/index.ts",
-			"agents/fork-self.md",
+			"internal/agents/fork-self.md",
 			...["task-split-check", "isolation-nudge", "task-completion-judge", "user-prompt-inject", "subagent-usage"].map(
 				(name) => `extensions/${name}/index.ts`,
 			),
-			...["discuss-divergent", "discuss-steady", "mentor-default", "reviewer", "task-free", "task-high", "task-low", "task-mid"].map(
-				(name) => `agents/${name}.md`,
+			...["discuss-divergent", "discuss-steady", "mentor-default", "task-free", "task-high", "task-low", "task-mid"].map(
+				(name) => `internal/agents/${name}.md`,
 			),
 		].map((rel) => [rel, ""]),
 	);
@@ -451,8 +451,8 @@ describe("plugin refresh", () => {
 		expect(readFileSync(join(agentDir, "agents/task-high.md"), "utf8")).toBe("changed\n");
 		const agentNotes = (notes: readonly string[]) => notes.filter((note) => note.includes("omp-subagent-ng") && note.includes("agents/"));
 		expect(agentNotes(report.notes)).toEqual([
-			`${join(agentDir, "agents/task-free.md")} was deleted on this machine; omp-subagent-ng now ships agents/task-free.md, so name that agent in task.disabledAgents to keep it off`,
-			`${join(agentDir, "agents/task-high.md")} kept: it was changed on this machine, and this user-level agent takes the place of the agent omp-subagent-ng ships in agents/task-high.md; delete it to use the plugin's`,
+			`${join(agentDir, "agents/task-free.md")} was deleted on this machine; omp-subagent-ng now ships internal/agents/task-free.md, so name that agent in task.disabledAgents to keep it off`,
+			`${join(agentDir, "agents/task-high.md")} kept: it was changed on this machine, and this user-level agent takes the place of the agent omp-subagent-ng ships in internal/agents/task-high.md; delete it to use the plugin's`,
 		]);
 
 		const again = applyRun(src, agentDir, omp.env).report;
@@ -466,7 +466,7 @@ describe("plugin refresh", () => {
 		const agentDir = temp("omp-plugins-agent-");
 		writeTree(agentDir, { "extensions/task-split-check/index.ts": "old\n", "agents/task-mid.md": "old\n" });
 		const installed = temp("omp-plugins-subagent-");
-		writeTree(installed, { "extensions/fork-task/index.ts": "", "agents/fork-self.md": "" });
+		writeTree(installed, { "extensions/fork-task/index.ts": "", "internal/agents/fork-self.md": "" });
 		const omp = fakeOmp({ plugins: [subagentPlugin(installed)] });
 		writeTree(omp.env.HOME!, { ".omp/plugins/package.json": JSON.stringify({ dependencies: { "omp-subagent-ng": SUBAGENT } }) });
 		const { report } = applyRun(src, agentDir, omp.env);
