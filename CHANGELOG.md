@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.4.4] - 2026-12-31
+
 ### Changed
 
 - Updated config updates to expect omp-subagent-ng agents under internal/agents
