@@ -14,7 +14,7 @@
 | [repo-rules](#repo-rules) | 主会话 + 子代理（子代理不含 AGENTS.md） | 以相对仓库根的路径投递工作目录的 `AGENTS.md` / `CLAUDE.md`，取代 OMP 原生的上下文文件注入；加载 `.claude/rules`、`.agents/rules`、`.pi/rules` 中的规则文件；二者合为一条增量消息，并处理所有规则来源的 `paths` 按路径触发。 |
 | [tool-topics](extensions.zh-CN.md#tool-topics) | 主会话 + 子代理 | 只把 system prompt 中 OMP 自己的工具实例的说明改写为 surface 加 `Topics` 索引；由插件或扩展注册的工具保留自己的说明与专题，包括以相同名称替换内置工具的情况，例如 `omp-ask-ng` 的 `ask`。详细调用说明按需读取 `help://<tool>/<topic>`，`SYSTEM_TEMPLATE.md` 要求调用前先读条件命中的专题。 |
 | [system-prompt-replace](#system-prompt-replace) | 按规则（默认所有会话） | 按 `REPLACE-SYSTEM-*.yml` 规则文件对渲染出的 system prompt 给出措辞级修改，直接发送修改好的 system prompt；每条规则可以全局生效，也可以限定会话、cwd、模型、provider、当前模型的委派倾向（delegation bias），并用 `exclude.*` 写明何时不生效。 |
-| [append-system-model](#append-system-model) | 按片段（默认仅主会话） | 把 frontmatter 条件（会话、cwd、模型、provider、当前模型的委派倾向，以及表示何时不注入的 `exclude.*`）命中的 `APPEND-SYSTEM-*.md` 片段作为一条增量消息送达。仓库自带 `APPEND-SYSTEM-decision-support.md`：主会话持有 `task` 时，重大决策询问 `discuss:steady` 与 `discuss:divergent`，长调查在开始前与交付前会商 `mentor:default`（持有 `subagent_swarm` 而没有 `task` 的 swarm 主会话不注入）；主模型为 `claude-opus-5-5` 时不注入。 |
+| [append-system-model](#append-system-model) | 按片段（默认仅主会话） | 把 frontmatter 条件（会话、cwd、模型、provider、当前模型的委派倾向，以及表示何时不注入的 `exclude.*`）命中的 `APPEND-SYSTEM-*.md` 片段作为一条增量消息送达。仓库不自带片段，由本机或项目文件提供。 |
 | [tool-topics](extensions.zh-CN.md#tool-topics) | 主会话 + 子代理 | `TOPIC` frontmatter 的 `inject:` 规则在命中的只读工具调用后，把专题在每个真实上下文中投递一次；追加 developer 上下文，而不是扩大常驻工具说明。 |
 
 OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把模型选择子串映射到模板文件，最长命中优先；选择键只有模型，命中的文件为该模型整份替换内置基础提示词。OMP 只在没有显式或已发现的提示词时读取它，而本仓库安装的 `agent/SYSTEM_TEMPLATE.md` 就是已发现的 `SYSTEM_TEMPLATE.md`，所以 omomp 会话里按模型选的模板文件从不被读取。采用它还意味着每个模型各维护一份完整模板，并在每次 OMP 升级后逐份对照内置模板。因此按会话或按模型增补的文字仍写成 [append-system-model](#append-system-model) 片段，对 OMP 自己文字（内置工具说明与子代理段）的措辞修改仍写成 [system-prompt-replace](#system-prompt-replace) 规则。
@@ -36,7 +36,7 @@ OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把�
   replace: "替换文字，可用 $1、$&"
   target: subagents          # 可选条件，取值为字符串
   model: "^claude-opus"
-  exclude.target: "mentor:default"
+  exclude.target: "reviewer"
 ```
 
 不写条件键的规则对所有会话生效。条件键与 [append-system-model](#append-system-model) 相同（`target`、`cwd`、`model`、`provider`、`delegation` 以及 `exclude.` 下的同名键），但这里的默认 target 是所有会话，而不是 `main`。在 `REPLACE-SYSTEM-*.yml` 中，`model` 与 `provider` 字符串以 YAML 解码后的原值作为正则源码，包括解码后字符串内部的引号字符，不会再去掉引号。文件按发现顺序生效，文件内规则按顺序生效，每条匹配前一条替换后的文本。未知键或取值错误时只跳过该文件，并按原因警告一次，其他文件照常生效。
@@ -50,8 +50,8 @@ OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把�
 | 目标 | 修改内容 |
 |---|---|
 | 子代理 Todo 说明（`target: subagents`） | 声明原生子代理提示词中的 `"No TODO tracking, no progress updates."` 不适用，避免与子代理自身遵循的验证要求冲突。task 侧的句子（按各 agent 的定义文本选择 agent、显式 `agent`、并发写入隔离、删掉的 “skip build/lint/tests”）改由 [tool-topics](extensions.zh-CN.md#tool-topics) 的 `SURFACE-task.md` 承载。 |
-| `eval` 工具说明 | 禁止通过 `eval` 读取、列目录或搜索本地文件（统一使用 `read`、`glob`、`grep`）。 |
-| `eval` 说明：批量分流 | 把 “For 2+ independent items, use a named `workpool()`” 改为按场景分流：代码需要模型逐条判断、抽取或改写时，用 `judgeBatch`，或逐条用带 schema 的 `completion`，并指向 `help://eval/workflow`；每条都需要子代理的工作指向 `help://flow/eval`。限定 `delegation: eager`，因为 OMP 只在当前模型的委派倾向为 `eager` 时才渲染原句。 |
+| `eval` 工具说明 | 禁止通过 `eval` 读取、列目录或搜索本地文件（统一使用 `read`、`glob`、`grep`）。规则也匹配自己的输出，因此已带有这句话的提示只保留一份。 |
+| `eval` 说明：批量分流 | 把 “For 2+ independent items, use a named `workpool()`” 改为按场景分流：代码需要模型逐条判断、抽取或改写时，用 `judgeBatch`，或逐条用带 schema 的 `completion`，并指向 `help://eval/workflow`；每条都需要子代理的工作使用具名 `workpool()`，并指向 `help://eval/agents`。限定 `delegation: eager`，因为 OMP 只在当前模型的委派倾向为 `eager` 时才渲染原句。 |
 
 [tool-topics](extensions.zh-CN.md#tool-topics) 按工具名而非原文措辞处理 OMP 自己的工具（`read`、`bash`、`task`）的整段说明，上游改写措辞后仍然生效。
 
@@ -72,7 +72,7 @@ OMP 自带的 `systemPromptTemplates` 设置（`config.yml`，18.19.0 起）把�
 target: main
 exclude.model: ^claude-opus-5-5$
 ---
-# Mandatory decision support
+# Release work
 …
 ```
 

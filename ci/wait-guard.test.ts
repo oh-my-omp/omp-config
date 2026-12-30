@@ -351,7 +351,7 @@ describe("wait-guard lifecycle and enforcement", () => {
 				"这是同一段等待中第 2 次触发 wait-guard：自这段等待的第一次 wait 起已过 22s，其中 wait 累计 20s",
 			);
 			expect(second?.message.content).toContain("前 1 次触发之后的检查都没有让这段等待结束");
-			expect(second?.message.content).toContain("`write out://`");
+			expect(second?.message.content).toContain("在下一次工具调用前的正文里告诉用户");
 			expect(second?.message.details).toMatchObject({ trip: 2, episodeWaitedMs: 20_000, episodeElapsedMs: 22_000 });
 
 			const blocked = (await host.emit("tool_call", { toolName: "wait", toolCallId: "w2b", input: {} })) as ToolCallEventResult;

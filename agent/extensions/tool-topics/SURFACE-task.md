@@ -26,7 +26,7 @@ User-tagged model agents `m<N>` (`<MDL id="<N>" agent="m<N>" name="…"/>`) are 
 {% if "eval" in tools %}
 `tools`: only names of functions you registered in an `eval` cell with `@tool` (Python) or `tool(fn, {…})` (JS); the child may call them and they run in your kernel (`help://eval/tools`). NEVER list built-in tools (`read`, `grep`, `glob`, `bash`, `ast_grep`, …): a child's built-in tools come from its agent definition, not from `tools`.
 {% endif %}
-{{native-bullet?:wake}}
+`wake`: `"each"` (default) delivers each result as it lands: use it when one result is actionable alone. `"all"` holds results briefly for their siblings and delivers them as one follow-up: use it when you act only on the set (merging findings, comparing designs, verifying slices at the join); a slow sibling never holds the rest. The top-level value is the call's default; an item's own `wake` overrides it.
 {{native-bullet?:effort}}
 {{native-bullet?:model}}
 {{native-bullet?:schemaMode}}

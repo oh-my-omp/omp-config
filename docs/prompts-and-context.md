@@ -14,7 +14,7 @@ Any non-minimal harness ships predefined text across its base template, built-in
 | [repo-rules](#repo-rules) | Main + Subagents (subagents without AGENTS.md) | Delivers the working directory's `AGENTS.md` / `CLAUDE.md` under repository-relative paths in place of OMP's native context-file injection, loads rules from `.claude/rules`, `.agents/rules`, and `.pi/rules`, all as one delta message, and handles `paths` frontmatter across all rule sources. |
 | [tool-topics](extensions.md#tool-topics) | Main + Subagents | Rewrites the system prompt's descriptions of OMP's own tool instances into surfaces with `Topics` indexes; a tool registered by a plugin or extension, including a replacement under the same name such as `omp-ask-ng`'s `ask`, keeps its own description and topics. Detailed call instructions are read on demand as `help://<tool>/<topic>`, and `SYSTEM_TEMPLATE.md` requires reading the matching topic before such a call. |
 | [system-prompt-replace](#system-prompt-replace) | Per rule (default every session) | Delivers wording-level edits of the rendered system prompt from `REPLACE-SYSTEM-*.yml` rule files by sending the edited system prompt itself; each rule can be global or limited to sessions, cwd, models, providers, the current model's delegation bias, and `exclude.*` says when not to apply it. |
-| [append-system-model](#append-system-model) | Per fragment (default main session) | Delivers `APPEND-SYSTEM-*.md` fragments whose frontmatter conditions (session, cwd, model, provider, the current model's delegation bias, and `exclude.*` for when not to inject) match, as one delta message. The repo ships `APPEND-SYSTEM-decision-support.md`: in the main session, consult `discuss:steady` and `discuss:divergent` on consequential decisions and `mentor:default` before and after long investigations when the session holds `task` (a swarm main session, which holds `subagent_swarm` instead, gets nothing), except while the main model is `claude-opus-5-5`. |
+| [append-system-model](#append-system-model) | Per fragment (default main session) | Delivers `APPEND-SYSTEM-*.md` fragments whose frontmatter conditions (session, cwd, model, provider, the current model's delegation bias, and `exclude.*` for when not to inject) match, as one delta message. The repo ships no fragment; machine-local and project files supply them. |
 | [tool-topics](extensions.md#tool-topics) | Main + Subagents | `TOPIC` frontmatter `inject:` rules deliver a topic once per actual context after a matching read-only tool call, adding developer context rather than growing the static tool description. |
 
 OMP's own `systemPromptTemplates` setting (`config.yml`, since 18.19.0) maps model-selector substrings to template files, longest match winning; the model is its only selection key, and a matching file replaces the whole bundled base prompt for that model. OMP reads it only when no explicit or discovered prompt applies, and the `agent/SYSTEM_TEMPLATE.md` this repo installs is a discovered `SYSTEM_TEMPLATE.md`, so in omomp sessions a per-model file is never read. Adopting it would also mean maintaining one full template per model and re-comparing each against OMP's bundled template after every upgrade. Text added per session or per model therefore stays an [append-system-model](#append-system-model) fragment, and wording changes to OMP's own text (its built-in tool descriptions and subagent blocks) stay [system-prompt-replace](#system-prompt-replace) rules.
@@ -36,7 +36,7 @@ At every prompt, and during a run whenever OMP rendered a different base prompt 
   replace: "replacement text, $1 and $& supported"
   target: subagents          # optional conditions, string values
   model: "^claude-opus"
-  exclude.target: "mentor:default"
+  exclude.target: "reviewer"
 ```
 
 A rule without condition keys applies to every session. The condition keys are those of [append-system-model](#append-system-model) (`target`, `cwd`, `model`, `provider`, `delegation` and the same keys under `exclude.`). The default target here is every session rather than `main`. In `REPLACE-SYSTEM-*.yml`, `model` and `provider` strings are the regex source exactly as YAML decodes them, including any quote characters within the decoded string; no additional quote-stripping applies. Files apply in discovery order and rules in file order, each matched against the text the previous one left. An unknown key or bad value skips that file with one warning per reason; the other files still apply.
@@ -50,8 +50,8 @@ Active rules in the shipped `REPLACE-SYSTEM-default.yml` (file lookup and edits 
 | Target | Change |
 |---|---|
 | Subagent Todo instruction (`target: subagents`) | States that `"No TODO tracking, no progress updates."` in the native child prompt does not apply, so it does not conflict with the verification rules workers follow. The task-side sentences (choosing agents by their definition text, explicit `agent`, concurrent writers, the removed "skip build/lint/tests" line) now live in [tool-topics](extensions.md#tool-topics)' `SURFACE-task.md`. |
-| `eval` tool description | Prohibits reading, listing, or searching local files through `eval` (`read`, `glob`, and `grep` handle file inspection). |
-| `eval` description: batch routing | Replaces "For 2+ independent items, use a named `workpool()`" with a split by situation: code that needs each item's model judgment, extraction or rewrite uses `judgeBatch`, or `completion` with a schema per item, and points to `help://eval/workflow`; items that each need a subagent point to `help://flow/eval`. Limited to `delegation: eager`, because OMP renders the original sentence only when the current model's delegation bias is `eager`. |
+| `eval` tool description | Prohibits reading, listing, or searching local files through `eval` (`read`, `glob`, and `grep` handle file inspection). The rule also matches its own output, so a prompt that already carries the sentence keeps it once. |
+| `eval` description: batch routing | Replaces "For 2+ independent items, use a named `workpool()`" with a split by situation: code that needs each item's model judgment, extraction or rewrite uses `judgeBatch`, or `completion` with a schema per item, and points to `help://eval/workflow`; items that each need a subagent use a named `workpool()` and point to `help://eval/agents`. Limited to `delegation: eager`, because OMP renders the original sentence only when the current model's delegation bias is `eager`. |
 
 [tool-topics](extensions.md#tool-topics) handles whole descriptions for OMP's own tools (`read`, `bash`, `task`) by tool name rather than wording, so they survive upstream rewording.
 
@@ -72,7 +72,7 @@ A fragment is `---`-fenced frontmatter followed by its prompt body:
 target: main
 exclude.model: ^claude-opus-5-5$
 ---
-# Mandatory decision support
+# Release work
 …
 ```
 
