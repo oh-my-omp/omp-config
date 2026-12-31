@@ -8,6 +8,9 @@ import { defineSettings, readSettings } from "../_shared/plugin-settings.ts";
 
 const DETECT_CHAR_LIMIT = 200;
 const FENCED_BLOCK = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm;
+const FORK_BLOCK = /<!--\s*fork\s*-->[\s\S]*?<!--\s*\/fork\s*-->/g;
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+const LETTER = /\p{L}/u;
 
 const configSchema = z.object({
 	language: z.string().min(1),
@@ -45,9 +48,11 @@ function terminalReplyText(messages: readonly AgentMessage[]): string {
 function lastParagraphSample(body: string): string {
 	const last = body
 		.replace(FENCED_BLOCK, "")
+		.replace(FORK_BLOCK, "")
+		.replace(HTML_COMMENT, "")
 		.split(/\n[ \t]*\n/)
 		.map((paragraph) => paragraph.trim())
-		.filter((paragraph) => paragraph !== "")
+		.filter((paragraph) => LETTER.test(paragraph))
 		.at(-1);
 	return last === undefined ? "" : [...last].slice(0, DETECT_CHAR_LIMIT).join("");
 }
