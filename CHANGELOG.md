@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.4.6] - 2027-01-01
+
 ### Fixed
 
 - `lang-nag` no longer prepends its language reminder after a reply in the configured language that ends with an omp-fork-points follow-up block: it skips those blocks, HTML comments and paragraphs without letters when choosing what to judge
